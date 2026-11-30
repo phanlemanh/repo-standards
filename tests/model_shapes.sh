@@ -88,6 +88,16 @@ ms_shape() {
     esac
   done
 }
+# ms_num <what> <repo> <words>: a name written as a number is a number only to PyYAML; the reader of
+# tools/repo_ontology.py without it reads `3:` as the text "3", a name like any. Neither stops a tool.
+ms_num() {
+  if [ "$(cd "$2/tools" && python3 -B -c 'import repo_ontology as r; print(type(next(iter(r.parse_yaml("3: x")))).__name__)')" = int ]; then
+    ms_shape "$@"
+    return
+  fi
+  ms_lacks "$1 (read as text): the check stops" "$(mk_errs "$2")" "gave no answer"
+  for ms_lang in ts python; do ms_lacks "$1 (read as text): the $ms_lang generator stops" "$(ms_gen "$2" "$ms_lang")" "Traceback"; done
+}
 ms_act() { # <name> <the keys of one more action, after its entity>: the sample model with it
   rm -rf "$ms.$1" && cp -R "$ps_base" "$ms.$1"
   printf '  - name: tagItem\n    description: Tag an item.\n    entity: Item\n%s' "$2" >> "$ms.$1/ontology/actions.yaml"
@@ -107,7 +117,7 @@ ms_shape "an input that is a list" "$ms.in-list" "action 'tagItem': input must b
 ms_act in-word $'    kind: command\n    input: tag\n    roles: [staff]\n'
 ms_shape "an input that is a word" "$ms.in-word" "action 'tagItem': input must be a mapping of field -> {type: ...}"
 ms_act in-num $'    kind: command\n    input:\n      3: { type: string }\n    roles: [staff]\n'
-ms_shape "an input field named by a number" "$ms.in-num" "action 'tagItem': input field names must be text"
+ms_num "an input field named by a number" "$ms.in-num" "action 'tagItem': input field names must be text"
 ms_act roles-num $'    kind: command\n    roles: 3\n'
 ms_shape "roles written as a number" "$ms.roles-num" "action 'tagItem': role '3' is not in ontology/roles.yaml"
 ms_act kind-list $'    kind: [command]\n    roles: [staff]\n'
@@ -128,7 +138,7 @@ ms_shape "relations written as a number" "$ms.relations-num" "relations must be 
 ms_ent props-num $'properties:\n  id: { type: integer, required: true }\n  name: { type: string, required: true }\n  status: { type: enum, values: [active, pending, overdue], required: true }\n  date: { type: date, required: true }\n  total: { type: number, required: true }\n' $'properties: 3\n'
 ms_shape "properties written as a number" "$ms.props-num" "properties must be a mapping of name -> {type: ...}"
 ms_ent prop-num $'properties:\n' $'properties:\n  3: { type: string }\n'
-ms_shape "a property named by a number" "$ms.prop-num" "property names must be text"
+ms_num "a property named by a number" "$ms.prop-num" "property names must be text"
 ms_ent type-list $'properties:\n' $'properties:\n  extra: { type: [string] }\n'
 ms_shape "a property type that is a list" "$ms.type-list" "property 'extra': unknown type"
 ms_ent subs-list $'properties:\n' $'subtypes: [Big]\nproperties:\n'
