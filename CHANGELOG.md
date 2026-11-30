@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### A model in an unexpected shape gets a message, not a traceback
+
+Two faults older than the changes above, found while they were reviewed.
+
+- **An action whose `entity` is a list** stopped the model check (`tools/wiki_lint.py`) with a
+  traceback, so nothing else in the model was reported. It now says "entity must be the name of one
+  entity" and goes on.
+- **An enum with no list of values** stopped the code generator (`tools/ontology_codegen.py`) with a
+  traceback, after the check had said what was wrong: an input field of an action written
+  `{ type: enum }` or `{ type: enum, values: 3 }`, and a property of an entity whose `values` is
+  not a list. The generator now ends, and an input field with no values is a plain string in the
+  code it writes. The check now also refuses `values` that is not a list, for an input field and
+  for a property; until now `values: 3` passed it.
+
+What breaks on upgrade:
+
+- **A model that passes the check today:** nothing, with one exception below. Its generated code is
+  the same byte for byte.
+- **An enum whose `values` is a single word or a number, not a list** (`values: draft`): red. Until
+  now the check let it pass, and the generated type was made of the letters of the word.
+- Not changed: the generator still stops with a traceback on other models the check refuses, such
+  as an input field that is not a mapping, or an action with no name. Run `make ontology` first.
+
 ### The states of a record
 
 An entity whose records pass through states can now say so, and the model check holds it to what

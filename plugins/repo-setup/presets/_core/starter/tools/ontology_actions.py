@@ -260,6 +260,13 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
 # ----------------------------------------------------------------------------- shared
 
 
+def enum_values(spec: dict[str, Any]) -> list[str]:
+    """The values of an enum input field. None when it gives no list: the check says so, and the
+    generated code then takes the field as a plain string."""
+    values = spec.get("values")
+    return [str(v) for v in values] if isinstance(values, list) else []
+
+
 def json_schema(fields: dict[str, Any]) -> dict[str, Any]:
     props: dict[str, Any] = {}
     required = []
@@ -267,8 +274,8 @@ def json_schema(fields: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(spec, dict):
             continue
         t = spec.get("type")
-        if t == "enum":
-            schema: dict[str, Any] = {"type": "string", "enum": [str(v) for v in spec["values"]]}
+        if t == "enum" and enum_values(spec):
+            schema: dict[str, Any] = {"type": "string", "enum": enum_values(spec)}
         elif t == "ref":
             schema = {"type": "string", "description": f"id of {spec.get('target')}"}
         else:
@@ -367,8 +374,8 @@ def gen_ts(root: Path, entities: dict[str, dict[str, Any]]) -> str:
         for fname, spec in fields.items():
             t = spec.get("type")
             ts = (
-                " | ".join(_js(str(v)) for v in spec.get("values") or [])
-                if t == "enum"
+                " | ".join(_js(v) for v in enum_values(spec))
+                if t == "enum" and enum_values(spec)
                 else TS_TYPES.get(str(t), "string")
             )
             opt = "" if spec.get("required") else "?"
@@ -521,8 +528,8 @@ def gen_python(root: Path, entities: dict[str, dict[str, Any]]) -> tuple[list[st
         for fname, spec in fields.items():
             t = spec.get("type")
             py = (
-                f"Literal[{', '.join(_py(str(v)) for v in spec.get('values') or [])}]"
-                if t == "enum"
+                f"Literal[{', '.join(_py(v) for v in enum_values(spec))}]"
+                if t == "enum" and enum_values(spec)
                 else PY_TYPES.get(str(t), "str")
             )
             lines.append(

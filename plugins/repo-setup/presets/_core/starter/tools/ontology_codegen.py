@@ -91,6 +91,12 @@ def literal(value: str, lang: str) -> str:
     return value
 
 
+def enum_values(spec: dict[str, Any]) -> list[str]:
+    """The values of an enum property; none when it gives no list (tools/wiki_lint.py says so)."""
+    values = spec.get("values")
+    return [str(v) for v in values] if isinstance(values, list) else []
+
+
 def entity_props(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     props = data.get("properties") or {}
     return {k: v for k, v in props.items() if isinstance(v, dict)}
@@ -119,7 +125,7 @@ def gen_ts(entities: dict[str, dict[str, Any]]) -> str:
         props = entity_props(data)
         for pname, spec in props.items():
             if spec.get("type") == "enum":
-                values = " | ".join('"' + str(v) + '"' for v in spec.get("values") or [])
+                values = " | ".join('"' + v + '"' for v in enum_values(spec))
                 out += [f"export type {name}{pname[0].upper()}{pname[1:]} = {values};", ""]
         if data.get("description"):
             out.append(f"/** {data['description']} */")
@@ -205,7 +211,7 @@ def gen_python(
         props = entity_props(data)
         for pname, spec in props.items():
             if spec.get("type") == "enum":
-                values = ", ".join('"' + str(v) + '"' for v in spec.get("values") or [])
+                values = ", ".join('"' + v + '"' for v in enum_values(spec))
                 alias = f"{name}{pname[0].upper()}{pname[1:]} = Literal[{values}]"
                 blocks.append(("stmt", [alias]))
         out: list[str] = ["@dataclass(frozen=True, kw_only=True)", f"class {name}:"]
