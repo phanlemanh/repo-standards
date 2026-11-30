@@ -10,7 +10,7 @@
 ps_base="$TMP/planned-scope-base"
 dm_new "$ps_base" --preset react-vite --level starter --with design >/dev/null
 ps_new() { rm -rf "$1" && cp -R "$ps_base" "$1"; }
-ps_warns() { ( cd "$1" && { python3 tools/wiki_lint.py --json || true; } ) | json '"\n".join(w["message"] for w in d["warnings"])'; }
+ps_warns() { ( cd "$1" && { python3 tools/wiki_lint.py --json || true; } ) | json '"\n".join(w["message"] for w in d["warnings"])' 2>/dev/null || echo "tools/wiki_lint.py gave no answer: it stopped before it could report"; }
 ps_gen() { ( cd "$1" && python3 tools/ontology_codegen.py --lang "$2" --out "$TMP/ps-gen.$2" >/dev/null 2>&1 && cat "$TMP/ps-gen.$2" ) || true; }
 # ps_has / ps_lacks <what went wrong> <text> <words>: the text is shown cut, since it may be a whole file
 ps_has() { case "$2" in *"$3"*) ;; *) miss "planned and scope: $1: \"$3\" is not in: ${2:0:300}" ;; esac; }

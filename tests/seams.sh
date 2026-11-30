@@ -423,8 +423,9 @@ case "$da_text" in *"design/screens.yaml"*"/design-assembly:adopt"*) ;; *) miss 
 # 51l. the domain model design-assembly reads (docs/seam-contracts.md, section 9). This setup
 #      defines the model and the plugin reads it: tests/fixtures/design-assembly/model-keys.json
 #      lists the files and keys, read at the version it names, and says how this side holds each:
-#      `defined` (the model check reads it) or `unread` (not read, and not refused). What is pinned
-#      is this side as it stands; the plugin is never run.
+#      `defined` (the model check reads it) or `unread` (not read, and not refused). Its `offers`
+#      are keys this side defines that the plugin did not read at that version. What is pinned is
+#      this side as it stands; the plugin is never run.
 MKF="$DAF/model-keys.json"
 mk_fx() { python3 -c "import json,sys; d=json.load(open('$MKF')); print($1)" 2>/dev/null || true; }
 [ -f "$MKF" ] || miss "seams: tests/fixtures/design-assembly/model-keys.json is missing"
@@ -436,7 +437,8 @@ mk_rows() { # <fixture> <page>: nothing, or each key the page does not carry as 
 import json, pathlib, re, sys
 WORD = {"defined": "có", "unread": "không đọc"}
 try:
-    reads = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["reads"]
+    fixture = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    reads, offers = fixture["reads"], fixture["offers"]
 except (OSError, ValueError, KeyError) as e:
     print(f"the fixture cannot be read ({e})")
     sys.exit(0)
@@ -449,10 +451,12 @@ rows = [
 ]
 have = {(r[0], r[1]): r[2] for r in rows if len(r) >= 3}
 want = {(f"`{r['file']}`", f"`{r['key']}`"): WORD.get(r["here"], "?") for r in reads}
+# a key this side defines and the plugin does not read yet says so on the page
+want.update({(f"`{r['file']}`", f"`{r['key']}`"): "có, bên kia chưa đọc" for r in offers})
 for key, word in want.items():
     if key not in have:
         print(f"{key[0]} {key[1]} is not on the page")
-    elif not have[key].startswith(word):
+    elif have[key] != word:
         print(f"{key[0]} {key[1]}: the page says «{have[key]}», the fixture «{word}»")
 for key in sorted(have.keys() - want.keys()):
     print(f"{key[0]} {key[1]} is on the page and not in the fixture")
@@ -467,7 +471,10 @@ mk_out=$(mk_rows "$MKF" "$ROOT/docs/seam-contracts.md")
 # where the plugin reads them, and each action carries the four keys the plugin reads from it.
 mk="$TMP/model-keys"; mkdir -p "$mk" && git -C "$mk" init -q -b main
 python3 "$S/apply.py" --target "$mk" --preset ts-node --level starter --with ai --var ai_tier=agent --var project_name=M --var description=x --var owner=acme >/dev/null
-mk_errs() { ( cd "$1" && { python3 tools/wiki_lint.py --json || true; } ) | json '"\n".join(e["message"] for e in d["errors"])'; }
+# A check that stops with no answer (a traceback) must not read as a model with no errors.
+mk_errs() { ( cd "$1" && { python3 tools/wiki_lint.py --json || true; } ) | json '"\n".join(e["message"] for e in d["errors"])' 2>/dev/null || echo "tools/wiki_lint.py gave no answer: it stopped before it could report"; }
+sm_fresh "$mk" "$mk.dead" && printf 'raise SystemExit(3)\n' > "$mk.dead/tools/wiki_lint.py"
+[ -n "$(mk_errs "$mk.dead")" ] || miss "seams: a model check that stops without an answer reads as a model with no errors"
 mk_sub() { # <file> <old> <new>: one replacement, or it fails
   python3 - "$1" "$2" "$3" <<'PY'
 import pathlib, sys
@@ -535,7 +542,8 @@ PY
 
 # The same model with every key the plugin reads: a role that inherits, a part handled through its
 # parent, answers under lifecycle, a column type on a property written both ways, an action that is
-# planned and one that gives its roles as a scope.
+# planned and one that gives its roles as a scope; and the keys this side offers: the states of a
+# record, with a move and an action that says where it runs.
 cat >> "$mk/ontology/roles.yaml" <<'EOF'
   - { name: lead, inherits: [staff], description: Leads a team }
 EOF
@@ -548,6 +556,12 @@ properties:
   cost:
     type: number
     display: money
+  phase: { type: enum, values: [open, done], required: true }
+states:
+  property: phase
+  initial: open
+  moves:
+    - { from: open, to: done, by: closeTask }
 lifecycle:
   update: { later: Roadmap row 2 }
   delete: { never: Kept for the record, decided_by: "Lan, 2026-01-05" }
@@ -578,6 +592,12 @@ cat >> "$mk/ontology/actions.yaml" <<'EOF'
     output: Task[]
     status: planned
     scope: { staff: company, lead: company }
+  - name: closeTask
+    description: Close a task.
+    entity: Task
+    kind: command
+    states: [open]
+    roles: [staff]
 EOF
 # unread keys are not refused, and the query that answers for Task is a planned one: it answers
 # as a `later` line does (section 60), so nothing is red.
@@ -595,10 +615,14 @@ cmp -s "$TMP/mk-with.ts" "$TMP/mk-bare.ts" || miss "seams: display changed the g
 grep -q 'export const PLANNED_ACTIONS: readonly string\[\] = \["listTasks"\];' "$TMP/mk-with.ts" || miss "seams: the planned action is not in the list of planned actions of the generated code"
 if grep -q 'name: "listTasks"' "$TMP/mk-with.ts"; then miss "seams: the planned action is in the table the generated code runs from"; fi
 [ -z "$(mk_errs "$mk.bare")" ] || miss "seams: the model without the unread keys fails: $(mk_errs "$mk.bare")"
+# the offered keys do reach the generated code: the moves, and where each action runs
+grep -q 'export const STATES: Readonly<Record<string, EntityStates>> = {' "$TMP/mk-with.ts" || miss "seams: the states of a record are not in the generated code"
+grep -q '  closeTask: \["open"\],' "$TMP/mk-with.ts" || miss "seams: the states an action runs in are not in the generated code"
+grep -q 'export function runsIn(action: string, state: string): boolean {' "$TMP/mk-with.ts" || miss "seams: the generated code has no function that asks whether an action runs in a state"
 
 # defined keys: the model check reads each, so a wrong value is red. (The scope form of `own` and
 # the answers under lifecycle are pinned in sections 39 and 40 of tests/run.sh; `status` and `scope`
-# in section 60.)
+# in section 60; the states of a record in section 61.)
 mk_red() { # <what> <message the check gives> <file under ontology/> <old> <new>
   sm_fresh "$mk" "$mk.red"
   mk_sub "$mk.red/ontology/$3" "$4" "$5"
@@ -614,5 +638,8 @@ mk_red "an entity whose name is not its file's name" "must match the file name" 
 mk_red "an entity none of whose actions lets anyone view it" "no 'query' action for Task" actions.yaml $'  - name: listTasks\n    description: List the tasks.\n    entity: Task\n    kind: query' $'  - name: listTasks\n    description: List the tasks.\n    entity: Task\n    kind: command'
 mk_red "a scope that names a role the model does not have" "scope names role 'nobody'" actions.yaml 'scope: { staff: company, lead: company }' 'scope: { staff: company, nobody: company }'
 mk_red "an action of an unknown status" "status must be one of" actions.yaml 'status: planned' 'status: someday'
+mk_red "a first state that is not a value of the state property" "states.initial: 'new' is not a value of phase" entities/Task.yaml 'initial: open' 'initial: new'
+mk_red "a move made by an action the model does not have" "'shutTask' is not an action" entities/Task.yaml 'by: closeTask' 'by: shutTask'
+mk_red "an action that runs in a state the entity does not have" "states names 'gone', which is not a value of Task.phase" actions.yaml 'states: [open]' 'states: [gone]'
 
 echo "ok  seams with other tools (or misses reported above)"

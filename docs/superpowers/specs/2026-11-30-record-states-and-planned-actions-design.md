@@ -1,7 +1,7 @@
 # Thiết kế: trạng thái của bản ghi, thao tác «dự kiến», và `scope` đọc đủ
 
 Ngày: 2026-11-30. Trạng thái: **chủ kho đã trả lời bốn câu hỏi của mục 8 ngày 2026-11-30** và chọn làm cả ba PR của
-mục 7 liền nhau. Áp dụng cho plugin
+mục 7 liền nhau; cả ba đã viết xong ngày 2026-12-01. Áp dụng cho plugin
 `repo-setup`. Ranh giới với hai kho bên cạnh: [ranh giới ba kho](../../three-repo-boundaries.md), mục
 «Nguồn "đối tượng × việc"», việc 2 (phần định nghĩa) và việc 3. Nối tiếp
 [mỗi thực thể đủ bốn câu trả lời](2026-11-14-entity-lifecycle-design.md) và
@@ -97,6 +97,24 @@ Bước chuyển do một thao tác dự kiến làm thì được kê như ở 
 Mã sinh ra có thêm, cho mỗi thực thể có `states`: trạng thái đầu, các trạng thái nháp, bảng bước
 chuyển, và một hàm trả lời «thao tác này có chạy được ở trạng thái này không».
 
+Thêm khi xây, ngày 2026-12-01. Sáu điều trên không nói tới các chỗ này, nên đây là lựa chọn của bên
+viết mã, chờ chủ kho xem:
+
+- **Điều 6 đọc `sets` theo nghĩa đã có:** khoá `sets`, hoặc khi thiếu khoá thì các trường `input`
+  trùng tên thuộc tính. Một thao tác `update` nhận trường `status` làm đầu vào cũng đỏ.
+- **Thao tác nêu `states` mà thực thể của nó không khai khối `states` thì đỏ.** Không có enum nào để
+  đối chiếu các tên ấy.
+- **Bước chuyển từ một trạng thái tới chính nó không tính là «tới»** ở điều 3.
+- **Dòng `not_reached` cho một trạng thái đã có bước tới, hoặc cho `initial`, được báo là cũ** (cảnh
+  báo), như một dòng `lifecycle` mà thao tác đã làm.
+- **Hàm sinh ra trả lời theo ba bậc:** thao tác có `states` thì theo danh sách ấy; thao tác không có
+  `states` mà làm bước chuyển thì chạy ở nơi các bước của nó bắt đầu; mọi thao tác khác chạy ở mọi
+  trạng thái. Bậc giữa là thêm: viết `states` trên mỗi thao tác chuyển trạng thái sẽ lặp lại `from`.
+- **Bước chuyển do thao tác dự kiến làm không vào bảng của mã sinh ra,** như chính thao tác ấy (2.1).
+  Trạng thái nó tới vẫn tính là «có bước tới».
+- **Tên trạng thái được đọc như chữ của giá trị enum.** Một trạng thái viết `0`, hay `off` (YAML đọc
+  là «sai»), vẫn là một tên; chỉ tên bỏ trống mới là thiếu. Tìm ra ở lượt soát độc lập.
+
 ### 2.4. Hợp đồng mối nối
 
 Mục 9 của hợp đồng và bản mẫu `model-keys.json` đổi theo: `scope` và `status` thành «có»; thêm các
@@ -162,6 +180,12 @@ chung (việc 5 của trang ranh giới).
 - Thao tác dự kiến không bị đối chiếu với một lựa chọn đã ghi: nó đứng cạnh `never` ở cùng ô, hoặc trên
   một quan hệ đã ghi `via`, mà không ai báo. Thao tác đã có ở hai chỗ ấy thì có báo.
 - Không biết màn nào hiện trạng thái nào, nút nào ẩn ở trạng thái nào. Phần đó thuộc design-assembly.
+- Điều 3 chỉ hỏi «có bước nào tới không», không đi dọc sơ đồ từ trạng thái đầu. Một trạng thái chỉ tới
+  được từ một trạng thái không ai tới vẫn qua.
+- Một thao tác làm hai bước từ cùng một trạng thái tới hai nơi khác nhau vẫn qua. Mô hình không nói nó
+  chọn nơi nào.
+- Điều 6 chỉ nói thao tác `update`. Một thao tác `create` hay `command` ghi thuộc tính trạng thái trong
+  `sets` không bị hỏi.
 
 ## 7. Kế hoạch
 
@@ -176,6 +200,7 @@ Thứ tự chủ kho chọn ngày 2026-11-30: cả ba PR liền nhau, không ch�
 bản nháp (mục 8, câu 4).
 
 Tiến độ: PR 1 (tách tệp) và PR 2 (thao tác dự kiến, `scope`) đã viết, ngày 2026-11-30 và 2026-12-01.
+PR 3 (trạng thái của bản ghi) viết ngày 2026-12-01; các lựa chọn thêm khi xây nằm cuối mục 2.3.
 PR 2 không đụng `tools/autonomy_card.py`: thẻ tự chủ vẫn đếm cả thao tác dự kiến khi kê việc agent
 được gọi, tức kê thừa chứ không thiếu.
 

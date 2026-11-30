@@ -33,6 +33,15 @@ paths: ["ontology/**"]
   under `not_set:` in the entity file: `system`, `import`, `later` or `never`. "Staff can change
   the price" also asks: and the other properties, who changes those?
 - `system` and `import` are facts you may write. `never` is a decision: same rule as above.
+- A record that has states says so under `states:` in its entity file: the enum property that
+  holds the state (`property`), the state of a new record (`initial`), the states in which it is a
+  draft (`draft`), and the moves, each `{ from, to, by }` with `by` an update or command action of
+  that entity. Every state but the first is reached by a move, or says why under `not_reached:`
+  (`later`, `never` with `decided_by`, or `import: true`).
+- An action runs in the states it names: `states: [draft, active]`. Without the key it runs in
+  every state, or, when it makes moves, where they start. An update action never sets the state
+  property: a state changes only through a move. "Staff can pause an agreement" also asks: from
+  which states, and who brings it back?
 - A `later` is a debt: `make ontology` lists it on every run. When you build the action, delete
   the entry.
 - Renaming or removing an entity, property or action is a breaking change: search for its uses

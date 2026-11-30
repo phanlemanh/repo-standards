@@ -24,6 +24,7 @@ ontology/actions.yaml — what can be DONE in the domain (one definition -> type
         relations: { places: [attach] }   # what it does to a relation: attach | detach | reassign
         status: planned                # declared, no code yet (default: live). It answers as a
                                        # `later` line does and is left out of the generated table
+        states: [draft, active]        # the states of its entity it runs in (default: every state)
       - name: listOrders
         scope: { staff: own, manager: all }   # roles with own in one key: write roles or scope
 
@@ -42,6 +43,16 @@ Each property is set by a create or update action, or the entity says why not:
       import: [externalCode]                                     # only an import writes them
       later: { phone: "Roadmap row 12" }
       never: { points: { reason: "Only orders earn points", decided_by: "Lan, 2026-01-05" } }
+A record that has states says so, on an enum property. The moves set that property:
+    states:
+      property: status                                           # the enum that holds the state
+      initial: draft                                             # the state of a new record
+      draft: [draft]                                             # states of a draft (optional)
+      moves:                                                     # by: an update or command action
+        - { from: draft, to: active, by: activateOrder }
+        - { from: [active, paused], to: ended, by: endOrder }
+      not_reached:                                               # a state no move leads to
+        paused: { later: "Roadmap row 21" }   # or { never: ..., decided_by: ... }, { import: true }
 
 ontology/relations.yaml — a relation marked `own: true` is what "own" means for the entities it
 joins. Each relation answers attach, detach and reassign: an action that names it under
@@ -71,6 +82,7 @@ AGENT_MODES = {"allowed", "confirm", "forbidden"}
 STATUSES = ("live", "planned")  # of an action: built, or declared with no code yet
 SCOPES = ("own", "all")  # how far a role runs an action: on what it holds, or on everything
 SCOPE_ALIASES = {"company": "all"}  # read as `all`
+STATE_KEYS = ("property", "initial", "draft", "moves", "not_reached")  # of an entity's `states`
 JSON_TYPES = {
     "string": {"type": "string"},
     "text": {"type": "string"},
@@ -158,6 +170,65 @@ def own_roles(action: dict[str, Any]) -> list[str]:
     if isinstance(scope, dict):
         roles += [str(r) for r, s in scope.items() if s == "own" and str(r) not in roles]
     return roles
+
+
+def entity_states(data: dict[str, Any]) -> dict[str, Any] | None:
+    """The `states` block of an entity as the checks and the generated code read it, or None when
+    the entity declares none. Every name is a string and `from` is always a list. A move that is
+    not a mapping is left out: the check reports the block as it is written."""
+    block = data.get("states")
+    if not isinstance(block, dict):
+        return None
+    moves = [
+        {
+            "from": [_state_name(s) for s in _as_list(m.get("from"))],
+            "to": _state_name(m.get("to")),
+            "by": _state_name(m.get("by")),
+        }
+        for m in _as_list(block.get("moves"))
+        if isinstance(m, dict)
+    ]
+    return {
+        "property": _state_name(block.get("property")),
+        "initial": _state_name(block.get("initial")),
+        "draft": [_state_name(s) for s in _as_list(block.get("draft"))],
+        "moves": moves,
+    }
+
+
+def _state_name(value: Any) -> str:
+    """A state as the enum's values are read: its text. A state written 0, or `off` (false to
+    YAML), is a name like any other; only a missing one is empty."""
+    return "" if value is None else str(value)
+
+
+def state_tables(
+    root: Path, entities: dict[str, dict[str, Any]]
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]]:
+    """For the generated code: entity -> its states, and action -> the states it runs in.
+    Only what the running code may use: a move a planned action makes is left out, as the action
+    is. An action runs in its `states`; one that names none and makes moves runs where they
+    start."""
+    built = {str(a.get("name") or ""): a for a in built_actions(root)}
+    tables: dict[str, dict[str, Any]] = {}
+    starts: dict[str, list[str]] = {}  # action -> the states the moves it makes start from
+    for name, data in entities.items():
+        states = entity_states(data)
+        if states is None:
+            continue
+        moves = [m for m in states["moves"] if m["by"] in built]
+        tables[name] = {**states, "moves": moves}
+        for m in moves:
+            known = starts.setdefault(m["by"], [])
+            known.extend(s for s in m["from"] if s not in known)
+    runs: dict[str, list[str]] = {}
+    for aname, action in built.items():
+        declared = action.get("states")
+        if isinstance(declared, (list, tuple)):
+            runs[aname] = [str(s) for s in declared]
+        elif aname in starts:
+            runs[aname] = starts[aname]
+    return tables, runs
 
 
 def pii_fields(entities: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
@@ -384,7 +455,34 @@ def gen_ts(root: Path, entities: dict[str, dict[str, Any]]) -> str:
         "  return copy as unknown as T;",
         "}",
     ]
+    tables, runs = state_tables(root, entities)
+    if tables:
+        out += _ts_states(tables, runs)
     return "\n".join(out) + "\n"
+
+
+def _ts_states(tables: dict[str, dict[str, Any]], runs: dict[str, list[str]]) -> list[str]:
+    """Written only when an entity declares `states`."""
+    return [
+        "",
+        "/** The states of a record (`states:` in its entity file). One action makes a move. */",
+        "export interface EntityStates {",
+        "  property: string;",
+        "  initial: string;",
+        "  draft: readonly string[];",
+        "  moves: readonly { from: readonly string[]; to: string; by: string }[];",
+        "}",
+        "",
+        f"export const STATES: Readonly<Record<string, EntityStates>> = {_js(tables)};",
+        "",
+        "/** The states an action runs in: its `states`, or else where its moves start. */",
+        f"export const ACTION_STATES: Readonly<Record<string, readonly string[]>> = {_js(runs)};",
+        "",
+        "/** True if the action runs on a record in `state`. Not listed: every state. */",
+        "export function runsIn(action: string, state: string): boolean {",
+        "  return (ACTION_STATES[action] ?? [state]).includes(state);",
+        "}",
+    ]
 
 
 # ----------------------------------------------------------------------------- Python
@@ -505,4 +603,46 @@ def gen_python(root: Path, entities: dict[str, dict[str, Any]]) -> tuple[list[st
         "    fields = PII_FIELDS.get(entity, ())\n"
         '    return {k: ("[redacted]" if k in fields else v) for k, v in record.items()}'
     )
+    tables, runs = state_tables(root, entities)
+    if tables:
+        blocks += _py_states(tables, runs)
     return imports, "\n\n\n".join(blocks)
+
+
+def _py_states(tables: dict[str, dict[str, Any]], runs: dict[str, list[str]]) -> list[str]:
+    """Written only when an entity declares `states`. Laid out as the formatter leaves it."""
+    rows = []
+    for name, states in tables.items():
+        moves = "".join(
+            "            StateMove(\n"
+            f"                source={_py(m['from'])},\n"
+            f"                to={_py(m['to'])},\n"
+            f"                by={_py(m['by'])},\n"
+            "            ),\n"
+            for m in states["moves"]
+        )
+        rows.append(
+            f"    {_py(name)}: EntityStates(\n"
+            f"        property={_py(states['property'])},\n"
+            f"        initial={_py(states['initial'])},\n"
+            f"        draft={_py(states['draft'])},\n"
+            + (f"        moves=(\n{moves}        ),\n" if moves else "        moves=(),\n")
+            + "    ),\n"
+        )
+    return [
+        "@dataclass(frozen=True)\nclass StateMove:\n"
+        '    """A move: from a state in `source` to `to`, made by the action `by`."""\n\n'
+        "    source: tuple[str, ...]\n    to: str\n    by: str",
+        "@dataclass(frozen=True)\nclass EntityStates:\n"
+        '    """The states of a record (`states:` in its entity file)."""\n\n'
+        "    property: str\n    initial: str\n    draft: tuple[str, ...]\n"
+        "    moves: tuple[StateMove, ...]",
+        "STATES: dict[str, EntityStates] = {\n" + "".join(rows) + "}",
+        "# The states an action runs in: its `states`, or else where its moves start.\n"
+        "ACTION_STATES: dict[str, tuple[str, ...]] = "
+        + _py({name: tuple(states) for name, states in runs.items()}),
+        "def runs_in(action: str, state: str) -> bool:\n"
+        '    """True if the action runs on a record in `state`. Not listed: every state."""\n'
+        "    states = ACTION_STATES.get(action)\n"
+        "    return states is None or state in states",
+    ]

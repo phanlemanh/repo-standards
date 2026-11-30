@@ -1,5 +1,5 @@
 {
-  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py and tools/ontology_checks.py, reads it) or `unread` (not read, and not refused). Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
+  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py and tools/ontology_checks.py, reads it) or `unread` (not read, and not refused). `offers` lists keys this side defines and checks that the plugin did not read at that version: the page carries them as «có, bên kia chưa đọc». Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
   "plugin": "design-assembly",
   "marketplace": "phanlemanh/design-assembly",
   "version": "0.85.0",
@@ -35,6 +35,14 @@
     { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.<operation>.never", "here": "defined" },
     { "file": "ontology/entities/<Name>.yaml", "key": "properties", "here": "defined" },
     { "file": "ontology/entities/<Name>.yaml", "key": "properties.<property>.display", "here": "unread" }
+  ],
+  "offers": [
+    { "file": "ontology/actions.yaml", "key": "states" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.property" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.initial" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.draft" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.moves" }
   ],
   "text_shape": "columns.mjs reads `display` from the text of an entity's file, line by line: `properties:` at the left edge, each property two spaces in, and `display:` on the property's line or on a line of its own four or more spaces in."
 }

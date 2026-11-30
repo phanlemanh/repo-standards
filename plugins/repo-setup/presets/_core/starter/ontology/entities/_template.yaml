@@ -34,6 +34,18 @@ rules:
 #   later: { name: "Roadmap row 12" } # planned, not built yet
 #   never: { points: { reason: "Only orders earn points", decided_by: "Lan, 2026-01-05" } }
 
+# A record that has states says so, on an enum property (status: { type: enum, values: [...] }).
+# The moves set that property, so it needs no line under not_set:
+# states:
+#   property: status # the enum property that holds the state
+#   initial: draft # the state of a new record
+#   draft: [draft] # the states in which the record is a draft; leave out when there is none
+#   moves: # each is made by one update or command action of this entity
+#     - { from: draft, to: active, by: activateCustomer }
+#     - { from: [active, paused], to: ended, by: endCustomer }
+#   not_reached: # a state no move leads to, and why
+#     paused: { later: "Roadmap row 21" } # or { never: ..., decided_by: ... }, or { import: true }
+
 code:
   model: src/ # where the type/model is defined
   tests: tests/
