@@ -123,4 +123,32 @@ dm_plain="$TMP/design-model-plain"
 dm_new "$dm_plain" --preset ts-node --level starter >/dev/null
 case ",$(dm_ids "$dm_plain" passed),$(dm_ids "$dm_plain" failed)," in *",design_actions,"*) miss "design model: doctor asks a repository without the design layer for a table of actions" ;; esac
 
+# 58e. what the rule above reads is what .repo-setup.json records. A record this plugin cannot read
+#      stops the run and says which key, and nothing is written: read as empty, it would lay every
+#      sample of the layers the repository has (or, for a level, stop later with a traceback).
+dm_tree() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum ); }
+dm_broken() { # <what> <python that edits the record m> <the words the refusal must hold> [apply args]
+  rm -rf "$dm.broken" && cp -R "$dm" "$dm.broken"
+  python3 -c "import json,sys; f=sys.argv[1]; m=json.load(open(f)); $2; json.dump(m, open(f,'w'), indent=2)" "$dm.broken/.repo-setup.json"
+  dm_forget "$dm.broken" src/example/data.ts
+  dm_before=$(dm_tree "$dm.broken")
+  dm_rc=0; dm_out=$(python3 "$S/apply.py" --target "$dm.broken" "${@:4}" 2>&1) || dm_rc=$?
+  [ "$dm_rc" = 2 ] || miss "design model: $1: the run does not stop with 2 ($dm_rc): ${dm_out:0:300}"
+  case "$dm_out" in *Traceback*) miss "design model: $1: the run stops with a traceback: ${dm_out:0:300}" ;; esac
+  case "$dm_out" in *".repo-setup.json"*"$3"*) ;; *) miss "design model: $1: the refusal does not name the file and \"$3\": ${dm_out:0:300}" ;; esac
+  [ "$(dm_tree "$dm.broken")" = "$dm_before" ] || miss "design model: $1: the refused run changed the repository"
+}
+dm_broken "a level this plugin does not know" "m['level'] = 'gold'" "level 'gold'" --level starter
+dm_broken "a preset this plugin does not know" "m['preset'] = 'old-stack'" "preset 'old-stack'" --preset react-vite
+dm_broken "an archetype this plugin does not know" "m['archetype'] = 'old-shape'" "archetype 'old-shape'" --archetype none
+dm_broken "a deploy target this plugin does not know" "m['deploy'] = 'old-host'" "deploy 'old-host'" --deploy none
+dm_broken "capabilities that are not a list" "m['capabilities'] = 'design'" "capabilities"
+dm_broken "capabilities written as null" "m['capabilities'] = None" "capabilities"
+rm -rf "$dm.broken" && cp -R "$dm" "$dm.broken" && printf '{ "preset": "react-vite",\n' > "$dm.broken/.repo-setup.json"
+dm_before=$(dm_tree "$dm.broken")
+dm_rc=0; dm_out=$(python3 "$S/apply.py" --target "$dm.broken" --preset react-vite 2>&1) || dm_rc=$?
+[ "$dm_rc" = 2 ] && case "$dm_out" in *".repo-setup.json"*"not JSON"*) true ;; *) false ;; esac \
+  || miss "design model: a .repo-setup.json that is not JSON is read as none ($dm_rc): ${dm_out:0:300}"
+[ "$(dm_tree "$dm.broken")" = "$dm_before" ] || miss "design model: a .repo-setup.json that is not JSON let the run change the repository"
+
 echo "ok  the sample model of the design layer (or misses reported above)"

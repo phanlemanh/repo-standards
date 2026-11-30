@@ -433,6 +433,33 @@ class Choices:
     caps: tuple[str, ...] = ()
 
 
+def recorded_choice_problems(manifest: dict, root: Path = PLUGIN_ROOT) -> list[str]:
+    """What this release cannot read in the choices .repo-setup.json records, one line each.
+    Read anyway, an unknown unit would give no files: as if the repository had none of its
+    layers."""
+    if not manifest.get("preset"):
+        return []
+    problems: list[str] = []
+
+    def known(key: str, value: object, names: list[str]) -> None:
+        if value not in names:
+            problems.append(f"{key} '{value}' is not one of: {', '.join(names)}")
+
+    known("preset", manifest["preset"], available_presets())
+    known("level", manifest.get("level", "starter"), LEVELS)
+    for key, kind in (("archetype", "archetypes"), ("deploy", "deploy")):
+        value = manifest.get(key, "none")
+        if value and value != "none":
+            known(key, value, ["none", *available(kind, root)])
+    caps = manifest.get("capabilities", [])
+    if not isinstance(caps, list) or not all(isinstance(c, str) for c in caps):
+        problems.append(f"capabilities must be a list of names, not {json.dumps(caps)}")
+    else:
+        for cap in caps:
+            known("capability", cap, available("capabilities", root))
+    return problems
+
+
 def choices_from_manifest(manifest: dict) -> Choices:
     return Choices(
         preset=str(manifest["preset"]),

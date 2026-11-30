@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### A record of the last run that this release cannot read stops the run
+
+`scripts/apply.py` reads `.repo-setup.json` to know which layers a repository already has, and lays
+a sample file only with its layer (the rule of "Sample code is laid when its layer arrives"). Three
+ways of reading that record went wrong in silence:
+
+- **A preset, archetype or deploy target this release does not know** (renamed, or mistyped by
+  hand) gave no files at all, so the repository was taken for one with none of its layers, and
+  every sample of them was laid on the next run.
+- **A level other than `starter` or `team`** was swallowed where the samples are decided, and the
+  run then stopped with a traceback, after it had written files.
+- **A `.repo-setup.json` that is not JSON** was read as no record: the repository was taken for a
+  new one. `capabilities: null` stopped the run with a traceback, and `capabilities: "design"` was
+  read letter by letter.
+
+Each now stops the run before anything is written, exits 2, and names the key and the value
+(`.repo-setup.json records what this release cannot read: preset 'old-stack' is not one of: ...`).
+A template of a layer the repository had that needs a variable it no longer has is a "Template
+error", as it is for the layers it has now; it used to be read as no layers too. No combination of
+this release's presets reaches that.
+
+What breaks on upgrade:
+
+- **A repository whose `.repo-setup.json` is as the plugin wrote it:** nothing.
+- **One whose record holds a name this release does not know, or is not JSON:** the upgrade stops
+  with exit 2 and the message above. Put back what the last run wrote (`git log -p --
+  .repo-setup.json`), or the name this release gives the same thing, and run again.
+
 ### The tests finish when they run in the background
 
 `bash tests/run.sh &`, or any run from a shell without job control, hung for hours in section 52:
