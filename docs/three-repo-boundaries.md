@@ -123,6 +123,111 @@ Khung khác xếp bằng phép thử ở trên.
 Hai kho kia chưa nhận phần của mình: đây là đề xuất gửi sang, mỗi việc chờ chủ kho cho phép ở kho
 đó.
 
+## Nguồn «đối tượng × việc»: soát ngày 2026-11-30
+
+Máy soát ngày 2026-11-30; chủ kho bảo ghi vào trang này cùng ngày («Ghi vào trang»). Lượt soát chỉ
+đọc: không dòng mã nào đổi ở kho nào. Nó trả lời một câu của design-assembly, ở trang «Các chuẩn bên
+ngoài quyết cấu trúc của màn thế nào» (PR 189 của kho đó, lúc soát chưa gộp): Repo Standards «giữ
+nguồn đối tượng × việc», và hôm nay «không có hình ấy». Mục «Nên mang thêm» ở dưới là đề xuất: mỗi
+việc chờ chủ kho quyết.
+
+Câu trả lời ngắn: hình ấy có ở kho này từ 0.6.0, nhưng là hình tự chọn. Một repo không có
+`ontology/actions.yaml` thì không có nguồn nào, và kho sản phẩm duy nhất đang dùng một hình khác do
+nó tự đặt.
+
+### Đang có ở kho này
+
+- **Bảng thao tác.** Mỗi dòng của `ontology/actions.yaml` khai `entity`, `kind` (`create`, `query`,
+  `update`, `delete`, `command`), `roles`, `own` và `output` (một bản ghi hay một danh sách). Đó là
+  phần nghĩa của «đối tượng × việc»: ai làm được việc gì, với thực thể nào.
+- **Phép kiểm bốn việc.** Khi repo có bảng thao tác, mỗi thực thể phải có thao tác tạo, xem, sửa,
+  gỡ, hoặc một lựa chọn ghi dưới `lifecycle:`: `later` (nêu chỗ đã lên kế hoạch), `never` (kèm người
+  quyết), `via` (làm qua thực thể cha). Thử ngày 2026-11-30 trên một repo sinh từ `a47b70d`
+  (`ts-node`, lớp `ai`, bậc `agent`): thêm một thực thể không có thao tác nào thì
+  `tools/wiki_lint.py` thoát 1 với bốn lỗi, mỗi việc một lỗi.
+- **«Tạo» khác «thêm».** «Tạo» là `kind: create` trên thực thể; «thêm» cái đã có là `attach` trên
+  quan hệ, cùng `detach` và `reassign`.
+- **Luồng nghiệp vụ.** Loại trang `flow` của wiki (`wiki/flows`), buộc nối tới thực thể.
+
+### Ba điều làm nguồn ấy chưa dùng được
+
+1. **Repo mặc định không có bảng thao tác.** Mẫu chỉ đặt `ontology/actions.yaml` khi lớp `ai` bật ở
+   bậc `agent`; bậc mặc định là `call`. Phép kiểm bốn việc im lặng khi không có tệp ấy. Thử cùng
+   ngày trên hai repo sinh ra (`ts-node` mặc định; `react-vite` có lớp `design`): không repo nào có
+   tệp, và thêm một thực thể không có thao tác thì `tools/wiki_lint.py` vẫn thoát 0. Repo có màn là
+   repo design-assembly cần nguồn này nhất, và đó cũng là repo không có nó.
+2. **design-assembly đã đọc mô hình mà không có hợp đồng.** [Hợp đồng mối nối](seam-contracts.md),
+   bản mẫu `tests/fixtures/design-assembly/seam.json` và `tests/seams.sh` không nhắc `actions.yaml`
+   hay `lifecycle` lần nào. Bảng ở dưới kê thứ bên kia đang đọc; hai khoá trong đó kho này không
+   định nghĩa.
+3. **onehub-inventory không dùng hình của kho này.** Ở nhánh chính `7e620f0b` của kho đó:
+   - `tools/ontology_actions.py` là bản kho ấy tự sửa (559 dòng, bản ở đây 856 dòng), không có phép
+     kiểm vòng đời, quan hệ hay thuộc tính;
+   - không thực thể nào trong 24 có `lifecycle:`; 14 thực thể có khối `vong_doi` riêng (bốn ô
+     `them`, `xem`, `sua`, `go`, và `rieng` cho việc ngoài bốn việc ấy), do
+     `tools/coverage_matrix/lifecycle.py` của kho ấy kiểm; khối này còn nối thực thể với màn, là
+     phần của design-assembly;
+   - cả 37 thao tác khai `scope: {<vai>: own | company}`, không thao tác nào khai `roles`; 8 thao
+     tác mang `status: planned`; đầu tệp tả một khoá `states` (trạng thái bản ghi mà thao tác cho
+     phép), chưa thao tác nào dùng;
+   - một ô `qua_luu` (ở một tệp) nói phần con được thêm hay gỡ ngay trong lần lưu của cha.
+
+   Kho này mới nhận một nửa các khoá ấy: bộ kiểm đọc `scope` để tìm vai «của tôi», nhưng không tả nó
+   ở đầu tệp; nó không đọc `status`, nên một thao tác «dự kiến» vẫn được tính là câu trả lời.
+
+Thêm một chỗ nhỏ: tệp mẫu của thực thể có `min` và `unique` trên thuộc tính, nhưng không công cụ nào
+đọc hai khoá ấy. Công cụ chỉ đọc `type`, `required`, `values` của enum, `default` và `pii`.
+
+### design-assembly đang đọc gì
+
+Đọc ở nhánh chính `ba5b28d` của kho đó, tệp `templates/tools/design-assembly/screen-actions.mjs` và
+`columns.mjs`.
+
+| Tệp của mô hình         | Khoá bên kia đọc                              | Kho này có định nghĩa      |
+| ----------------------- | --------------------------------------------- | -------------------------- |
+| `ontology/actions.yaml` | `name`, `entity`, `kind`, `roles`             | có                         |
+| `ontology/actions.yaml` | `scope` (thay cho `roles`)                    | một nửa: chỉ cho «của tôi» |
+| `ontology/actions.yaml` | `status` (`planned` là thao tác dự kiến)      | không                      |
+| `ontology/roles.yaml`   | `name`, `inherits`                            | có                         |
+| `ontology/entities/*`   | `lifecycle`, gồm `via` và ô `query`           | có                         |
+| `ontology/entities/*`   | `display` trên thuộc tính (loại cột của bảng) | không                      |
+
+Khi không có `actions.yaml`, phép kiểm `screen-actions` của bên kia báo «nothing is joined». Trang
+của design-assembly ghi «chưa kiểm plugin đã có dữ liệu hành động thuộc đối tượng nào»: plugin đã
+có, qua `entity` và `kind` ở bảng trên.
+
+### Nên mang thêm
+
+Theo thứ tự. Việc 1 thêm một sàn cho repo sinh ra, việc 3 và 4 đổi hình của mô hình: cả ba chờ chủ
+kho quyết.
+
+1. **Bảng thao tác có mặt ở repo có màn.** Đây là gốc: thiếu nó thì bên kia không có gì để suy ra,
+   và phép kiểm bốn việc không chạy.
+2. **Hợp đồng mối nối cho mô hình nghiệp vụ**, ghi đúng các khoá ở bảng trên, kèm bài kiểm ghim
+   chúng.
+3. **Nhận hay gạt ba khoá của onehub-inventory:** `scope` theo vai, `status: planned`, `states`. Hai
+   khoá sau trùng với hai việc «chưa làm» đã ghi ở mục trên: dấu «dự kiến» cho thao tác, và trạng
+   thái của bản ghi cùng bước chuyển. Trạng thái của bản ghi là nền cho bản nháp và cho nút đổi theo
+   trạng thái.
+4. **Phần con lưu cùng cha, và việc riêng ngoài bốn việc.** Hôm nay `lifecycle: {via: <cha>}` chỉ
+   nói «làm qua cha»; nó chưa nói phần con được thêm hay gỡ trong một lần lưu. Việc như gộp hai bản
+   ghi hay xoá dữ liệu cá nhân là `kind: command`, chưa có chỗ trong câu trả lời của thực thể.
+5. **Một bộ kiểm cho onehub-inventory.** Việc này gắn với cách nâng bản ở kho đó.
+
+### Không mang
+
+Bề mặt, chế độ và khuôn của màn; chữ trên nút; lúc biểu mẫu báo lỗi và chỗ đặt nút; đường về; trợ
+giúp lần đầu; phép kiểm «đã phủ chưa» (design-assembly cấp, delivery-loop gọi).
+`design/behaviors.md` vẫn do kho này dựng (`capabilities/design`, mục States), nhưng dòng «Không xây
+thêm lên phần này» ở mục trên vẫn đứng: luật trường và chế độ bản nháp không vào sàn ở đây.
+
+### Chưa kiểm
+
+- Trang của design-assembly đọc ở nhánh trên máy `065237e`, chưa gộp; bản gộp có thể khác.
+- Không rõ lượt tìm của design-assembly dùng chữ gì khi ghi «không tệp nào».
+- `design-ci-probe` và delivery-loop chưa đọc cho việc này.
+- Số liệu của onehub-inventory và design-assembly lấy từ bản trên máy, không kéo về trước khi đọc.
+
 ## Nguồn
 
 - design-assembly, quyết định 0005 «Đầu ra theo bậc; ranh giới với hai kho bên cạnh» (duyệt
@@ -139,3 +244,12 @@ Hai kho kia chưa nhận phần của mình: đây là đề xuất gửi sang, 
   thao tác, thực thể `Listing`.
 - delivery-loop, hồ sơ «Bản đặc tả UX» (`dac-ta-ux-vat-hoa-cau-truc`): phép đo máy cắt ngày
   2026-08-24.
+- design-assembly, trang `docs/trials/how-outside-standards-settle-screen-structure.md`, mục «Phạm
+  vi từng kho, nếu chữa tận gốc» (nhánh `claude/park-screen-structure` ở `065237e`, PR 189 chưa
+  gộp), đọc ngày 2026-11-30.
+- design-assembly, nhánh chính `ba5b28d`, đọc ngày 2026-11-30: `screen-actions.mjs`, `columns.mjs`,
+  `check.mjs`.
+- onehub-inventory, nhánh chính `7e620f0b`, đọc ngày 2026-11-30: `ontology/actions.yaml`,
+  `ontology/entities/`, `tools/ontology_actions.py`, `tools/coverage_matrix/lifecycle.py`.
+- Kho này ở `a47b70d`: ba repo sinh ra để thử ngày 2026-11-30 (`ts-node` mặc định; `ts-node` với lớp
+  `ai` bậc `agent`; `react-vite` với lớp `design`).
