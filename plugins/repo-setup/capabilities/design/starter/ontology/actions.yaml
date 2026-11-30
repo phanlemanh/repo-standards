@@ -1,0 +1,20 @@
+# Sample actions for the reference screen: replace them with your own domain (/ontology-add).
+actions:
+  - name: listItems
+    description: List the items.
+    entity: Item
+    kind: query
+    output: Item[]
+    roles: [staff]
+  - name: createItem
+    description: Add an item. The sample fills every field itself.
+    entity: Item
+    kind: create
+    roles: [staff]
+  - name: deleteItem
+    description: Delete an item by id.
+    entity: Item
+    kind: delete
+    input:
+      id: { type: integer, required: true }
+    roles: [staff]

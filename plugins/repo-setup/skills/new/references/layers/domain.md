@@ -22,7 +22,7 @@ recommend it. Say when each option would be wrong.
 Labels: `automated` (`apply.py` does it and it is verified), `partial` (the core is automated and
 the manual steps are listed), `manual` (only recorded, with guidance; `doctor` does not score it).
 
-**Recommendation when the user hands this to Claude:** start empty. With the agent tier the sample ontology is used until the user describes the domain.
+**Recommendation when the user hands this to Claude:** start empty. With the agent tier, or with the design layer, the sample ontology is used until the user describes the domain.
 
 ## Recording
 

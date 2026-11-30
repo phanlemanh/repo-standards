@@ -247,7 +247,8 @@ Ba chữ ở cột «Kho này»:
 Về tệp:
 
 - **`ontology/actions.yaml` có mặt** là điều bên kia nối vào: thiếu tệp thì phép kiểm `screen-actions`
-  của nó báo không có gì để nối. Mẫu ở đây chỉ đặt tệp này khi lớp `ai` bật ở bậc `agent`.
+  của nó báo không có gì để nối. Mẫu ở đây đặt tệp này khi lớp `ai` bật ở bậc `agent`, và khi lớp `design`
+  bật: mô hình mẫu của màn mẫu, đặt lúc lớp ấy tới (bài kiểm mục 58).
 - **Tên tệp là tên thực thể.** Phép kiểm ở đây buộc `name` bằng tên tệp. Cả hai bên bỏ qua tệp có tên
   bắt đầu bằng `_`; `columns.mjs` chỉ đọc tệp có tên bắt đầu bằng chữ hoa.
 - **`display` được đọc theo dòng, không qua bộ đọc YAML:** `properties:` sát lề trái, mỗi thuộc tính lùi
@@ -262,7 +263,7 @@ Về tệp:
 
 Điều mục này chưa quyết, chờ chủ kho: định nghĩa đủ `scope` và `status` ở đây (đổi hành vi: một thao tác
 dự kiến sẽ thôi là câu trả lời); `display` là khoá của bên kia nằm trong tệp của kho này, chưa bên nào
-ghi nó thành hình chuẩn; và bảng thao tác có mặt ở repo có màn.
+ghi nó thành hình chuẩn.
 
 Không bài nào đọc mã của plugin, nên plugin đọc thêm một khoá mà chưa ai đọc lại thì ở đây chưa thấy.
 Đọc bản mới: mở các tệp ở khoá `from` của bản mẫu, kê lại mọi khoá chúng đọc trong `ontology/`, sửa

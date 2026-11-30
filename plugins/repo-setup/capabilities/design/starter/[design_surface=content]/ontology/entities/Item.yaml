@@ -1,0 +1,14 @@
+name: Item
+description: A record on the reference screen. Replace this sample with your own domain.
+properties:
+  id: { type: integer, required: true }
+  name: { type: string, required: true }
+  status: { type: enum, values: [active, overdue], required: true }
+  date: { type: date, required: true }
+  body: { type: text, required: true }
+# What the sample actions do not cover. Replace with your own answers (/ontology-add).
+lifecycle:
+  update: { later: Sample domain. Add updateItem when you model your own }
+# createItem takes no input: the sample writes every field itself.
+not_set:
+  system: [id, name, status, date, body]

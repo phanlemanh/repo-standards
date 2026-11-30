@@ -28,6 +28,9 @@ Safety rules:
     CHECK_TARGETS, HEAVY_TARGETS or DERIVED_TARGETS) and no file of the repository joins them,
     the checks never run: the run names them and ends with exit code 1 (make_wiring.py).
   * A file the plugin wrote and the repository deleted is not created again ("removed").
+  * Sample code (preset `sample` globs) is laid when its layer arrives. A sample a later release
+    adds to a layer the repository already has is not added ("skipped"), and a file of the
+    repository's own at that path is not a conflict.
   * Running again is safe: identical files are reported as "unchanged".
   * A manifest (.repo-setup.json) records preset, level, vars and file hashes so a
     later run (e.g. upgrading starter -> team) knows what it created.
@@ -359,6 +362,16 @@ def main(argv: list[str] | None = None) -> int:
 
     prev_hashes: dict[str, str] = previous.get("files", {})
     prev_versions: dict[str, str] = previous.get("file_versions", {})
+    # Sample code is laid when its layer arrives, never by a later run: a sample a release adds to
+    # a layer this repository already has is left out, since by then the repository's own code may
+    # stand where the sample would go. What the layers it had give today, less what it was given.
+    late_sample: set[str] = set()
+    if prev_hashes and previous.get("preset"):
+        try:
+            had = planned_files(choices_from_manifest(previous), variables, adopt=adopt)
+        except (KeyError, ValueError):
+            had = {}
+        late_sample = {k for k in had if k not in prev_hashes and matches(k, meta["sample"])}
     prev_version = str(previous.get("version", plugin_version()))
     now = plugin_version()
     results: dict[str, list[str]] = {
@@ -415,6 +428,11 @@ def main(argv: list[str] | None = None) -> int:
             if not same:
                 reasons[key] = "a symbolic link: repo-setup does not write through it"
             new_hashes[key], new_versions[key] = sha(content), now
+            continue
+        if key in late_sample:
+            # A file of the repository's own at that path is its model or its code, not a conflict.
+            results["skipped"].append(key)
+            reasons[key] = "sample code: laid when its layer arrives, not by a later run"
             continue
         if dest.exists():
             current = dest.read_bytes()

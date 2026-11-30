@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### A repository with screens has a table of actions from birth
+
+The design layer now lays a sample model beside its reference screen: `ontology/entities/Item.yaml`,
+`ontology/roles.yaml` and `ontology/actions.yaml`, with an action for each thing the screen does
+(`listItems`, `createItem`, `deleteItem`). Until now only the `agent` tier of the `ai` layer laid a
+table of actions, so in a repository with screens the check that every entity answers create, query,
+update and delete said nothing, and the design-assembly plugin had nothing to join its screens to
+(`docs/three-repo-boundaries.md`, «Nguồn "đối tượng × việc"»). Three decisions of the owner, taken
+on 2026-11-30:
+
+- **A sample model, not a new trigger.** The check still starts with `ontology/actions.yaml`; the
+  design layer now brings one.
+- **Sample code is laid when its layer arrives, never by a later run.** This is a rule of
+  `apply.py` for every preset's `sample` files, not for these three: a sample a release adds to a
+  layer the repository already has is reported as `skipped`, and a file of the repository's own at
+  that path is not a conflict. A repository that takes a layer later still gets all of its sample.
+- **`doctor` scores it.** A new check, `design_actions` (weight 2), asks a repository with the design
+  layer for `ontology/actions.yaml` with at least one action.
+
+What breaks on upgrade:
+
+- **A repository that already has the design layer loses the points of `design_actions`** until it
+  has a table of actions. The upgrade does not write one (the rule above): add
+  `ontology/roles.yaml` and `ontology/actions.yaml` with `/ontology-add`, an action for each thing a
+  screen does. Once the file is there, every entity must answer create, query, update and delete, or
+  record the choice under `lifecycle:`, and `make check` is red until they do.
+- **A sample file a later release adds is no longer created by an upgrade.** In this release the
+  three files above are the only new samples.
+- A new repository with the design layer: nothing to do. Replace the sample model when you describe
+  your own domain, as with the sample screen.
+
 ### The keys design-assembly reads in the domain model are a seam contract
 
 `docs/seam-contracts.md`, section 9, lists the files and keys of `ontology/` that the design-assembly

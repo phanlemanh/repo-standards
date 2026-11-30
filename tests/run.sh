@@ -3982,6 +3982,9 @@ echo "ok  derived (or misses reported above)"
 # shellcheck source=tests/prettier_shape.sh
 . "$ROOT/tests/prettier_shape.sh"
 
+# shellcheck source=tests/design_model.sh
+. "$ROOT/tests/design_model.sh"
+
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."
 reached_end=1

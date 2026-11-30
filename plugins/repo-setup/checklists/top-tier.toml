@@ -580,6 +580,16 @@ why = "Without the answers page and a route list, agents invent states and nothi
 fix = "Run: node tools/design_guards.mjs --only reference and restore what it names."
 
 [[check]]
+id = "design_actions"
+level = "starter"
+weight = 2
+capabilities = ["design"]
+title = "A repository with screens has a table of actions (ontology/actions.yaml)"
+why = "A screen's buttons are actions of the model. Without the table nothing checks that each thing can be added, viewed, changed and removed, and design tools have nothing to join screens to."
+fix = "Add ontology/actions.yaml and ontology/roles.yaml with /ontology-add: an action for each thing a screen does. A new repository gets a sample for its reference screen."
+any = [{ paths = ["ontology/actions.yaml"], pattern = '(?m)^\s*-\s*(\{\s*)?name:' }]
+
+[[check]]
 id = "design_present"
 level = "starter"
 weight = 3
