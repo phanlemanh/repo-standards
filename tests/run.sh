@@ -3988,6 +3988,9 @@ echo "ok  derived (or misses reported above)"
 # shellcheck source=tests/ontology_split.sh
 . "$ROOT/tests/ontology_split.sh"
 
+# shellcheck source=tests/planned_scope.sh
+. "$ROOT/tests/planned_scope.sh"
+
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."
 reached_end=1

@@ -60,7 +60,7 @@ def build(root: Path, title: str) -> dict[str, Any]:
             }
         }
     }
-    for a in ontology_actions.load_actions(root):
+    for a in ontology_actions.built_actions(root):
         name = str(a["name"])
         ok: dict[str, Any] = {"description": "Success"}
         ref = output_ref(a.get("output"))
@@ -71,7 +71,7 @@ def build(root: Path, title: str) -> dict[str, Any]:
                 "operationId": name,
                 "summary": str(a.get("description") or name),
                 "tags": [str(a.get("entity") or "actions")],
-                "x-roles": list(a.get("roles") or []),
+                "x-roles": ontology_actions.action_roles(a),
                 "x-agent": a.get("agent", "forbidden"),
                 "x-idempotent": bool(a.get("idempotent", False)),
                 "requestBody": {

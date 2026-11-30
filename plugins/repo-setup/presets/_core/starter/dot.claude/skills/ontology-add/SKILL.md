@@ -57,6 +57,9 @@ changes what the whole system means, so do it completely and make it easy to rev
    `description`); include an `agent` role if AI agents act on the system.
    Default to `agent: forbidden` for anything destructive or irreversible, `confirm` for
    money, points or personal data changes; ask the human when unsure.
+   An action declared before its code exists carries `status: planned`: it answers as a `later`
+   line does, and the generated code leaves it out of `ACTIONS` and names it in `PLANNED_ACTIONS`.
+   Remove the line when the action is built.
 7. **Lifecycle**: once `ontology/actions.yaml` exists, each entity needs a `create`, `query`,
    `update` and `delete` action. What the actions do not cover goes under `lifecycle:` in the
    entity file, one entry per operation:
@@ -74,6 +77,8 @@ changes what the whole system means, so do it completely and make it easy to rev
      changes (an order and its customer). It replaces all three answers, so use it only when true.
    - A role that may act only on its own records gets `own: [role]` on the action, next to
      `roles`. One relation must then say what "own" means: mark it `own: true`.
+   - `scope: { staff: own, manager: all }` says the same in one key, in place of `roles` and
+     `own`: an action carries one form or the other.
 9. **Properties**: once an entity has a create or update action, each of its properties is set by
    an action or listed with a reason.
    - An action sets its input fields that carry a property's name. Write `sets: [price, fees]`

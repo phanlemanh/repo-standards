@@ -223,8 +223,8 @@ một lần đổi hình của mô hình là một lần đổi có chủ ý. V�
 | `ontology/actions.yaml` | `entity` | có | Thao tác thuộc thực thể nào |
 | `ontology/actions.yaml` | `kind` | có | `create`, `query`, `update`, `delete`, `command`; thiếu thì cả hai bên coi là `command` |
 | `ontology/actions.yaml` | `roles` | có | Vai được chạy thao tác; vai kế thừa cũng tính |
-| `ontology/actions.yaml` | `scope` | một nửa | Bên kia lấy tên vai từ các khoá của nó, thay cho `roles` |
-| `ontology/actions.yaml` | `status` | không đọc | Bên kia coi `planned` là thao tác dự kiến |
+| `ontology/actions.yaml` | `scope` | có | Cách viết khác của `roles` cộng `own`: mỗi vai mang `own` hoặc `all`; bên kia lấy tên vai từ các khoá của nó |
+| `ontology/actions.yaml` | `status` | có | `live` (mặc định) hoặc `planned`; bên kia coi `planned` là thao tác dự kiến |
 | `ontology/roles.yaml` | `roles` | có | Danh sách vai |
 | `ontology/roles.yaml` | `name` | có | |
 | `ontology/roles.yaml` | `inherits` | có | Vai giữ cả thứ mà vai nó kế thừa được giao |
@@ -235,15 +235,22 @@ một lần đổi hình của mô hình là một lần đổi có chủ ý. V�
 | `ontology/entities/<Name>.yaml` | `properties` | có | Tên các trường của thực thể |
 | `ontology/entities/<Name>.yaml` | `properties.<property>.display` | không đọc | Loại cột của bảng; khoá do bên kia đặt nghĩa |
 
-Ba chữ ở cột «Kho này»:
+Hai chữ ở cột «Kho này»:
 
 - **có:** phép kiểm mô hình đọc khoá ấy; một giá trị sai thì `make ontology` đỏ.
-- **một nửa:** `scope` chỉ được đọc để tìm vai «của tôi» (`scope: {<vai>: own}`, ngang với
-  `own: [<vai>]`). Vai nêu trong `scope` không được đối chiếu với `ontology/roles.yaml`, và một thao tác
-  chỉ có `scope` vẫn nhận cảnh báo «no roles».
-- **không đọc:** không công cụ nào ở đây đọc khoá ấy, và không công cụ nào từ chối nó. Một thao tác
-  `status: planned` vẫn được tính là câu trả lời của thực thể, như mọi thao tác khác. `display` không vào
-  mã sinh ra.
+- **không đọc:** không công cụ nào ở đây đọc khoá ấy, và không công cụ nào từ chối nó. `display` không
+  vào mã sinh ra.
+
+`scope` và `status` được đọc đủ từ ngày 2026-12-01
+([đề bài](superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md), mục 2.1 và 2.2):
+
+- **`scope`:** các khoá của nó là các vai được chạy thao tác và phải có trong `ontology/roles.yaml`. Giá
+  trị là `own` hoặc `all`; `company` được đọc như `all`. Một thao tác viết `scope`, hoặc `roles` cùng
+  `own`, không viết cả hai kiểu. Mã sinh ra lấy danh sách vai từ `scope` như từ `roles`.
+- **`status: planned`:** thao tác đã khai mà chưa có mã. Nó trả lời câu hỏi của thực thể và của quan hệ
+  như một dòng `later` (không đỏ, được kê ở mỗi lượt chạy), vẫn làm thực thể bị hỏi về thuộc tính, và
+  không vào bảng thao tác của mã sinh ra: tên nó nằm ở danh sách `PLANNED_ACTIONS`. Giá trị khác `live`
+  và `planned` thì đỏ.
 
 Về tệp:
 
@@ -259,18 +266,17 @@ Về tệp:
   tệp này là tệp vẽ ra, có sau `make derived`.
 - **`ontology/relations.yaml`** bên kia chưa đọc.
 
-Điều kho này giữ: đường dẫn ba tệp, tên các khoá «có» và nghĩa của `kind`; không từ chối `scope`,
-`status` hay `display`; tệp thực thể của mẫu đọc theo dòng ra đúng các thuộc tính mà YAML có.
+Điều kho này giữ: đường dẫn ba tệp, tên các khoá «có» và nghĩa của `kind`, `scope` và `status`; không
+từ chối `display`; tệp thực thể của mẫu đọc theo dòng ra đúng các thuộc tính mà YAML có.
 
-Điều mục này chưa quyết, chờ chủ kho: định nghĩa đủ `scope` và `status` ở đây (đổi hành vi: một thao tác
-dự kiến sẽ thôi là câu trả lời); `display` là khoá của bên kia nằm trong tệp của kho này, chưa bên nào
-ghi nó thành hình chuẩn.
+Điều mục này chưa quyết, chờ chủ kho: `display` là khoá của bên kia nằm trong tệp của kho này, chưa bên
+nào ghi nó thành hình chuẩn.
 
 Không bài nào đọc mã của plugin, nên plugin đọc thêm một khoá mà chưa ai đọc lại thì ở đây chưa thấy.
 Đọc bản mới: mở các tệp ở khoá `from` của bản mẫu, kê lại mọi khoá chúng đọc trong `ontology/`, sửa
 `reads`, `version`, `commit`, `read` và bảng trên, rồi chạy `bash tests/run.sh`.
 
 Bài kiểm: 51l (bản mẫu và bảng trên khớp nhau; mô hình mẫu nằm đúng chỗ bên kia đọc; một mô hình mang
-đủ các khoá trên qua phép kiểm; `status` và `display` không đổi mã sinh ra; khoá «có» sai thì đỏ; `scope`
-nêu vai lạ thì chưa đỏ). Câu trả lời dưới `lifecycle` và dạng `scope` của «của tôi» đã ghim ở mục 39 và 40
-của `tests/run.sh`.
+đủ các khoá trên qua phép kiểm; `display` không đổi mã sinh ra, còn thao tác `planned` rời bảng thao tác;
+khoá «có» sai thì đỏ, kể cả `scope` nêu vai lạ và `status` lạ). Câu trả lời dưới `lifecycle` và dạng
+`scope` của «của tôi» đã ghim ở mục 39 và 40 của `tests/run.sh`; `status` và `scope` ở mục 60.

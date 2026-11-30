@@ -423,8 +423,8 @@ case "$da_text" in *"design/screens.yaml"*"/design-assembly:adopt"*) ;; *) miss 
 # 51l. the domain model design-assembly reads (docs/seam-contracts.md, section 9). This setup
 #      defines the model and the plugin reads it: tests/fixtures/design-assembly/model-keys.json
 #      lists the files and keys, read at the version it names, and says how this side holds each:
-#      `defined` (the model check reads it), `half` (read for one purpose only) or `unread` (not
-#      read, and not refused). What is pinned is this side as it stands; the plugin is never run.
+#      `defined` (the model check reads it) or `unread` (not read, and not refused). What is pinned
+#      is this side as it stands; the plugin is never run.
 MKF="$DAF/model-keys.json"
 mk_fx() { python3 -c "import json,sys; d=json.load(open('$MKF')); print($1)" 2>/dev/null || true; }
 [ -f "$MKF" ] || miss "seams: tests/fixtures/design-assembly/model-keys.json is missing"
@@ -434,7 +434,7 @@ case "$mk_page" in *"design-assembly ${mk_ver:-?}"*) ;; *) miss "seams: docs/sea
 mk_rows() { # <fixture> <page>: nothing, or each key the page does not carry as the fixture has it
   python3 - "$1" "$2" <<'PY'
 import json, pathlib, re, sys
-WORD = {"defined": "có", "half": "một nửa", "unread": "không đọc"}
+WORD = {"defined": "có", "unread": "không đọc"}
 try:
     reads = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["reads"]
 except (OSError, ValueError, KeyError) as e:
@@ -457,7 +457,7 @@ for key, word in want.items():
 for key in sorted(have.keys() - want.keys()):
     print(f"{key[0]} {key[1]} is on the page and not in the fixture")
 if {r["here"] for r in reads} != set(WORD):
-    print("the fixture does not carry all three of defined, half and unread")
+    print("the fixture does not carry both defined and unread, or carries another word")
 PY
 }
 mk_out=$(mk_rows "$MKF" "$ROOT/docs/seam-contracts.md")
@@ -579,23 +579,26 @@ cat >> "$mk/ontology/actions.yaml" <<'EOF'
     status: planned
     scope: { staff: company, lead: company }
 EOF
-# unread keys are not refused, and the query that answers for Task is the planned one: here a
-# planned action is an action like any other.
+# unread keys are not refused, and the query that answers for Task is a planned one: it answers
+# as a `later` line does (section 60), so nothing is red.
 [ -z "$(mk_errs "$mk")" ] || miss "seams: a model with the keys the plugin reads (status, scope, display, inherits, via) is refused: $(mk_errs "$mk")"
 [ -z "$(mk_shape "$mk" problems)" ] || miss "seams: an entity written both ways is not read line by line as the YAML has it: $(mk_shape "$mk" problems)"
 [ "$(mk_shape "$mk" displays)" = "Task.cost=money Task.title=text" ] || miss "seams: the column types a line reader finds are: $(mk_shape "$mk" displays)"
-# unread keys do not reach the generated code: with and without them it is the same file.
+# the unread key does not reach the generated code: with and without `display` it is the same
+# file. `status` does: a planned action is not in the table the code runs from.
 ( cd "$mk" && python3 tools/ontology_codegen.py --lang ts --out "$TMP/mk-with.ts" >/dev/null 2>&1 ) || miss "seams: the code is not generated from a model with the keys the plugin reads"
 sm_fresh "$mk" "$mk.bare"
-mk_sub "$mk.bare/ontology/actions.yaml" $'    status: planned\n' ''
 mk_sub "$mk.bare/ontology/entities/Task.yaml" ', display: text' ''
 mk_sub "$mk.bare/ontology/entities/Task.yaml" $'    display: money\n' ''
 ( cd "$mk.bare" && python3 tools/ontology_codegen.py --lang ts --out "$TMP/mk-bare.ts" >/dev/null 2>&1 ) || miss "seams: the code is not generated from the model without the unread keys"
-cmp -s "$TMP/mk-with.ts" "$TMP/mk-bare.ts" || miss "seams: status or display changed the generated code, so this side reads one of them"
+cmp -s "$TMP/mk-with.ts" "$TMP/mk-bare.ts" || miss "seams: display changed the generated code, so this side reads it"
+grep -q 'export const PLANNED_ACTIONS: readonly string\[\] = \["listTasks"\];' "$TMP/mk-with.ts" || miss "seams: the planned action is not in the list of planned actions of the generated code"
+if grep -q 'name: "listTasks"' "$TMP/mk-with.ts"; then miss "seams: the planned action is in the table the generated code runs from"; fi
 [ -z "$(mk_errs "$mk.bare")" ] || miss "seams: the model without the unread keys fails: $(mk_errs "$mk.bare")"
 
 # defined keys: the model check reads each, so a wrong value is red. (The scope form of `own` and
-# the answers under lifecycle are pinned in sections 39 and 40 of tests/run.sh.)
+# the answers under lifecycle are pinned in sections 39 and 40 of tests/run.sh; `status` and `scope`
+# in section 60.)
 mk_red() { # <what> <message the check gives> <file under ontology/> <old> <new>
   sm_fresh "$mk" "$mk.red"
   mk_sub "$mk.red/ontology/$3" "$4" "$5"
@@ -609,10 +612,7 @@ mk_red "a role that inherits from a role the model does not have" "inherits unkn
 mk_red "an entity handled through an entity the model does not have" "is not an entity" entities/Step.yaml 'via: Task' 'via: Nothing'
 mk_red "an entity whose name is not its file's name" "must match the file name" entities/Step.yaml 'name: Step' 'name: Stage'
 mk_red "an entity none of whose actions lets anyone view it" "no 'query' action for Task" actions.yaml $'  - name: listTasks\n    description: List the tasks.\n    entity: Task\n    kind: query' $'  - name: listTasks\n    description: List the tasks.\n    entity: Task\n    kind: command'
-# half: a scope is read for `own` only. A role it names that the model does not have passes today,
-# where the same role under `roles` is red (above).
-sm_fresh "$mk" "$mk.half"
-mk_sub "$mk.half/ontology/actions.yaml" 'scope: { staff: company, lead: company }' 'scope: { staff: company, nobody: company }'
-[ -z "$(mk_errs "$mk.half")" ] || miss "seams: a scope that names an unknown role is now refused, so scope is read in full: change \`half\` in the fixture and the page: $(mk_errs "$mk.half")"
+mk_red "a scope that names a role the model does not have" "scope names role 'nobody'" actions.yaml 'scope: { staff: company, lead: company }' 'scope: { staff: company, nobody: company }'
+mk_red "an action of an unknown status" "status must be one of" actions.yaml 'status: planned' 'status: someday'
 
 echo "ok  seams with other tools (or misses reported above)"

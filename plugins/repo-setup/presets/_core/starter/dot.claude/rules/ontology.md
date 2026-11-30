@@ -15,6 +15,9 @@ paths: ["ontology/**"]
   - `later: <where it is planned>` when it will be built. Name the issue or roadmap row.
   - `never: <reason>` with `decided_by: <person, date>` when it must never exist. Write the name of
     the person who told you. Never fill `decided_by` yourself.
+- An action declared before its code exists carries `status: planned`. It answers as a `later`
+  line does: listed on every run, not an error. The generated code leaves it out of `ACTIONS` and
+  names it in `PLANNED_ACTIONS`, so nothing can call it. Remove the line when the action is built.
 - A relation is changed by people too. Each one in `ontology/relations.yaml` answers attach, detach
   and reassign: an action that names it (`relations: { keeps: [attach] }`), or `later` / `never`
   under `lifecycle:` on the relation. "A member keeps a listing" also asks: who gives a listing its
@@ -23,6 +26,8 @@ paths: ["ontology/**"]
   never changes. Write it only when that is true; if someone could ask to move it, ask the person.
 - A role that acts only on its own records (`own: [role]` on the action) needs one relation marked
   `own: true`: the one that says what "own" means.
+- `scope: { staff: own, manager: all }` writes `roles` and `own` in one key: each role runs the
+  action on its own records or on all. An action carries `scope`, or `roles` with `own`: not both.
 - Every property is set by an action, or the entity says why not. An action names what it sets with
   `sets: [...]`; its input fields with a property's name count when `sets` is absent. The rest go
   under `not_set:` in the entity file: `system`, `import`, `later` or `never`. "Staff can change

@@ -28,6 +28,9 @@ the entity file: `later` (planned, with where), `never` (with the person who dec
 (handled through its parent). `make ontology` fails on an operation with no answer, and lists
 every `later` on each run.
 
+An action declared before its code exists carries `status: planned`. It answers as a `later` line
+does, and the generated code leaves it out of `ACTIONS` and names it in `PLANNED_ACTIONS`.
+
 ## Relations
 
 A relation is a thing people change, not only a line on a diagram. Once `actions.yaml` exists, every
@@ -40,6 +43,8 @@ attach and detach.
 
 When a role may act only on its own records (`own: [role]` on the action), one relation must say
 what "own" means: mark it `own: true`. `make ontology` fails on an own scope with no such relation.
+`scope: { staff: own, manager: all }` on an action writes its roles and what each may reach in one
+key, in place of `roles` and `own`.
 
 ## Properties
 

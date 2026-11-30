@@ -22,6 +22,10 @@ ontology/actions.yaml — what can be DONE in the domain (one definition -> type
         own: [staff]                   # these roles only on what they hold (needs an own relation)
         sets: [total]                  # properties it sets; default: input fields of the same name
         relations: { places: [attach] }   # what it does to a relation: attach | detach | reassign
+        status: planned                # declared, no code yet (default: live). It answers as a
+                                       # `later` line does and is left out of the generated table
+      - name: listOrders
+        scope: { staff: own, manager: all }   # roles with own in one key: write roles or scope
 
 Entity properties may carry `pii: true` (personal data): generated helpers redact them in
 anything returned to agents or written to logs.
@@ -64,6 +68,9 @@ LIFECYCLE = ("create", "query", "update", "delete")
 RELATION_OPS = ("attach", "detach", "reassign")
 NOT_SET = ("system", "import", "later", "never")
 AGENT_MODES = {"allowed", "confirm", "forbidden"}
+STATUSES = ("live", "planned")  # of an action: built, or declared with no code yet
+SCOPES = ("own", "all")  # how far a role runs an action: on what it holds, or on everything
+SCOPE_ALIASES = {"company": "all"}  # read as `all`
 JSON_TYPES = {
     "string": {"type": "string"},
     "text": {"type": "string"},
@@ -97,10 +104,31 @@ def load_roles(root: Path) -> list[dict[str, Any]]:
 
 
 def answering_actions(root: Path) -> list[dict[str, Any]]:
-    """The actions that count as answers in the model checks (lifecycle, relations, properties).
-    Today every declared action counts, also one that has no code yet. This is the one place to
-    change that."""
+    """The actions the model checks read (lifecycle, relations, properties): every declared
+    action, also one that has no code yet. A planned one answers as a `later` line does
+    (`is_planned`); the properties check reads it like any other."""
     return load_actions(root)
+
+
+def is_planned(action: dict[str, Any]) -> bool:
+    """Declared, with no code yet: `status: planned`."""
+    return action.get("status") == "planned"
+
+
+def built_actions(root: Path) -> list[dict[str, Any]]:
+    """The actions the running code may call: every action that is not planned."""
+    return [a for a in load_actions(root) if not is_planned(a)]
+
+
+def action_roles(action: dict[str, Any]) -> list[str]:
+    """The roles that may run the action: `roles`, or the roles a `scope` names."""
+    listed = action.get("roles") or []
+    # a mapping gives its keys, as a list does its items: what the generated code always took
+    roles = [str(r) for r in (listed if isinstance(listed, (list, tuple, dict)) else [listed])]
+    scope = action.get("scope")
+    if isinstance(scope, dict):
+        roles += [str(r) for r in scope if str(r) not in roles]
+    return roles
 
 
 def action_entities(action: dict[str, Any]) -> list[str]:
@@ -243,7 +271,8 @@ def _py(value: Any, indent: int = 0) -> str:
 
 
 def gen_ts(root: Path, entities: dict[str, dict[str, Any]]) -> str:
-    actions, roles, pii = load_actions(root), load_roles(root), pii_fields(entities)
+    actions, roles, pii = built_actions(root), load_roles(root), pii_fields(entities)
+    planned = [str(a["name"]) for a in load_actions(root) if is_planned(a) and a.get("name")]
     names = [str(r["name"]) for r in roles if r.get("name")]
     out = ["", "// ---- Roles, actions and personal data (ontology/roles.yaml, actions.yaml)", ""]
     out.append(
@@ -309,7 +338,7 @@ def gen_ts(root: Path, entities: dict[str, dict[str, Any]]) -> str:
             "description": str(a.get("description") or ""),
             "entity": a.get("entity"),
             "kind": a.get("kind", "command"),
-            "roles": list(a.get("roles") or []),
+            "roles": action_roles(a),
             "agent": a.get("agent", "forbidden"),
             "idempotent": bool(a.get("idempotent", False)),
             "output": a.get("output"),
@@ -318,6 +347,12 @@ def gen_ts(root: Path, entities: dict[str, dict[str, Any]]) -> str:
         for a in actions
     ]
     out.append(f"export const ACTIONS: readonly ActionSpec[] = {_js(specs)};")
+    if planned:
+        out += [
+            "",
+            "/** Declared in the ontology, not built yet (status: planned): not in ACTIONS. */",
+            f"export const PLANNED_ACTIONS: readonly string[] = {_js(planned)};",
+        ]
     out += [
         "",
         "/** True if `role` (or a role it inherits) may run the action. */",
@@ -357,7 +392,8 @@ def gen_ts(root: Path, entities: dict[str, dict[str, Any]]) -> str:
 
 def gen_python(root: Path, entities: dict[str, dict[str, Any]]) -> tuple[list[str], str]:
     """Returns (extra imports, code block)."""
-    actions, roles, pii = load_actions(root), load_roles(root), pii_fields(entities)
+    actions, roles, pii = built_actions(root), load_roles(root), pii_fields(entities)
+    planned = [str(a["name"]) for a in load_actions(root) if is_planned(a) and a.get("name")]
     names = [str(r["name"]) for r in roles if r.get("name")]
     imports = ["from dataclasses import dataclass", "from typing import Any, Literal, Protocol"]
     if any(
@@ -430,7 +466,7 @@ def gen_python(root: Path, entities: dict[str, dict[str, Any]]) -> tuple[list[st
             "description": str(a.get("description") or ""),
             "entity": a.get("entity"),
             "kind": a.get("kind", "command"),
-            "roles": tuple(a.get("roles") or []),
+            "roles": tuple(action_roles(a)),
             "agent": a.get("agent", "forbidden"),
             "idempotent": bool(a.get("idempotent", False)),
             "output": a.get("output"),
@@ -441,6 +477,11 @@ def gen_python(root: Path, entities: dict[str, dict[str, Any]]) -> tuple[list[st
         body += f"        input_schema={_py(json_schema(a.get('input') or {}), 2)},\n"
         specs.append("    ActionSpec(\n" + body + "    ),\n")
     blocks.append("ACTIONS: tuple[ActionSpec, ...] = (\n" + "".join(specs) + ")")
+    if planned:
+        blocks.append(
+            "# Declared in the ontology, not built yet (status: planned): not in ACTIONS.\n"
+            f"PLANNED_ACTIONS: tuple[str, ...] = {_py(planned)}"
+        )
     blocks.append(
         "def can(role: str, action: ActionSpec) -> bool:\n"
         '    """True if `role` (or a role it inherits) may run the action."""\n'

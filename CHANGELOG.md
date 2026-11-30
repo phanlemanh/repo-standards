@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+### `status: planned` and `scope` on an action are read in full
+
+Two keys of `ontology/actions.yaml` that the design-assembly plugin already reads, and that the
+model check here read in part or not at all
+(`docs/superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md`, 2.1 and 2.2; the
+owner's answers of 2026-11-30 are in its section 8).
+
+- **`status: planned`** marks an action that is declared and has no code yet; no key, or
+  `status: live`, is an action that is built. A planned action answers the questions of an entity
+  (create, query, update, delete) and of a relation (attach, detach, reassign) as a `later` line
+  does: not red, and listed on every run as "planned, not built". It still makes its entity answer
+  for its properties. The generated code leaves it out of `ACTIONS`, of the handlers and of the
+  input types, and names it in a new list, `PLANNED_ACTIONS`; the HTTP contract of a service
+  (`tools/openapi_gen.py`) gives it no path.
+- **`scope: { <role>: own | all }`** is another way to write `roles` with `own`. Its keys are the
+  roles that may run the action and must be in `ontology/roles.yaml`; `company` is read as `all`. An
+  action carries `scope`, or `roles` with `own`, not both. The generated code and the HTTP contract take the
+  roles from it, and the "no roles" warning is gone for an action that has one.
+- The seam contract follows: `docs/seam-contracts.md`, section 9, and its fixture now say this side
+  reads both keys.
+
+What breaks on upgrade:
+
+- **A repository that writes neither key:** nothing. Its generated code is the same byte for byte.
+- **`status` with a value other than `live` or `planned`:** red. Until now the key was not read.
+- **A `scope` that names a role `ontology/roles.yaml` does not have, gives a value other than
+  `own`, `all` or `company`, stands beside `roles` or `own`, or is not a mapping:** red. Until now
+  it passed.
+- **A repository that writes `scope` or `status: planned`: the generated code changes,** so
+  `ontology_codegen.py --check` is red until `make gen` is run and its result committed. An action
+  with a scope now carries its roles, where the table had none and `can()` refused everyone. A
+  planned action leaves `ACTIONS`, `ActionHandlers` and its input type: code that implements or
+  calls one no longer compiles, which is what the mark means. Remove `status: planned` from an
+  action that is built.
+- **A service whose `contracts/openapi.json` holds a path for a planned action:** the path goes when
+  the contract is generated again, and `tools/api_compat.py` reports a removed operation.
+- **An entity only a planned action answered for:** from "answered" to listed as planned. Not red.
+- Not changed: `tools/autonomy_card.py` still counts a planned action among those an agent may be
+  given. It lists more than can be called, not less.
+
 ### The model checks have a file of their own
 
 `tools/ontology_actions.py` had grown to 856 lines, past the 800 lines a file that every repository
