@@ -20,6 +20,7 @@ paths = [
   "ontology/**",
   "wiki/**",
   "tools/ontology_actions.py",
+  "tools/ontology_checks.py",
   "tools/ontology_codegen.py",
   "tools/wiki_lint.py",
   "tools/ledgers_split.py",

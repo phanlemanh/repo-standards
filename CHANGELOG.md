@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### The model checks have a file of their own
+
+`tools/ontology_actions.py` had grown to 856 lines, past the 800 lines a file that every repository
+is given. The checks of the model (the table of actions and the roles, the four answers of an
+entity, the relations, the properties) moved to a new file, `tools/ontology_checks.py`. Nothing they
+say changed, and the generated code is the same byte for byte. `tools/wiki_lint.py` still enters
+through `ontology_actions.lint`, which now passes on to the new file. This is the first of the three
+changes of `docs/superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md`
+(section 7); the owner answered its four questions on 2026-11-30, and the page records the answers.
+
+What breaks on upgrade:
+
+- Nothing in what the checks say. An upgrade lays `tools/ontology_checks.py` and replaces
+  `tools/ontology_actions.py`; a repository that changed that file outside the checks (the code
+  generator, the loaders) gets the two merged, with its change kept.
+- **A repository that changed the checks themselves in `tools/ontology_actions.py`:** the upgrade
+  marks the file where the two sides meet and ends with 1, as for any file both sides changed. The
+  file does not load until the markers are gone, so `make ontology` is red until a person chooses.
+  Keeping the repository's own file whole is one valid choice: the entry point did not move, so its
+  own `lint` runs as before and `tools/ontology_checks.py` lies unused. Taking the new file and
+  moving the repository's change into `tools/ontology_checks.py` is the other.
+- **Code of a repository's own that calls `lint_lifecycle`, `lint_relations` or `lint_properties`
+  on `ontology_actions`,** or reads `DECIDED_BY` there, finds them in `ontology_checks` now.
+
 ### A repository with screens has a table of actions from birth
 
 The design layer now lays a sample model beside its reference screen: `ontology/entities/Item.yaml`,
