@@ -1,6 +1,7 @@
 # Thiết kế: trạng thái của bản ghi, thao tác «dự kiến», và `scope` đọc đủ
 
-Ngày: 2026-11-30. Trạng thái: đề bài, **chờ chủ kho duyệt**; chưa dòng mã nào đổi. Áp dụng cho plugin
+Ngày: 2026-11-30. Trạng thái: **chủ kho đã trả lời bốn câu hỏi của mục 8 ngày 2026-11-30** và chọn làm cả ba PR của
+mục 7 liền nhau. Áp dụng cho plugin
 `repo-setup`. Ranh giới với hai kho bên cạnh: [ranh giới ba kho](../../three-repo-boundaries.md), mục
 «Nguồn "đối tượng × việc"», việc 2 (phần định nghĩa) và việc 3. Nối tiếp
 [mỗi thực thể đủ bốn câu trả lời](2026-11-14-entity-lifecycle-design.md) và
@@ -52,7 +53,8 @@ là thao tác đã có. Giá trị khác thì đỏ.
 - mã sinh ra lấy danh sách vai từ `scope` như từ `roles`; cảnh báo «no roles» thôi áp cho thao tác có
   `scope`.
 
-Chữ cho phạm vi rộng là `all`. onehub-inventory đang viết `company`: xem câu hỏi 1.
+Chữ cho phạm vi rộng là `all`. `company` được đọc như `all` (mục 8, câu 1), nên onehub-inventory
+không phải sửa gì.
 
 ### 2.3. Trạng thái của bản ghi
 
@@ -139,7 +141,7 @@ chung (việc 5 của trang ranh giới).
 - **Repo dùng hình chuẩn mà chưa viết khoá nào trong ba khoá:** không gì đổi.
 - **`status` mang giá trị lạ:** đỏ. Hôm nay khoá ấy không được đọc.
 - **`scope` nêu vai không có trong `roles.yaml`, hoặc đi cùng `roles`:** đỏ. Hôm nay qua.
-- **`scope` mang giá trị `company`:** tuỳ câu hỏi 1.
+- **`scope` mang giá trị `company`:** qua, đọc như `all` (mục 8, câu 1).
 - **Thực thể chỉ có thao tác dự kiến cho một việc:** từ «đã trả lời» thành «dự kiến, chưa dựng» trong
   phần kê; không đỏ.
 - **Mã sinh ra:** thao tác dự kiến rời bảng thao tác. Repo có mã gọi một thao tác dự kiến qua bảng ấy sẽ
@@ -166,16 +168,26 @@ Ba PR, mỗi PR có mục changelog và phần «What breaks on upgrade»:
 2. **Thao tác dự kiến và `scope` đọc đủ** (2.1, 2.2), kèm mục 9 của hợp đồng và bài 51l.
 3. **Trạng thái của bản ghi** (2.3), kèm mã sinh ra, kỹ năng `ontology-add` và hợp đồng.
 
+Thứ tự chủ kho chọn ngày 2026-11-30: cả ba PR liền nhau, không chờ design-assembly tới phần chế độ
+bản nháp (mục 8, câu 4).
+
 Bài kiểm viết trước ở từng PR. PR 2 và 3 đổi mẫu sinh ra, nên chạy `tests/e2e.sh` trước khi gộp.
 
-## 8. Câu hỏi chờ chủ kho
+## 8. Bốn câu hỏi, và câu trả lời của chủ kho
 
-1. **Chữ cho phạm vi rộng trong `scope`.** Khuyến nghị: `all` là chữ chuẩn, và `company` được đọc như
-   `all` để onehub-inventory không phải sửa 37 dòng. Lựa chọn khác: chỉ nhận `all`; hoặc lấy luôn
-   `company` làm chữ chuẩn.
-2. **Thao tác dự kiến có phải nêu chỗ đã lên kế hoạch không.** Khuyến nghị: không buộc; `status: planned`
-   là đủ, như onehub-inventory đang viết. Lựa chọn khác: buộc thêm `planned: <chỗ>`, như `later` buộc.
-3. **Trạng thái không ai tới.** Khuyến nghị: đỏ, trừ khi có dòng `not_reached` (2.3, điều 3). Lựa chọn
-   khác: chỉ cảnh báo.
-4. **Thứ tự.** Khuyến nghị: PR 1 rồi PR 2 ngay, vì design-assembly đã đọc `status` và `scope`; PR 3 khi
-   bên kia tới phần chế độ bản nháp của mục 16.3.
+Chủ kho trả lời cả bốn ngày 2026-11-30. Ba câu đầu theo khuyến nghị; câu 4 thì khác.
+
+1. **Chữ cho phạm vi rộng trong `scope`.** Lựa chọn: `all` là chữ chuẩn và `company` được đọc như
+   `all`; chỉ nhận `all`; hoặc lấy `company` làm chữ chuẩn.
+   **Trả lời:** `all` là chữ chuẩn, `company` được đọc như `all`. onehub-inventory không phải sửa
+   bảng thao tác của nó.
+2. **Thao tác dự kiến có phải nêu chỗ đã lên kế hoạch không.** Lựa chọn: không buộc; hoặc buộc thêm
+   `planned: <chỗ>`, như `later` buộc.
+   **Trả lời:** không buộc. `status: planned` là đủ, như onehub-inventory đang viết.
+3. **Trạng thái không ai tới.** Lựa chọn: đỏ, trừ khi có dòng `not_reached` (2.3, điều 3); hoặc chỉ
+   cảnh báo.
+   **Trả lời:** đỏ, trừ khi có dòng `not_reached`. Phép kiểm chỉ áp cho thực thể có khai `states`.
+4. **Thứ tự.** Khuyến nghị là PR 1 rồi PR 2 ngay, và PR 3 khi design-assembly tới phần chế độ bản nháp
+   của mục 16.3 bên đó.
+   **Trả lời:** làm cả ba liền nhau. Hệ quả đã nêu khi hỏi: hình của `states` được chốt trước khi có
+   bên đọc nó, nên có thể phải sửa lại khi design-assembly dùng tới.

@@ -205,7 +205,8 @@ Bài kiểm: 51g.
 ## 9. Mô hình nghiệp vụ design-assembly đọc
 
 **Bên định nghĩa:** kho này: hình của `ontology/` trong repo sinh ra, và phép kiểm mô hình
-(`tools/wiki_lint.py` cùng `tools/ontology_actions.py`, chạy trong `make ontology`). **Bên đọc:**
+(`tools/wiki_lint.py` cùng `tools/ontology_actions.py` và `tools/ontology_checks.py`, chạy trong
+`make ontology`). **Bên đọc:**
 design-assembly, qua `screen-actions.mjs`, `columns.mjs`, `brief-readers.mjs` và hai phép kiểm
 `screen-actions`, `screen-actions-seen` của nó. Danh sách đọc ở design-assembly 0.85.0 (commit
 `863eb87`), ngày 2026-11-30: `tests/fixtures/design-assembly/model-keys.json`. Mục 6 đến 8 đọc ở bản
