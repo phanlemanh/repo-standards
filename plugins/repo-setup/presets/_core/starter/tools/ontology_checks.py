@@ -33,6 +33,7 @@ from ontology_actions import (
     action_roles,
     answering_actions,
     entity_states,
+    enum_values,
     is_planned,
     load_actions,
     load_relations,
@@ -68,8 +69,11 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
         seen.add(name)
         if not a.get("description"):
             warn(apath, f"{label}: missing description")
-        if a.get("entity") and a["entity"] not in entities:
-            error(apath, f"{label}: entity '{a['entity']}' not found")
+        entity = a.get("entity")
+        if entity is not None and not isinstance(entity, str):
+            error(apath, f"{label}: entity must be the name of one entity")
+        elif entity and entity not in entities:
+            error(apath, f"{label}: entity '{entity}' not found")
         if a.get("kind", "command") not in KINDS:
             error(apath, f"{label}: kind must be one of {', '.join(sorted(KINDS))}")
         if a.get("agent", "forbidden") not in AGENT_MODES:
@@ -100,7 +104,7 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
                 error(
                     apath, f"{label}: input '{field}' ref target '{spec.get('target')}' not found"
                 )
-            elif spec["type"] == "enum" and not spec.get("values"):
+            elif spec["type"] == "enum" and not enum_values(spec):
                 error(apath, f"{label}: input '{field}' enum needs values")
     lint_lifecycle(root, entities, error, warn)
     lint_relations(root, entities, error, warn)

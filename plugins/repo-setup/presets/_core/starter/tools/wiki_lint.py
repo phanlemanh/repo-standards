@@ -127,7 +127,7 @@ def check_ontology(root: Path, rep: Report) -> dict[str, dict[str, Any]]:
                     f"property '{pname}': unknown type '{ptype}' "
                     f"(use one of: {', '.join(sorted(PROPERTY_TYPES))})",
                 )
-            if ptype == "enum" and not spec.get("values"):
+            if ptype == "enum" and not (isinstance(spec.get("values"), list) and spec["values"]):
                 rep.error(path, f"property '{pname}': enum needs values: [...]")
             if ptype == "ref" and spec.get("target") not in entities:
                 rep.error(path, f"property '{pname}': ref target '{spec.get('target')}' not found")
