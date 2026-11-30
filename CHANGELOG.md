@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+### No model the check refuses ends the code generator in a traceback
+
+The rest of the family the entry below began. A model written in a shape the tools do not expect
+stopped the code generator (`tools/ontology_codegen.py`), the model check (`tools/wiki_lint.py`) or
+both with a traceback: some sixty shapes were tried, and twenty-six of them stopped one tool or
+both.
+
+- **The generator** writes code from a model the check refuses whenever what is wrong does not stop
+  it, as before. When it does stop it (an input field that is not a mapping, an action or a role
+  with no name, `properties` that is not a mapping, an entity or actions file that is not YAML, and
+  every other shape listed below), it now prints what the check says about the model, writes
+  nothing and exits 1. On a model the check accepts, a fault in the generator still ends in its
+  traceback: it is not read as a fault of the model. The check it asks is the model alone
+  (`check_model` in `tools/wiki_lint.py`), not the glossary, which `make derived` may draw after the
+  code.
+- **A subtype written as a word** (`subtypes: { Big: x }`) is a warning in the check, so the model
+  is accepted; the generator stopped on it. It now writes the code, with no predicate for it.
+- **The check** no longer stops on: `input` that is a list or a word, an input field named by a
+  number, `roles: 3`, `kind` or `agent` written as a list, `actions` or `relations` that is not a
+  list, a property named by a number, a property `type` or a ref `target` written as a list,
+  `subtypes` or `rules` that is not a list or a mapping as needed, `inherits: 3`, a relation whose
+  `from`, `to` or `cardinality` is a list, and an actions, roles or relations file that is not
+  YAML. Each now gets a message, and the rest of the model is still read where it can be.
+- **New messages:** "input must be a mapping of field -> {type: ...}", "input field names must be
+  text", "property names must be text", "actions must be a list" (also for roles and relations),
+  "each role needs a name", "inherits must be a list of role names", "subtypes must be a mapping",
+  "rules must be a list", and "invalid YAML" for the three files of the action table.
+
+What breaks on upgrade:
+
+- **A model that passes the check today:** nothing, with the exceptions below. Its generated code
+  is the same byte for byte (compared on the sample models of react-vite, ts-node and python, with
+  and without the agent tier).
+- **Red now, quiet before:** `actions:` written as a mapping (`actions: { placeOrder: ... }`) and a
+  role with no `name`. Until now the first was read as no actions at all, and the second showed as
+  "role 'staff' is not in ontology/roles.yaml" on every action.
+- **Quiet now, red before:** `roles: staff` on an action (one name, not a list). The check read it
+  letter by letter and refused `s`, `t`, `a`; the generated code has always read it as `[staff]`,
+  and the check now does too.
+- **`make gen` on a model the generator cannot read** exits 1 with the check's messages instead of a
+  traceback. Nothing is written in either case.
+
 ### A model in an unexpected shape gets a message, not a traceback
 
 Two faults older than the changes above, found while they were reviewed.
