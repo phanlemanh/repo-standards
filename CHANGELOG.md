@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### The tests finish when they run in the background
+
+`bash tests/run.sh &`, or any run from a shell without job control, hung for hours in section 52:
+such a shell starts a background job with SIGINT ignored, `exec` keeps that, and the Ctrl-C the
+test types at a prompt never stopped the program under test. The test's own terminal now starts
+the program with SIGINT as it should be. A check in section 52 runs the same Ctrl-C under an
+ignored SIGINT and fails after 30 seconds instead of waiting. Tests only: nothing a repository gets
+changes.
+
 ### No model the check refuses ends the code generator in a traceback
 
 The rest of the family the entry below began. A model written in a shape the tools do not expect
