@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### A states block that names no property gets one message
+
+An entity that writes `states:` empty, `states: {}`, `states: []` or a block with no `property` got
+the message about the block, and a second one: "no create or update action sets status", with
+advice to put the state property under `not_set`, which is the wrong fix. Until the block names its
+property, the check cannot know which enum property the moves set, so it now asks no enum property
+of that entity whether an action sets it. The model is still red, by the message about the block;
+once the block names a property, every other property is asked again.
+
+What breaks on upgrade:
+
+- **A model that passes the check today:** nothing.
+- **A states block that names no property:** one error fewer per enum property of the entity. A
+  property that is not an enum is asked as before, and so is every property of an entity whose
+  block names one (even one it does not have) or that has no block.
+
 ### The autonomy card counts only the actions an agent can run
 
 `tools/autonomy_card.py` counted every action of `ontology/actions.yaml` in "An agent runs one of N

@@ -455,8 +455,8 @@ def lint_properties(root: Path, entities: dict[str, dict[str, Any]], error: Any,
         life = data.get("lifecycle")
         if name not in written or (isinstance(life, dict) and "via" in life):
             continue
-        held = (entity_states(data) or {}).get("property")  # the moves set it (lint_states)
-        missing = [str(p) for p in props if p not in setters and p not in recorded and p != held]
+        answered = {*setters, *recorded, *_held_by_moves(data, props)}
+        missing = [str(p) for p in props if p not in answered]
         if missing:
             error(
                 path,
@@ -467,6 +467,18 @@ def lint_properties(root: Path, entities: dict[str, dict[str, Any]], error: Any,
                 "later: {<property>: <where it is planned>} or "
                 "never: {<property>: {reason: <why>, decided_by: <the person who decided>}}",
             )
+
+
+def _held_by_moves(data: dict[str, Any], props: dict[str, Any]) -> set[str]:
+    """The properties the moves of the entity's `states` block set, so no action needs to. A block
+    that names no property may mean any enum property: none is asked for until it names one (and
+    lint_states says the block is wrong, so the model is red meanwhile)."""
+    if "states" not in data:
+        return set()
+    named = (entity_states(data) or {}).get("property")
+    if named:
+        return {named}
+    return {str(p) for p, s in props.items() if isinstance(s, dict) and s.get("type") == "enum"}
 
 
 def _lint_not_set(
