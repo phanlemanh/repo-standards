@@ -22,7 +22,8 @@ with, and the check that a drawn file does not sit in git.
   python3 tools/ledgers.py split <log|index|glossary|gen> [--dry-run] [--verify-against FILE]
                                  [--gen-out PATH --gen-lang <ts|python>]
 
-`split` lives in tools/ledgers_split.py.
+`split` lives in tools/ledgers_split.py, the glossary in tools/ledgers_glossary.py (its names are
+read here as before: ledgers.Term).
 
 Exit codes: 0 done, 1 refused (a drawn file is in git, a drawn file edited by hand, a fragment
 that is wrong, two sources for one ledger, a split that would lose an entry), 2 wrong usage.
@@ -307,7 +308,11 @@ def draw_ledger(
     target = root / rel
     current, edited = read_stamped(target)
     if target.is_file() and current is None:
-        has_entries = bool(ledger and (log_entries if ledger == "log" else glossary_files)(root))
+        if ledger == "log":
+            has_entries = bool(log_entries(root))
+        else:
+            glossary = _glossary()
+            has_entries = bool(ledger and glossary and glossary.glossary_files(root))
         print(unstamped_refusal(root, rel, source, ledger, has_entries, how), file=sys.stderr)
         return 1
     if edited and current is not None:
@@ -334,7 +339,9 @@ def draw_log(root: Path, quiet: bool) -> int | None:
 
 def cmd_draw(args: argparse.Namespace) -> int:
     root = Path(args.root)
-    results = [draw(root, args.quiet) for draw in (draw_log, draw_index, draw_glossary)]
+    glossary = _glossary()
+    draws = (draw_log, draw_index, *([glossary.draw_glossary] if glossary else []))
+    results = [draw(root, args.quiet) for draw in draws]
     drawn = [r for r in results if r is not None]
     if not drawn and not args.quiet:
         print("nothing to draw")
@@ -365,7 +372,9 @@ def two_sources_way(root: Path, ledger: str, rel: str, folder: str, how: str) ->
 
 def cmd_check(args: argparse.Namespace) -> int:
     root = Path(args.root)
-    problems = check_log(root) + check_index(root) + check_glossary(root)
+    glossary = _glossary()
+    problems = check_log(root) + check_index(root)
+    problems += glossary.check_glossary(root) if glossary else []
     for line in problems:
         print(line, file=sys.stderr)
     return 1 if problems else 0
@@ -553,52 +562,42 @@ def check_index(root: Path) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------
-# The glossary: ontology/glossary/<Term>.md, one term each; ontology/glossary.md is drawn from them.
+# The glossary is in tools/ledgers_glossary.py. Its names are read here as before (ledgers.Term).
 # ---------------------------------------------------------------------------------------------
 
-GLOSSARY_DIR = "ontology/glossary"
-GLOSSARY_HEAD = "ontology/glossary.head.md"
-GLOSSARY_FILE = "ontology/glossary.md"
-GLOSSARY_SOURCE = f"{GLOSSARY_DIR}/"
-GLOSSARY_COLUMNS = ("Term (code name)", "Definition", "Not to be confused with", "Display name")
-GLOSSARY_COMMENT = "<!-- Add your terms above"
-DEFAULT_GLOSSARY_HEAD = """# Glossary
+GLOSSARY_NAMES = frozenset(
+    {
+        "ADD_TERM_HOW",
+        "DEFAULT_GLOSSARY_HEAD",
+        "GLOSSARY_COLUMNS",
+        "GLOSSARY_COMMENT",
+        "GLOSSARY_DIR",
+        "GLOSSARY_FILE",
+        "GLOSSARY_HEAD",
+        "GLOSSARY_SOURCE",
+        "Term",
+        "check_glossary",
+        "draw_glossary",
+        "escape_cell",
+        "glossary_body",
+        "glossary_files",
+        "glossary_row",
+    }
+)
 
-One line per business term. If two people could understand a word differently,
-it belongs here. Code, docs and agents must use these exact names.
-"""
-ADD_TERM_HOW = 'python3 tools/ledgers.py add-term <Term> --definition "<text>"'
+
+def _glossary() -> types.ModuleType | None:
+    """tools/ledgers_glossary.py; None where the repository keeps no glossary (a plugin
+    marketplace)."""
+    return _sibling("ledgers_glossary")
 
 
-class Term:
-    """One glossary fragment as read from disk; `problems` is empty when it is well formed."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self.problems: list[str] = []
-        fields, self.definition = read_fragment(path)
-        self.term = fields.get("term", "")
-        self.display = fields.get("display", "")
-        self.not_confused_with = fields.get("not_confused_with", "")
-        rel = f"{GLOSSARY_DIR}/{path.name}"
-        if fields.get("__broken__"):
-            self.problems.append(
-                f"{rel}: no front matter (lines term:, display:, not_confused_with: between --- "
-                "lines)"
-            )
-            return
-        if not self.term:
-            self.problems.append(f"{rel}: term is missing")
-        elif path.name != f"{self.term}.md":
-            self.problems.append(
-                f"{rel}: the file name is not the term '{self.term}' ({self.term}.md)"
-            )
-        if not self.display:
-            self.problems.append(f"{rel}: display is missing")
-        if not self.definition:
-            self.problems.append(
-                f"{rel}: the definition (the text after the front matter) is missing"
-            )
+def __getattr__(name: str) -> object:
+    """A name of the glossary, read from tools/ledgers_glossary.py (PEP 562)."""
+    glossary = _glossary() if name in GLOSSARY_NAMES else None
+    if glossary is None:
+        raise AttributeError(f"module 'ledgers' has no attribute {name!r}")
+    return getattr(glossary, name)
 
 
 def read_fragment(path: Path) -> tuple[dict[str, str], str]:
@@ -618,68 +617,6 @@ def read_fragment(path: Path) -> tuple[dict[str, str], str]:
         if sep:
             fields[key.strip()] = value.strip()
     return {"__broken__": "1"}, ""
-
-
-def glossary_files(root: Path) -> list[Path]:
-    folder = root / GLOSSARY_DIR
-    if not folder.is_dir():
-        return []
-    return sorted(p for p in folder.iterdir() if p.is_file() and not p.name.startswith("."))
-
-
-def escape_cell(text: str) -> str:
-    return text.replace("|", "\\|")
-
-
-def glossary_row(term: Term) -> str:
-    cells = (f"`{term.term}`", term.definition, term.not_confused_with, term.display)
-    return "| " + " | ".join(escape_cell(c) for c in cells) + " |"
-
-
-def glossary_body(root: Path) -> str:
-    head_path = root / GLOSSARY_HEAD
-    head = head_path.read_text(encoding="utf-8") if head_path.is_file() else DEFAULT_GLOSSARY_HEAD
-    terms = sorted((t for t in map(Term, glossary_files(root)) if t.term), key=lambda t: t.term)
-    table = [
-        "| " + " | ".join(GLOSSARY_COLUMNS) + " |",
-        "| " + " | ".join("---" for _ in GLOSSARY_COLUMNS) + " |",
-    ]
-    table += [glossary_row(t) for t in terms]
-    return head.rstrip("\n") + "\n\n" + "\n".join(table) + "\n"
-
-
-def draw_glossary(root: Path, quiet: bool) -> int | None:
-    """Draw ontology/glossary.md, even with no term (wiki_lint reads it). None if not fragments."""
-    if not (root / "ontology").is_dir() or shape_of(root, "glossary") != FRAGMENTS:
-        return None
-    return draw_ledger(
-        root,
-        GLOSSARY_FILE,
-        GLOSSARY_SOURCE,
-        "glossary",
-        glossary_body(root),
-        ADD_TERM_HOW,
-        quiet,
-    )
-
-
-def check_glossary(root: Path) -> list[str]:
-    problems: list[str] = []
-    files = glossary_files(root)
-    for path in files:
-        if path.suffix != ".md":
-            problems.append(
-                f"{GLOSSARY_DIR}/{path.name}: a term is a .md file named after the term"
-            )
-        else:
-            problems += Term(path).problems
-    if files and shape_of(root, "glossary") == ONE_FILE:
-        problems.append(
-            f"{GLOSSARY_FILE} is kept by hand and {GLOSSARY_DIR}/ has terms: two sources for the "
-            "glossary. "
-            + two_sources_way(root, "glossary", GLOSSARY_FILE, GLOSSARY_DIR, ADD_TERM_HOW)
-        )
-    return problems
 
 
 # ---------------------------------------------------------------------------------------------

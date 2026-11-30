@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### The glossary of the ledgers has a file of its own
+
+`tools/ledgers.py` had 794 lines, six short of the 800 lines a file that every repository is given
+(the check of section 59a). The glossary part of it (the terms of `ontology/glossary/`, drawing
+`ontology/glossary.md` from them, and checking them) moved to a new file,
+`tools/ledgers_glossary.py`, and `tools/ledgers.py` has 731 lines. Nothing it does changed:
+`python3 tools/ledgers.py draw`, `check` and `add-term` are where they were, and every name the
+glossary had is still read on `ledgers` (`ledgers.Term`, `ledgers.GLOSSARY_DIR`), so the other
+ledger tools and a repository's own code find them there. A plugin marketplace, which keeps no
+glossary, is not given the new file.
+
+What breaks on upgrade (tried on repositories set up by the release before, with `--base-from`):
+
+- **A repository that did not change `tools/ledgers.py`:** nothing. The upgrade lays
+  `tools/ledgers_glossary.py` and replaces `tools/ledgers.py`, and the glossary is drawn as before.
+- **One that changed `tools/ledgers.py` outside the glossary** (the log, the index, the shapes):
+  the two are merged, with its change kept.
+- **One that changed the glossary part of `tools/ledgers.py`:** the upgrade marks the file where the
+  two sides meet and ends with 1, as for any file both sides changed. The file does not load until
+  the markers are gone, so `make derived` and `make check` are red until a person chooses. Keeping
+  the repository's own file whole is one valid choice: its glossary code is then the one that runs,
+  and `tools/ledgers_glossary.py` lies unused. Taking the new file and moving the change into
+  `tools/ledgers_glossary.py` is the other.
+
 ### A states block that names no property gets one message
 
 An entity that writes `states:` empty, `states: {}`, `states: []` or a block with no `property` got
