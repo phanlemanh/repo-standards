@@ -210,11 +210,16 @@ kho quyết.
 2. **Hợp đồng mối nối cho mô hình nghiệp vụ**, ghi đúng các khoá ở bảng trên, kèm bài kiểm ghim
    chúng.
    Đã làm phần ghim nguyên trạng ngày 2026-11-30: [hợp đồng mối nối](seam-contracts.md), mục 9, đọc
-   lại ở design-assembly 0.85.0. Phần định nghĩa `scope` và `status` vẫn chờ, cùng việc 3.
+   lại ở design-assembly 0.85.0. Phần định nghĩa `scope` và `status` làm ngày 2026-12-01, cùng việc 3.
 3. **Nhận hay gạt ba khoá của onehub-inventory:** `scope` theo vai, `status: planned`, `states`. Hai
    khoá sau trùng với hai việc «chưa làm» đã ghi ở mục trên: dấu «dự kiến» cho thao tác, và trạng
    thái của bản ghi cùng bước chuyển. Trạng thái của bản ghi là nền cho bản nháp và cho nút đổi theo
    trạng thái.
+   Chủ kho nhận cả ba ngày 2026-11-30
+   ([đề bài](superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md), mục 8).
+   `scope` và `status: planned` đã làm ngày 2026-12-01: `scope` được đọc đủ, `company` đọc như
+   `all`; thao tác dự kiến trả lời như một dòng `later` và rời bảng thao tác của mã sinh ra.
+   `states` còn lại, là PR thứ ba của đề bài.
 4. **Phần con lưu cùng cha, và việc riêng ngoài bốn việc.** Hôm nay `lifecycle: {via: <cha>}` chỉ
    nói «làm qua cha»; nó chưa nói phần con được thêm hay gỡ trong một lần lưu. Việc như gộp hai bản
    ghi hay xoá dữ liệu cá nhân là `kind: command`, chưa có chỗ trong câu trả lời của thực thể.

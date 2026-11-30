@@ -49,7 +49,9 @@ là thao tác đã có. Giá trị khác thì đỏ.
 
 - các khoá của `scope` là các vai được chạy thao tác, và phải có trong `ontology/roles.yaml`;
 - vai mang giá trị `own` chỉ chạy trên thứ của mình (như `own: [<vai>]` hôm nay);
-- một thao tác viết `roles` hoặc `scope`, không viết cả hai;
+- một thao tác viết `roles` hoặc `scope`, không viết cả hai; `own` cũng không đứng cạnh `scope`, vì
+  `scope` đã nói vai nào chỉ chạy trên thứ của mình (thêm khi xây, ngày 2026-12-01: hai khoá cùng có
+  mặt thì `own` thắng trong im lặng);
 - mã sinh ra lấy danh sách vai từ `scope` như từ `roles`; cảnh báo «no roles» thôi áp cho thao tác có
   `scope`.
 
@@ -157,6 +159,8 @@ chung (việc 5 của trang ranh giới).
 - Một thực thể chỉ có một thuộc tính trạng thái. Hai máy trạng thái trên một thực thể chưa viết được.
 - Phần con sống theo cha (`lifecycle: {via: <cha>}`) có trạng thái riêng thì khai như mọi thực thể; đề
   bài này không nói trạng thái của cha kéo theo con.
+- Thao tác dự kiến không bị đối chiếu với một lựa chọn đã ghi: nó đứng cạnh `never` ở cùng ô, hoặc trên
+  một quan hệ đã ghi `via`, mà không ai báo. Thao tác đã có ở hai chỗ ấy thì có báo.
 - Không biết màn nào hiện trạng thái nào, nút nào ẩn ở trạng thái nào. Phần đó thuộc design-assembly.
 
 ## 7. Kế hoạch
@@ -170,6 +174,10 @@ Ba PR, mỗi PR có mục changelog và phần «What breaks on upgrade»:
 
 Thứ tự chủ kho chọn ngày 2026-11-30: cả ba PR liền nhau, không chờ design-assembly tới phần chế độ
 bản nháp (mục 8, câu 4).
+
+Tiến độ: PR 1 (tách tệp) và PR 2 (thao tác dự kiến, `scope`) đã viết, ngày 2026-11-30 và 2026-12-01.
+PR 2 không đụng `tools/autonomy_card.py`: thẻ tự chủ vẫn đếm cả thao tác dự kiến khi kê việc agent
+được gọi, tức kê thừa chứ không thiếu.
 
 Bài kiểm viết trước ở từng PR. PR 2 và 3 đổi mẫu sinh ra, nên chạy `tests/e2e.sh` trước khi gộp.
 

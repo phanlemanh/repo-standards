@@ -23,9 +23,14 @@ from ontology_actions import (
     LIFECYCLE,
     NOT_SET,
     RELATION_OPS,
+    SCOPE_ALIASES,
+    SCOPES,
+    STATUSES,
     _as_list,
     action_entities,
+    action_roles,
     answering_actions,
+    is_planned,
     load_actions,
     load_relations,
     load_roles,
@@ -65,7 +70,8 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
             error(apath, f"{label}: kind must be one of {', '.join(sorted(KINDS))}")
         if a.get("agent", "forbidden") not in AGENT_MODES:
             error(apath, f"{label}: agent must be one of {', '.join(sorted(AGENT_MODES))}")
-        if a.get("agent", "forbidden") == "forbidden" and "agent" in (a.get("roles") or []):
+        granted = action_roles(a)
+        if a.get("agent", "forbidden") == "forbidden" and "agent" in granted:
             error(
                 apath,
                 f"{label}: lists role 'agent' but agents are forbidden: "
@@ -77,10 +83,11 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
         for role in a.get("roles") or []:
             if role_names and role not in role_names:
                 error(apath, f"{label}: role '{role}' is not in ontology/roles.yaml")
-        if not a.get("roles"):
+        _lint_status_and_scope(a, label, role_names, error)
+        if not granted:
             warn(apath, f"{label}: no roles: nobody may run it")
         exposed = a.get("agent") in ("allowed", "confirm") and "agent" in role_names
-        if exposed and not _role_allows("agent", a.get("roles") or [], roles):
+        if exposed and not _role_allows("agent", granted, roles):
             warn(apath, f"{label}: exposed to agents but role 'agent' may not run it")
         for field, spec in (a.get("input") or {}).items():
             if not isinstance(spec, dict) or spec.get("type") not in {*JSON_TYPES, "enum", "ref"}:
@@ -96,15 +103,42 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
     lint_properties(root, entities, error, warn)
 
 
+def _lint_status_and_scope(
+    a: dict[str, Any], label: str, role_names: list[str], error: Any
+) -> None:
+    """`status` is live or planned. `scope` is another way to write `roles` with `own`: its keys
+    are roles of the model, each runs the action on its own or on all, and neither `roles` nor
+    `own` stands beside it."""
+    apath = "ontology/actions.yaml"
+    if "status" in a and a["status"] not in STATUSES:
+        error(apath, f"{label}: status must be one of: {', '.join(STATUSES)}")
+    if "scope" not in a:
+        return
+    scope, widths = a["scope"], " or ".join(SCOPES)
+    if not isinstance(scope, dict) or not scope:
+        error(apath, f"{label}: scope must be a mapping of role -> {widths}")
+        return
+    for other in ("roles", "own"):
+        if a.get(other):
+            error(apath, f"{label}: writes both {other} and scope: keep one")
+    for role, width in scope.items():
+        if role_names and role not in role_names:
+            error(apath, f"{label}: scope names role '{role}', which is not in ontology/roles.yaml")
+        if not isinstance(width, str) or SCOPE_ALIASES.get(width, width) not in SCOPES:
+            error(apath, f"{label}: scope.{role} must be {widths}")
+
+
 def lint_lifecycle(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any) -> None:
     """Once a repo declares actions, every entity answers create / query / update / delete:
     an action of that kind, or a choice recorded under `lifecycle:` in the entity file."""
     if not load_actions(root):
         return
-    covered: dict[tuple[str, str], str] = {}
+    covered: dict[tuple[str, str], str] = {}  # (entity, kind) -> the action that does it
+    planned: dict[tuple[str, str], str] = {}  # the same, for an action with no code yet
     for a in answering_actions(root):
+        answers = planned if is_planned(a) else covered
         for ent in action_entities(a):
-            covered.setdefault((ent, str(a.get("kind") or "command")), str(a.get("name") or ""))
+            answers.setdefault((ent, str(a.get("kind") or "command")), str(a.get("name") or ""))
     for name, data in entities.items():
         path = f"ontology/entities/{name}.yaml"
         life = data.get("lifecycle")
@@ -127,7 +161,10 @@ def lint_lifecycle(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
         for kind in LIFECYCLE:
             action, entry = covered.get((name, kind)), life.get(kind)
             if entry is None:
-                if not action:
+                if not action and (name, kind) in planned:
+                    where = _planned(planned[(name, kind)])
+                    warn(path, f"{name}: '{kind}' is planned, not built ({where})")
+                elif not action:
                     error(
                         path,
                         f"no '{kind}' action for {name}: add one to ontology/actions.yaml "
@@ -144,6 +181,11 @@ def lint_lifecycle(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
                 error(path, f"lifecycle.{kind}: {problem}")
             elif entry.get("later") and not action:
                 warn(path, f"{name}: '{kind}' is planned, not built ({entry['later']})")
+
+
+def _planned(action: str) -> str:
+    """Where a planned action is planned: in the table of actions, under its own name."""
+    return f"action {action} has status: planned"
 
 
 def _choice_problem(entry: Any) -> str | None:
@@ -184,6 +226,7 @@ def lint_relations(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
         by_name.setdefault(str(r.get("name") or ""), []).append(r)
 
     done: dict[tuple[int, str], str] = {}  # (relation, operation) -> the action that does it
+    planned: dict[tuple[int, str], str] = {}  # the same, for an action with no code yet
     for a in actions:
         label, links = f"action '{a.get('name')}'", a.get("relations")
         if links is None:
@@ -214,7 +257,8 @@ def lint_relations(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
                         f"(use one of: {allowed})",
                     )
                 elif len(found) == 1:
-                    done.setdefault((id(found[0]), op), str(a.get("name") or ""))
+                    answers = planned if is_planned(a) else done
+                    answers.setdefault((id(found[0]), op), str(a.get("name") or ""))
 
     own_ends: set[str] = set()
     for r in relations:
@@ -224,7 +268,8 @@ def lint_relations(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
         elif r.get("own"):
             own_ends.update((str(r.get("from")), str(r.get("to"))))
         acted = {op: done[(id(r), op)] for op in RELATION_OPS if (id(r), op) in done}
-        _lint_relation_changes(r, label, acted, error, warn)
+        later = {op: planned[(id(r), op)] for op in RELATION_OPS if (id(r), op) in planned}
+        _lint_relation_changes(r, label, acted, later, error, warn)
 
     for a in actions:
         roles = own_roles(a)
@@ -232,7 +277,7 @@ def lint_relations(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
             continue
         label = f"action '{a.get('name')}'"
         for role in _as_list(a.get("own")):
-            if role not in (a.get("roles") or []):
+            if role not in action_roles(a):
                 error(apath, f"{label}: own lists role '{role}', which is not in its roles")
         if not action_entities(a):
             error(apath, f"{label}: own needs entity: the thing a role may hold")
@@ -249,8 +294,14 @@ def lint_relations(root: Path, entities: dict[str, dict[str, Any]], error: Any, 
 
 
 def _lint_relation_changes(
-    r: dict[str, Any], label: str, acted: dict[str, str], error: Any, warn: Any
+    r: dict[str, Any],
+    label: str,
+    acted: dict[str, str],
+    later: dict[str, str],
+    error: Any,
+    warn: Any,
 ) -> None:
+    """`acted`: operation -> the action that does it. `later`: the same for a planned action."""
     rpath = "ontology/relations.yaml"
     life = r.get("lifecycle")
     if life is None:
@@ -285,7 +336,9 @@ def _lint_relation_changes(
         if entry is None:
             # many-to-many: moving a link is a detach and an attach, not a third operation
             asked = op != "reassign" or r.get("cardinality") != "many-to-many"
-            if asked and not action:
+            if asked and not action and op in later:
+                warn(rpath, f"{label}: '{op}' is planned, not built ({_planned(later[op])})")
+            elif asked and not action:
                 missing.append(op)
             continue
         if action:

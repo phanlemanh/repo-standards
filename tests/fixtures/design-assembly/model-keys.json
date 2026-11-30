@@ -1,5 +1,5 @@
 {
-  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py and tools/ontology_checks.py, reads it), `half` (read for one purpose only) or `unread` (not read, and not refused). Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
+  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py and tools/ontology_checks.py, reads it) or `unread` (not read, and not refused). Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
   "plugin": "design-assembly",
   "marketplace": "phanlemanh/design-assembly",
   "version": "0.85.0",
@@ -24,8 +24,8 @@
     { "file": "ontology/actions.yaml", "key": "entity", "here": "defined" },
     { "file": "ontology/actions.yaml", "key": "kind", "here": "defined" },
     { "file": "ontology/actions.yaml", "key": "roles", "here": "defined" },
-    { "file": "ontology/actions.yaml", "key": "scope", "here": "half" },
-    { "file": "ontology/actions.yaml", "key": "status", "here": "unread" },
+    { "file": "ontology/actions.yaml", "key": "scope", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "status", "here": "defined" },
     { "file": "ontology/roles.yaml", "key": "roles", "here": "defined" },
     { "file": "ontology/roles.yaml", "key": "name", "here": "defined" },
     { "file": "ontology/roles.yaml", "key": "inherits", "here": "defined" },
