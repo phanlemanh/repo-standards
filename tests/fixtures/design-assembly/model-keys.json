@@ -1,0 +1,40 @@
+{
+  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py, reads it), `half` (read for one purpose only) or `unread` (not read, and not refused). Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
+  "plugin": "design-assembly",
+  "marketplace": "phanlemanh/design-assembly",
+  "version": "0.85.0",
+  "commit": "863eb87",
+  "read": "2026-11-30",
+  "from": [
+    "plugins/design-assembly/templates/tools/design-assembly/screen-actions.mjs: modelOfFiles, readModel, modelOf, rootOf, screenActions and its debts",
+    "plugins/design-assembly/templates/tools/design-assembly/columns.mjs: readDisplays",
+    "plugins/design-assembly/scripts/brief-readers.mjs: the fields of an entity, and the path of the glossary",
+    "plugins/design-assembly/templates/tools/design-assembly/check.mjs: the checks screen-actions and screen-actions-seen"
+  ],
+  "files": {
+    "ontology/actions.yaml": "its presence is what the plugin joins on: without the file its check screen-actions says nothing is joined",
+    "ontology/roles.yaml": "read whole",
+    "ontology/entities/<Name>.yaml": "the file's name is the entity's name; a file whose name starts with _ is passed over; columns.mjs reads only a file whose name starts with a capital letter",
+    "ontology/glossary.md": "only named, as a path, when it is there; its text is not read",
+    "ontology/relations.yaml": "not read"
+  },
+  "reads": [
+    { "file": "ontology/actions.yaml", "key": "actions", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "name", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "entity", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "kind", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "roles", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "scope", "here": "half" },
+    { "file": "ontology/actions.yaml", "key": "status", "here": "unread" },
+    { "file": "ontology/roles.yaml", "key": "roles", "here": "defined" },
+    { "file": "ontology/roles.yaml", "key": "name", "here": "defined" },
+    { "file": "ontology/roles.yaml", "key": "inherits", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.via", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.<operation>.later", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.<operation>.never", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "properties", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "properties.<property>.display", "here": "unread" }
+  ],
+  "text_shape": "columns.mjs reads `display` from the text of an entity's file, line by line: `properties:` at the left edge, each property two spaces in, and `display:` on the property's line or on a line of its own four or more spaces in."
+}

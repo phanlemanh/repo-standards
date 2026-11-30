@@ -420,4 +420,199 @@ da_text=$(python3 "$S/doctor.py" --target "$da" 2>&1 || true)
 case "$da_text" in *"design/screens.yaml"*"/design-assembly:adopt"*) ;; *) miss "seams: the doctor report does not name a missing birth ledger and what lays it" ;; esac
 [ "$(da_doc "$smk")" = None ] || miss "seams: doctor speaks of design ledgers in a repository without the floor: $(da_doc "$smk")"
 
+# 51l. the domain model design-assembly reads (docs/seam-contracts.md, section 9). This setup
+#      defines the model and the plugin reads it: tests/fixtures/design-assembly/model-keys.json
+#      lists the files and keys, read at the version it names, and says how this side holds each:
+#      `defined` (the model check reads it), `half` (read for one purpose only) or `unread` (not
+#      read, and not refused). What is pinned is this side as it stands; the plugin is never run.
+MKF="$DAF/model-keys.json"
+mk_fx() { python3 -c "import json,sys; d=json.load(open('$MKF')); print($1)" 2>/dev/null || true; }
+[ -f "$MKF" ] || miss "seams: tests/fixtures/design-assembly/model-keys.json is missing"
+mk_ver=$(mk_fx 'd["version"]')
+mk_page=$(awk '/^## 9\. /{f=1} f' "$ROOT/docs/seam-contracts.md")
+case "$mk_page" in *"design-assembly ${mk_ver:-?}"*) ;; *) miss "seams: docs/seam-contracts.md, section 9, does not say which version of design-assembly the model keys were read at (${mk_ver:-none})" ;; esac
+mk_rows() { # <fixture> <page>: nothing, or each key the page does not carry as the fixture has it
+  python3 - "$1" "$2" <<'PY'
+import json, pathlib, re, sys
+WORD = {"defined": "có", "half": "một nửa", "unread": "không đọc"}
+try:
+    reads = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["reads"]
+except (OSError, ValueError, KeyError) as e:
+    print(f"the fixture cannot be read ({e})")
+    sys.exit(0)
+page = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
+section = re.search(r"^## 9\. .*?(?=^## |\Z)", page, flags=re.M | re.S)
+rows = [
+    [cell.strip() for cell in line.strip().strip("|").split("|")]
+    for line in (section.group(0) if section else "").splitlines()
+    if line.startswith("| `")
+]
+have = {(r[0], r[1]): r[2] for r in rows if len(r) >= 3}
+want = {(f"`{r['file']}`", f"`{r['key']}`"): WORD.get(r["here"], "?") for r in reads}
+for key, word in want.items():
+    if key not in have:
+        print(f"{key[0]} {key[1]} is not on the page")
+    elif not have[key].startswith(word):
+        print(f"{key[0]} {key[1]}: the page says «{have[key]}», the fixture «{word}»")
+for key in sorted(have.keys() - want.keys()):
+    print(f"{key[0]} {key[1]} is on the page and not in the fixture")
+if {r["here"] for r in reads} != set(WORD):
+    print("the fixture does not carry all three of defined, half and unread")
+PY
+}
+mk_out=$(mk_rows "$MKF" "$ROOT/docs/seam-contracts.md")
+[ -z "$mk_out" ] || miss "seams: the model keys of the fixture and of docs/seam-contracts.md differ: $mk_out"
+
+# A repository that has the model from birth (the agent tier lays actions and roles): the files are
+# where the plugin reads them, and each action carries the four keys the plugin reads from it.
+mk="$TMP/model-keys"; mkdir -p "$mk" && git -C "$mk" init -q -b main
+python3 "$S/apply.py" --target "$mk" --preset ts-node --level starter --with ai --var ai_tier=agent --var project_name=M --var description=x --var owner=acme >/dev/null
+mk_errs() { ( cd "$1" && { python3 tools/wiki_lint.py --json || true; } ) | json '"\n".join(e["message"] for e in d["errors"])'; }
+mk_sub() { # <file> <old> <new>: one replacement, or it fails
+  python3 - "$1" "$2" "$3" <<'PY'
+import pathlib, sys
+path, old, new = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+text = path.read_text(encoding="utf-8")
+assert text.count(old) == 1, (old, text.count(old))
+path.write_text(text.replace(old, new), encoding="utf-8")
+PY
+}
+mk_shape() { # <repo> problems|displays: what the plugin's readers find in the model's files
+  python3 - "$1" "$2" <<'PY'
+import pathlib, re, sys
+repo, mode = pathlib.Path(sys.argv[1]), sys.argv[2]
+sys.path.insert(0, str(repo / "tools"))
+from repo_ontology import load_yaml_file
+
+problems, displays = [], {}
+for name, key, wanted in (
+    ("actions.yaml", "actions", ("name", "entity", "kind", "roles")),
+    ("roles.yaml", "roles", ("name",)),
+):
+    data = load_yaml_file(repo / "ontology" / name)
+    items = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        problems.append(f"ontology/{name} has no list under `{key}`")
+        continue
+    for item in items:
+        gone = [k for k in wanted if not isinstance(item, dict) or k not in item]
+        # Who may run an action is written either way: the plugin reads both.
+        if gone == ["roles"] and "scope" in item:
+            gone = []
+        if gone:
+            problems.append(f"ontology/{name}: {item} lacks {', '.join(gone)}")
+# The plugin reads `display` from the text of an entity's file, line by line (columns.mjs,
+# readDisplays): `properties:` at the left edge, each property two spaces in. The same three
+# patterns here: every property the YAML has is one that reader comes to.
+for path in sorted((repo / "ontology" / "entities").glob("*")):
+    if not re.match(r"^[A-Z]\w*\.ya?ml$", path.name):
+        continue
+    inside, prop, seen = False, None, []
+    for line in path.read_text(encoding="utf-8").split("\n"):
+        if re.match(r"^\S", line):
+            inside = bool(re.match(r"^properties:\s*$", line))
+        if not inside:
+            continue
+        head = re.match(r"^ {2}(\w+):\s*(.*)$", line)
+        if head:
+            prop = head.group(1)
+            seen.append(prop)
+        found = re.search(r"(?:^ {4,}|[{,]\s*)display:\s*[\"']?([\w-]+)", head.group(2) if head else line)
+        if found and prop:
+            displays[f"{path.stem}.{prop}"] = found.group(1)
+    data = load_yaml_file(path)
+    props = list((data.get("properties") or {}) if isinstance(data, dict) else {})
+    if sorted(seen) != sorted(props):
+        problems.append(f"{path.name}: read line by line its properties are {seen}, the YAML has {props}")
+if mode == "problems":
+    print("; ".join(problems))
+else:
+    print(" ".join(f"{k}={v}" for k, v in sorted(displays.items())))
+PY
+}
+[ -z "$(mk_errs "$mk")" ] || miss "seams: the model the agent tier lays fails its own check: $(mk_errs "$mk")"
+[ -z "$(mk_shape "$mk" problems)" ] || miss "seams: the model the agent tier lays is not where the plugin reads it: $(mk_shape "$mk" problems)"
+
+# The same model with every key the plugin reads: a role that inherits, a part handled through its
+# parent, answers under lifecycle, a column type on a property written both ways, an action that is
+# planned and one that gives its roles as a scope.
+cat >> "$mk/ontology/roles.yaml" <<'EOF'
+  - { name: lead, inherits: [staff], description: Leads a team }
+EOF
+cat > "$mk/ontology/entities/Task.yaml" <<'EOF'
+name: Task
+description: A piece of work.
+properties:
+  id: { type: string, required: true }
+  title: { type: string, required: true, display: text }
+  cost:
+    type: number
+    display: money
+lifecycle:
+  update: { later: Roadmap row 2 }
+  delete: { never: Kept for the record, decided_by: "Lan, 2026-01-05" }
+not_set:
+  system: [id]
+  later: { cost: Roadmap row 3 }
+EOF
+cat > "$mk/ontology/entities/Step.yaml" <<'EOF'
+name: Step
+description: One step of a task.
+properties:
+  id: { type: string, required: true }
+lifecycle: { via: Task }
+EOF
+cat >> "$mk/ontology/actions.yaml" <<'EOF'
+  - name: createTask
+    description: Add a task.
+    entity: Task
+    kind: create
+    input:
+      title: { type: string, required: true }
+    output: Task
+    roles: [staff]
+  - name: listTasks
+    description: List the tasks.
+    entity: Task
+    kind: query
+    output: Task[]
+    status: planned
+    scope: { staff: company, lead: company }
+EOF
+# unread keys are not refused, and the query that answers for Task is the planned one: here a
+# planned action is an action like any other.
+[ -z "$(mk_errs "$mk")" ] || miss "seams: a model with the keys the plugin reads (status, scope, display, inherits, via) is refused: $(mk_errs "$mk")"
+[ -z "$(mk_shape "$mk" problems)" ] || miss "seams: an entity written both ways is not read line by line as the YAML has it: $(mk_shape "$mk" problems)"
+[ "$(mk_shape "$mk" displays)" = "Task.cost=money Task.title=text" ] || miss "seams: the column types a line reader finds are: $(mk_shape "$mk" displays)"
+# unread keys do not reach the generated code: with and without them it is the same file.
+( cd "$mk" && python3 tools/ontology_codegen.py --lang ts --out "$TMP/mk-with.ts" >/dev/null 2>&1 ) || miss "seams: the code is not generated from a model with the keys the plugin reads"
+sm_fresh "$mk" "$mk.bare"
+mk_sub "$mk.bare/ontology/actions.yaml" $'    status: planned\n' ''
+mk_sub "$mk.bare/ontology/entities/Task.yaml" ', display: text' ''
+mk_sub "$mk.bare/ontology/entities/Task.yaml" $'    display: money\n' ''
+( cd "$mk.bare" && python3 tools/ontology_codegen.py --lang ts --out "$TMP/mk-bare.ts" >/dev/null 2>&1 ) || miss "seams: the code is not generated from the model without the unread keys"
+cmp -s "$TMP/mk-with.ts" "$TMP/mk-bare.ts" || miss "seams: status or display changed the generated code, so this side reads one of them"
+[ -z "$(mk_errs "$mk.bare")" ] || miss "seams: the model without the unread keys fails: $(mk_errs "$mk.bare")"
+
+# defined keys: the model check reads each, so a wrong value is red. (The scope form of `own` and
+# the answers under lifecycle are pinned in sections 39 and 40 of tests/run.sh.)
+mk_red() { # <what> <message the check gives> <file under ontology/> <old> <new>
+  sm_fresh "$mk" "$mk.red"
+  mk_sub "$mk.red/ontology/$3" "$4" "$5"
+  case "$(mk_errs "$mk.red")" in *"$2"*) ;; *) miss "seams: $1 is not refused: $(mk_errs "$mk.red")" ;; esac
+}
+mk_red "an action of an unknown kind" "kind must be one of" actions.yaml $'    kind: create\n    input:\n      title' $'    kind: make\n    input:\n      title'
+mk_red "an action given to a role the model does not have" "is not in ontology/roles.yaml" actions.yaml 'roles: [staff]
+  - name: listTasks' 'roles: [nobody]
+  - name: listTasks'
+mk_red "a role that inherits from a role the model does not have" "inherits unknown role" roles.yaml 'inherits: [staff]' 'inherits: [nobody]'
+mk_red "an entity handled through an entity the model does not have" "is not an entity" entities/Step.yaml 'via: Task' 'via: Nothing'
+mk_red "an entity whose name is not its file's name" "must match the file name" entities/Step.yaml 'name: Step' 'name: Stage'
+mk_red "an entity none of whose actions lets anyone view it" "no 'query' action for Task" actions.yaml $'  - name: listTasks\n    description: List the tasks.\n    entity: Task\n    kind: query' $'  - name: listTasks\n    description: List the tasks.\n    entity: Task\n    kind: command'
+# half: a scope is read for `own` only. A role it names that the model does not have passes today,
+# where the same role under `roles` is red (above).
+sm_fresh "$mk" "$mk.half"
+mk_sub "$mk.half/ontology/actions.yaml" 'scope: { staff: company, lead: company }' 'scope: { staff: company, nobody: company }'
+[ -z "$(mk_errs "$mk.half")" ] || miss "seams: a scope that names an unknown role is now refused, so scope is read in full: change \`half\` in the fixture and the page: $(mk_errs "$mk.half")"
+
 echo "ok  seams with other tools (or misses reported above)"
