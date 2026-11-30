@@ -54,4 +54,15 @@ as a property count. A property no action sets is listed under `not_set:` in the
 the reason: `system` (the system writes it, or it is derived), `import` (only an import writes it),
 `later` (planned, with where), or `never` (with the reason and the person who decided).
 
+## States
+
+A record that passes through states says so in its entity file, under `states:`: the enum property
+that holds the state, the state of a new record (`initial`), the states in which it is a draft
+(`draft`), and the moves. A move is `{ from, to, by }`: `by` is the update or command action that
+makes it. Once `actions.yaml` exists, `make ontology` fails on a state no move reaches, unless the
+entity says why under `not_reached:` (`later`, `never` with the person who decided, or
+`import: true`). An action says where it runs with `states: [draft, active]`. The generated code
+holds the moves (`STATES`) and a function that answers whether an action runs in a state
+(`runsIn`, `runs_in` in Python). An entity with no `states:` block is asked nothing.
+
 Files starting with `_` (like `entities/_template.yaml`) are templates and are ignored.

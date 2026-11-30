@@ -9,6 +9,7 @@ Generates, per entity: a type (TS interface / frozen Python dataclass), enum lit
 and a predicate for every subtype whose rule is a simple comparison such as
 "points >= 100" or "status == 'active' and points > 0".
 Properties with `required: true` or a `default` are non-optional.
+Roles, actions, personal data and the states of a record come from tools/ontology_actions.py.
 Never edit the output by hand: change the ontology and run `make gen`.
 """
 

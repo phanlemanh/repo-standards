@@ -8,6 +8,7 @@ generates code from them. The checks are entered through ontology_actions.lint.
     lint_lifecycle    every entity answers create, query, update and delete, or records a choice
     lint_relations    every relation answers attach, detach and reassign; what `own` needs
     lint_properties   every property is set by a create or update action, or says why not
+    lint_states       an entity that declares states: its moves, and where each action runs
 """
 
 from __future__ import annotations
@@ -25,11 +26,13 @@ from ontology_actions import (
     RELATION_OPS,
     SCOPE_ALIASES,
     SCOPES,
+    STATE_KEYS,
     STATUSES,
     _as_list,
     action_entities,
     action_roles,
     answering_actions,
+    entity_states,
     is_planned,
     load_actions,
     load_relations,
@@ -38,6 +41,7 @@ from ontology_actions import (
 )
 
 DECIDED_BY = "'never' needs decided_by: the person who decided, never the agent that wrote the file"
+NOT_REACHED = "give later: <where>, never: <reason> with decided_by, or import: true"
 
 
 def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any) -> None:
@@ -101,6 +105,7 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
     lint_lifecycle(root, entities, error, warn)
     lint_relations(root, entities, error, warn)
     lint_properties(root, entities, error, warn)
+    lint_states(root, entities, error, warn)
 
 
 def _lint_status_and_scope(
@@ -404,7 +409,8 @@ def lint_properties(root: Path, entities: dict[str, dict[str, Any]], error: Any,
         life = data.get("lifecycle")
         if name not in written or (isinstance(life, dict) and "via" in life):
             continue
-        missing = [p for p in props if p not in setters and p not in recorded]
+        held = (entity_states(data) or {}).get("property")  # the moves set it (lint_states)
+        missing = [p for p in props if p not in setters and p not in recorded and p != held]
         if missing:
             error(
                 path,
@@ -470,6 +476,230 @@ def _lint_not_set(
     for where, names in planned.items():
         warn(path, f"{name}: setting {', '.join(names)} is planned, not built ({where})")
     return recorded
+
+
+def lint_states(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any) -> None:
+    """Once a repo declares actions, an entity that declares `states:` is held to it: the state is
+    an enum property, every state that is named is one of its values, every state but the first
+    is reached by a move or says why not, and a move is made by an update or command action of the
+    entity. An action runs in the states it names, and an update does not write the state."""
+    actions = load_actions(root)
+    if not actions:
+        return
+    by_name = {str(a.get("name") or ""): a for a in actions}
+    machines: dict[str, tuple[str, list[str]]] = {}  # entity -> its state property, the values
+    starts: dict[str, list[tuple[str, str, str]]] = {}  # action -> (entity, from, to) per move
+    for name, data in entities.items():
+        if "states" not in data:
+            continue
+        found = _lint_entity_states(name, data, by_name, error, warn)
+        if found is None:
+            continue
+        machines[name] = found[0], found[1]
+        for by, state, to in found[2]:
+            starts.setdefault(by, []).append((name, state, to))
+    for a in actions:
+        _lint_action_states(a, entities, machines, starts, error)
+
+
+def _lint_entity_states(
+    name: str, data: dict[str, Any], by_name: dict[str, dict[str, Any]], error: Any, warn: Any
+) -> tuple[str, list[str], list[tuple[str, str, str]]] | None:
+    """Check one entity's `states:` block. Returns its state property, the values of that
+    property and (action, from, to) for every move an action of the entity makes; None when the
+    block names no enum property, so nothing else can be asked."""
+    path = f"ontology/entities/{name}.yaml"
+    block, states = data["states"], entity_states(data)
+    if not isinstance(block, dict) or states is None:
+        error(path, "states must be a mapping with property, initial and moves")
+        return None
+    for key in block:
+        if key not in STATE_KEYS:
+            error(path, f"states.{key}: unknown key (use one of: {', '.join(STATE_KEYS)})")
+    prop, props = states["property"], data.get("properties")
+    spec = props.get(prop) if isinstance(props, dict) else None
+    if not prop:
+        error(path, "states.property: name the enum property that holds the state")
+        return None
+    if not isinstance(spec, dict) or spec.get("type") != "enum":
+        error(path, f"states.property: '{prop}' is not an enum property of {name}")
+        return None
+    if not isinstance(spec.get("values"), list) or not spec["values"]:
+        error(path, f"states.property: '{prop}' has no list of values")
+        return None
+    values = [str(v) for v in spec["values"]]
+
+    def known(where: str, state: str) -> bool:
+        if state not in values:
+            error(path, f"{where} '{state}' is not a value of {prop} ({', '.join(values)})")
+        return state in values
+
+    initial = states["initial"]
+    if not initial:
+        error(path, "states.initial: say the state of a record that was just created")
+    else:
+        known("states.initial:", initial)
+    for state in states["draft"]:
+        known("states.draft:", state)
+    raw = block.get("moves")
+    if raw is not None and not (isinstance(raw, list) and all(isinstance(m, dict) for m in raw)):
+        error(
+            path,
+            "states.moves must be a list of {from: <state or states>, to: <state>, by: <action>}",
+        )
+    reached, made = _lint_moves(name, states["moves"], known, by_name, error, warn)
+    recorded = _lint_not_reached(
+        name, block.get("not_reached"), prop, values, initial, reached, error, warn
+    )
+    missing = [s for s in values if s != initial and s not in reached and s not in recorded]
+    if missing and initial in values:
+        error(
+            path,
+            f"{name}: no move reaches {', '.join(missing)}: add a move to states.moves, or record "
+            "why under states.not_reached: <state>: {later: <where it is planned>}, "
+            "{never: <reason>, decided_by: <the person who decided>} or {import: true}",
+        )
+    return prop, values, made
+
+
+def _lint_moves(
+    name: str,
+    moves: list[dict[str, Any]],
+    known: Any,
+    by_name: dict[str, dict[str, Any]],
+    error: Any,
+    warn: Any,
+) -> tuple[dict[str, str], list[tuple[str, str, str]]]:
+    """Check the moves of one entity. `known(where, state)` reports a state that is not a value.
+    Returns state -> the action that moves a record to it, and (action, from, to) for every move
+    an update or command action of the entity makes."""
+    path = f"ontology/entities/{name}.yaml"
+    reached: dict[str, str] = {}
+    made: list[tuple[str, str, str]] = []
+    for move in moves:
+        sources, to, by = move["from"], move["to"], move["by"]
+        label = f"{', '.join(sources) or '?'} -> {to or '?'}"
+        if not (sources and to and by):
+            error(path, f"states.moves: {label}: give from, to and by")
+            continue
+        valid = [s for s in sources if known("states.moves: from", s)]
+        # a move from a state to itself brings no record to it
+        if known("states.moves: to", to) and any(s != to for s in sources):
+            reached.setdefault(to, by)
+        doer = by_name.get(by)
+        if doer is None:
+            error(path, f"states.moves: {label}: '{by}' is not an action in ontology/actions.yaml")
+            continue
+        kind, on = str(doer.get("kind") or "command"), action_entities(doer)
+        if kind not in ("update", "command") or name not in on:
+            error(
+                path,
+                f"states.moves: {label}: {by} ({kind}, on {', '.join(on) or 'no entity'}) cannot "
+                f"make it: a move is made by an update or command action of {name}",
+            )
+            continue
+        if is_planned(doer):
+            warn(path, f"{name}: the move {label} is planned, not built ({_planned(by)})")
+        made += [(by, s, to) for s in valid]
+    return reached, made
+
+
+def _lint_not_reached(
+    name: str,
+    block: Any,
+    prop: str,
+    values: list[str],
+    initial: str,
+    reached: dict[str, str],
+    error: Any,
+    warn: Any,
+) -> set[str]:
+    """Check `states.not_reached`; return the states it accounts for."""
+    path, recorded = f"ontology/entities/{name}.yaml", set()
+    if block is None:
+        return recorded
+    if not isinstance(block, dict):
+        error(path, f"states.not_reached must be a mapping of state -> a choice: {NOT_REACHED}")
+        return recorded
+    for key, entry in block.items():
+        state = str(key)
+        if state not in values:
+            listed = ", ".join(values)
+            error(path, f"states.not_reached: '{state}' is not a value of {prop} ({listed})")
+            continue
+        recorded.add(state)
+        if state == initial or state in reached:
+            why = (
+                "it is the state of a new record"
+                if state == initial
+                else f"{reached[state]} moves a record to it"
+            )
+            warn(path, f"states.not_reached.{state} is out of date: {why}, remove the entry")
+            continue
+        chosen = [
+            k for k in ("later", "never", "import") if isinstance(entry, dict) and entry.get(k)
+        ]
+        if len(chosen) != 1:
+            error(path, f"states.not_reached.{state}: {NOT_REACHED}")
+        elif chosen == ["never"] and not entry.get("decided_by"):
+            error(path, f"states.not_reached.{state}: {DECIDED_BY}")
+        elif chosen == ["later"]:
+            warn(path, f"{name}: state '{state}' is planned, not reached ({entry['later']})")
+    return recorded
+
+
+def _lint_action_states(
+    a: dict[str, Any],
+    entities: dict[str, dict[str, Any]],
+    machines: dict[str, tuple[str, list[str]]],
+    starts: dict[str, list[tuple[str, str, str]]],
+    error: Any,
+) -> None:
+    """`machines`: entity -> its state property and the values. `starts`: action -> (entity,
+    from, to) for each move it makes."""
+    apath, label, on = "ontology/actions.yaml", f"action '{a.get('name')}'", action_entities(a)
+    if a.get("kind") == "update":
+        # what it sets: `sets`, or its input fields of the same name (as lint_properties reads it)
+        sets = _as_list(a.get("sets")) if "sets" in a else list(a.get("input") or {})
+        for ent in on:
+            if ent in machines and machines[ent][0] in sets:
+                error(
+                    apath,
+                    f"{label}: sets {machines[ent][0]}, the state of {ent}: a state changes only "
+                    f"through a move (states.moves in ontology/entities/{ent}.yaml)",
+                )
+    if "states" not in a:
+        return
+    declared = a["states"]
+    named = isinstance(declared, list) and all(isinstance(s, (str, int, float)) for s in declared)
+    if not (named and declared):
+        error(apath, f"{label}: states must be a list of states of its entity")
+        return
+    declared = [str(s) for s in declared]  # as the values of the enum are read
+    if not on:
+        error(apath, f"{label}: states needs entity: the thing whose states it names")
+    for ent in on:
+        if ent in entities and "states" not in entities[ent]:
+            error(
+                apath,
+                f"{label}: states needs an entity that declares states ({ent} has no states block)",
+            )
+        prop, values = machines.get(ent, ("", declared))
+        for state in declared:
+            if state not in values:
+                listed = ", ".join(values)
+                error(
+                    apath,
+                    f"{label}: states names '{state}', which is not a value of {ent}.{prop} "
+                    f"({listed})",
+                )
+    for ent, state, to in starts.get(str(a.get("name") or ""), []):
+        if state not in declared:
+            error(
+                apath,
+                f"{label}: makes the move {state} -> {to} of {ent}, but its states do not list "
+                f"{state}",
+            )
 
 
 def _role_allows(role: str, allowed: list[str], roles: list[dict[str, Any]]) -> bool:

@@ -219,7 +219,10 @@ kho quyết.
    ([đề bài](superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md), mục 8).
    `scope` và `status: planned` đã làm ngày 2026-12-01: `scope` được đọc đủ, `company` đọc như
    `all`; thao tác dự kiến trả lời như một dòng `later` và rời bảng thao tác của mã sinh ra.
-   `states` còn lại, là PR thứ ba của đề bài.
+   `states` làm ngày 2026-12-01, là PR thứ ba của đề bài: thực thể khai khối `states` (thuộc tính
+   enum giữ trạng thái, trạng thái đầu, trạng thái nháp, các bước chuyển), thao tác nêu nó chạy ở
+   trạng thái nào, và mã sinh ra có bảng bước chuyển cùng một hàm để hỏi. design-assembly chưa đọc
+   các khoá này.
 4. **Phần con lưu cùng cha, và việc riêng ngoài bốn việc.** Hôm nay `lifecycle: {via: <cha>}` chỉ
    nói «làm qua cha»; nó chưa nói phần con được thêm hay gỡ trong một lần lưu. Việc như gộp hai bản
    ghi hay xoá dữ liệu cá nhân là `kind: command`, chưa có chỗ trong câu trả lời của thực thể.

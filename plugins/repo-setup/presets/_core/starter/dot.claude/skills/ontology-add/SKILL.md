@@ -23,6 +23,9 @@ changes what the whole system means, so do it completely and make it easy to rev
 - Its whole life, per role: who creates it, who sees it, who changes it, who removes it, and any
   step of its own (archive, lock, publish, hand over). An operation nobody mentioned is a question
   for the human, not a gap to skip: "X can be added; can it be renamed or removed, and by whom?"
+- Its states, when it has them: the state of a new record, the states in which it is still a
+  draft, and for each step from one state to another, which action makes it and who may run it.
+  A state nobody can bring a record to is a question for the human too.
 
 ## 2. Write the files
 
@@ -87,7 +90,19 @@ changes what the whole system means, so do it completely and make it easy to rev
      they are derived), `import: [...]` (only an import writes them),
      `later: { <property>: <where it is planned> }`, and
      `never: { <property>: { reason: ..., decided_by: ... } }`. `never` follows the rule of step 7.
-10. `make log m="ontology: <what changed>"` (one entry of the wiki log; never edit `wiki/log.md`).
+10. **States**: an entity whose records pass through states declares them under `states:` in its
+    file, on one of its enum properties. An entity with no such block is asked none of this.
+    - `property: status` (the enum that holds the state), `initial: draft` (the state of a new
+      record), and `draft: [draft]` when some states mean "not final yet".
+    - `moves:`, one `{ from: <state or states>, to: <state>, by: <action> }` per step. `by` is an
+      update or command action of the entity. The moves set the state property: it needs no line
+      under `not_set`, and no update action lists it in `sets`.
+    - Every state but `initial` is reached by a move. One that is not is recorded under
+      `not_reached:` as `{ later: ... }`, `{ never: ..., decided_by: ... }` (the rule of step 7)
+      or `{ import: true }` (only an import puts a record there).
+    - An action that runs only in some states says so: `states: [draft, active]`. An action that
+      makes a move from a state lists that state, or names none.
+11. `make log m="ontology: <what changed>"` (one entry of the wiki log; never edit `wiki/log.md`).
 
 ## 3. Regenerate and verify
 
@@ -103,10 +118,15 @@ Point the user to the generated types (`src/generated/ontology.ts` or
 `src/<package>/ontology_types.py`) and use them in the code you write. Never edit the
 generated file by hand.
 
+For an entity with states the generated file also holds `STATES` (first state, draft states,
+moves) and `runsIn(action, state)` (`runs_in` in Python). Call it in the code of an action before
+it touches a record: nothing else stops an action in the wrong state.
+
 ## 5. Hand-off
 
 In the summary / PR description, list the ontology changes explicitly under
-"Domain changes — needs domain review". List every `lifecycle` and `not_set` entry you added there
-too: each `later` with where it is planned, each `never` with who decided, each `via` on a relation.
+"Domain changes — needs domain review". List every `lifecycle`, `not_set` and `not_reached` entry
+you added there too: each `later` with where it is planned, each `never` with who decided, each
+`via` on a relation. List every move you added or changed: from which states, to which, by whom.
 Renaming or removing an entity or property is a breaking change: search the code for usages first
 and say how many places change.

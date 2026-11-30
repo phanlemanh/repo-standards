@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+### The states of a record
+
+An entity whose records pass through states can now say so, and the model check holds it to what
+it says (`docs/superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md`, 2.3; the
+third of its three changes). Only an entity that declares the block is asked anything.
+
+- **`states:` in an entity file** names the enum property that holds the state (`property`), the
+  state of a new record (`initial`), the states in which a record is a draft (`draft`, optional),
+  and the moves: `{ from: <state or states>, to: <state>, by: <action> }`. `by` is an update or
+  command action of that entity. The moves set the state property, so it needs no line under
+  `not_set`.
+- **`states: [...]` on an action** names the states of its entity it runs in. Without the key it
+  runs in every state.
+- **Red, once `ontology/actions.yaml` exists:** a `property` that is not an enum property of the
+  entity; an `initial`, a `draft` state, an end of a move or a state an action names that is not a
+  value of that enum; a state other than `initial` that no move reaches, unless the entity says
+  why under `states.not_reached` (`later`, `never` with `decided_by`, or `import: true`); a move
+  whose `by` is not an update or command action of the entity; an action that makes a move from a
+  state its own `states` leaves out; an update action that sets the state property (`sets`, or an
+  input field of that name); an action that names states of an entity with no `states:` block.
+- **Listed on every run, not red:** a state recorded as `later`, and a move a planned action makes
+  (`status: planned`). A `not_reached` line for a state a move now reaches is reported out of date.
+- **Generated code,** written only when an entity declares states: `STATES` (per entity: the
+  property, the first state, the draft states, the moves), `ACTION_STATES`, and `runsIn(action,
+  state)` (`runs_in` in Python). An action runs in its `states`; one that names none and makes
+  moves runs where they start; any other runs in every state. A move a planned action makes is
+  left out, as the action is.
+- The entity template, the `ontology-add` skill, the ontology rule and `ontology/README.md`
+  describe the block. The seam contract (`docs/seam-contracts.md`, section 9) and its fixture carry
+  the new keys as defined here and not yet read by design-assembly.
+
+What breaks on upgrade:
+
+- **A repository with no `states` key anywhere:** nothing. Its generated code is the same byte for
+  byte.
+- **An entity file that already has a top-level `states:` key of another shape:** it is now read as
+  this block, and is red where it does not fit. Until now the key was not read.
+- **An action that already carries `states`:** now read. Red when it is not a list of names, when
+  its entity declares no `states:` block, or when a name is not a value of the state property.
+- **A repository that adds a `states:` block: the generated code changes,** so
+  `ontology_codegen.py --check` is red until `make gen` is run and its result committed.
+- No new file: an upgrade replaces `tools/ontology_actions.py`, `tools/ontology_checks.py` and
+  `tools/ontology_codegen.py`, as the change before this one did.
+- Not checked by any tool: that the code of an action calls `runsIn` before it touches a record.
+
 ### `status: planned` and `scope` on an action are read in full
 
 Two keys of `ontology/actions.yaml` that the design-assembly plugin already reads, and that the

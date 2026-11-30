@@ -225,6 +225,7 @@ một lần đổi hình của mô hình là một lần đổi có chủ ý. V�
 | `ontology/actions.yaml` | `roles` | có | Vai được chạy thao tác; vai kế thừa cũng tính |
 | `ontology/actions.yaml` | `scope` | có | Cách viết khác của `roles` cộng `own`: mỗi vai mang `own` hoặc `all`; bên kia lấy tên vai từ các khoá của nó |
 | `ontology/actions.yaml` | `status` | có | `live` (mặc định) hoặc `planned`; bên kia coi `planned` là thao tác dự kiến |
+| `ontology/actions.yaml` | `states` | có, bên kia chưa đọc | Các trạng thái của thực thể mà thao tác chạy được; thiếu khoá là mọi trạng thái |
 | `ontology/roles.yaml` | `roles` | có | Danh sách vai |
 | `ontology/roles.yaml` | `name` | có | |
 | `ontology/roles.yaml` | `inherits` | có | Vai giữ cả thứ mà vai nó kế thừa được giao |
@@ -234,10 +235,19 @@ một lần đổi hình của mô hình là một lần đổi có chủ ý. V�
 | `ontology/entities/<Name>.yaml` | `lifecycle.<operation>.never` | có | Ở ô `query`: màn hiện thực thể ấy thì bên kia báo đỏ |
 | `ontology/entities/<Name>.yaml` | `properties` | có | Tên các trường của thực thể |
 | `ontology/entities/<Name>.yaml` | `properties.<property>.display` | không đọc | Loại cột của bảng; khoá do bên kia đặt nghĩa |
+| `ontology/entities/<Name>.yaml` | `states` | có, bên kia chưa đọc | Khối trạng thái của bản ghi; chỉ thực thể có khối này mới bị hỏi |
+| `ontology/entities/<Name>.yaml` | `states.property` | có, bên kia chưa đọc | Thuộc tính enum giữ trạng thái |
+| `ontology/entities/<Name>.yaml` | `states.initial` | có, bên kia chưa đọc | Trạng thái của bản ghi vừa tạo |
+| `ontology/entities/<Name>.yaml` | `states.draft` | có, bên kia chưa đọc | Các trạng thái mà bản ghi còn là bản nháp; có thể bỏ |
+| `ontology/entities/<Name>.yaml` | `states.moves` | có, bên kia chưa đọc | Mỗi bước là `{from, to, by}`; `by` là một thao tác `update` hay `command` của thực thể |
 
-Hai chữ ở cột «Kho này»:
+Ba chữ ở cột «Kho này»:
 
 - **có:** phép kiểm mô hình đọc khoá ấy; một giá trị sai thì `make ontology` đỏ.
+- **có, bên kia chưa đọc:** như «có», nhưng design-assembly ở bản ghi trên chưa đọc khoá ấy (khoá
+  `offers` của bản mẫu). Hình của nó được chốt trước khi có bên đọc, nên có thể phải sửa khi bên kia
+  dùng tới ([đề bài](superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md), mục 8,
+  câu 4).
 - **không đọc:** không công cụ nào ở đây đọc khoá ấy, và không công cụ nào từ chối nó. `display` không
   vào mã sinh ra.
 
@@ -251,6 +261,21 @@ Hai chữ ở cột «Kho này»:
   như một dòng `later` (không đỏ, được kê ở mỗi lượt chạy), vẫn làm thực thể bị hỏi về thuộc tính, và
   không vào bảng thao tác của mã sinh ra: tên nó nằm ở danh sách `PLANNED_ACTIONS`. Giá trị khác `live`
   và `planned` thì đỏ.
+
+Trạng thái của bản ghi có từ ngày 2026-12-01 (cùng đề bài, mục 2.3). Chỉ thực thể khai khối `states`
+mới bị hỏi:
+
+- **`states` trên thực thể:** `property` là một thuộc tính enum của thực thể; `initial`, `draft` và
+  hai đầu của mỗi bước trong `moves` là giá trị của enum ấy; `by` là một thao tác `update` hay
+  `command` của chính thực thể. Một giá trị khác `initial` mà không bước nào tới thì đỏ, trừ khi có
+  dòng dưới `states.not_reached` (`later`, `never` kèm `decided_by`, hoặc `import: true`). Khoá
+  `not_reached` là sổ của riêng kho này, không nằm trong danh sách mời bên kia đọc.
+- **`states` trên thao tác:** danh sách trạng thái của thực thể mà thao tác chạy được. Thiếu khoá là
+  mọi trạng thái; riêng thao tác làm một bước chuyển thì chạy ở nơi các bước của nó bắt đầu. Thao tác
+  `update` không ghi thuộc tính trạng thái: trạng thái chỉ đổi qua bước chuyển.
+- **Mã sinh ra** có `STATES` (trạng thái đầu, các trạng thái nháp, bảng bước chuyển),
+  `ACTION_STATES` và hàm `runsIn` (`runs_in` ở Python). Bước chuyển do một thao tác `planned` làm
+  thì được kê, không đỏ, và không vào `STATES`.
 
 Về tệp:
 
@@ -267,7 +292,8 @@ Về tệp:
 - **`ontology/relations.yaml`** bên kia chưa đọc.
 
 Điều kho này giữ: đường dẫn ba tệp, tên các khoá «có» và nghĩa của `kind`, `scope` và `status`; không
-từ chối `display`; tệp thực thể của mẫu đọc theo dòng ra đúng các thuộc tính mà YAML có.
+từ chối `display`; tệp thực thể của mẫu đọc theo dòng ra đúng các thuộc tính mà YAML có. Các khoá «có,
+bên kia chưa đọc» thì kho này giữ nghĩa như đã ghi, và báo bên kia trước khi đổi hình.
 
 Điều mục này chưa quyết, chờ chủ kho: `display` là khoá của bên kia nằm trong tệp của kho này, chưa bên
 nào ghi nó thành hình chuẩn.
@@ -278,5 +304,7 @@ Không bài nào đọc mã của plugin, nên plugin đọc thêm một khoá m
 
 Bài kiểm: 51l (bản mẫu và bảng trên khớp nhau; mô hình mẫu nằm đúng chỗ bên kia đọc; một mô hình mang
 đủ các khoá trên qua phép kiểm; `display` không đổi mã sinh ra, còn thao tác `planned` rời bảng thao tác;
-khoá «có» sai thì đỏ, kể cả `scope` nêu vai lạ và `status` lạ). Câu trả lời dưới `lifecycle` và dạng
-`scope` của «của tôi» đã ghim ở mục 39 và 40 của `tests/run.sh`; `status` và `scope` ở mục 60.
+khoá «có» sai thì đỏ, kể cả `scope` nêu vai lạ, `status` lạ, trạng thái đầu không phải giá trị của
+enum và thao tác nêu một trạng thái lạ; mô hình có `states` sinh ra `STATES` và `runsIn`). Câu trả lời
+dưới `lifecycle` và dạng `scope` của «của tôi» đã ghim ở mục 39 và 40 của `tests/run.sh`; `status` và
+`scope` ở mục 60; trạng thái của bản ghi ở mục 61.
