@@ -6,7 +6,8 @@ hứa ở mỗi chỗ nó gặp hai công cụ kia, và bài kiểm nào ghim l�
 chạy công cụ nào của hai bên kia từ script của mình ([ranh giới ba kho](three-repo-boundaries.md)); một
 mối nối ở đây là một cái tên hay một dạng dữ liệu mà hai bên cùng dùng. Từ ngày 2026-11-22 có hai ngoại
 lệ đã nêu: kỹ năng `new` và `adopt` gọi kỹ năng của design-assembly (mục 6), và `doctor.py` đọc vài tệp
-design-assembly để lại trong kho được kiểm (mục 7).
+design-assembly để lại trong kho được kiểm (mục 7). Từ ngày 2026-11-30, mục 9 ghi chiều ngược lại: mô
+hình nghiệp vụ của kho này mà design-assembly đọc.
 
 Đổi một dòng của trang này là đổi điều công cụ khác dựa vào: ghi vào `CHANGELOG.md`, mục «What breaks
 on upgrade», và báo bên kia.
@@ -200,3 +201,74 @@ chép thì ở đây chưa thấy. Đọc bản mới: chép đè `host-strings.
 lại cột «From birth» và kỹ năng `adopt` của plugin, rồi chạy `bash tests/run.sh`.
 
 Bài kiểm: 51g.
+
+## 9. Mô hình nghiệp vụ design-assembly đọc
+
+**Bên định nghĩa:** kho này: hình của `ontology/` trong repo sinh ra, và phép kiểm mô hình
+(`tools/wiki_lint.py` cùng `tools/ontology_actions.py`, chạy trong `make ontology`). **Bên đọc:**
+design-assembly, qua `screen-actions.mjs`, `columns.mjs`, `brief-readers.mjs` và hai phép kiểm
+`screen-actions`, `screen-actions-seen` của nó. Danh sách đọc ở design-assembly 0.85.0 (commit
+`863eb87`), ngày 2026-11-30: `tests/fixtures/design-assembly/model-keys.json`. Mục 6 đến 8 đọc ở bản
+0.59.0: hai bản mẫu chưa cùng một bản.
+
+Mục này ghim nguyên trạng. Nó không đổi hành vi nào ở kho này; nó ghi điều bên kia đang dựa vào, để
+một lần đổi hình của mô hình là một lần đổi có chủ ý. Vì sao có mục này: xem
+[ranh giới ba kho](three-repo-boundaries.md), mục «Nguồn "đối tượng × việc"».
+
+| Tệp | Khoá | Kho này | Ghi chú |
+| --- | --- | --- | --- |
+| `ontology/actions.yaml` | `actions` | có | Danh sách thao tác |
+| `ontology/actions.yaml` | `name` | có | Sổ màn của bên kia gọi thao tác bằng tên này |
+| `ontology/actions.yaml` | `entity` | có | Thao tác thuộc thực thể nào |
+| `ontology/actions.yaml` | `kind` | có | `create`, `query`, `update`, `delete`, `command`; thiếu thì cả hai bên coi là `command` |
+| `ontology/actions.yaml` | `roles` | có | Vai được chạy thao tác; vai kế thừa cũng tính |
+| `ontology/actions.yaml` | `scope` | một nửa | Bên kia lấy tên vai từ các khoá của nó, thay cho `roles` |
+| `ontology/actions.yaml` | `status` | không đọc | Bên kia coi `planned` là thao tác dự kiến |
+| `ontology/roles.yaml` | `roles` | có | Danh sách vai |
+| `ontology/roles.yaml` | `name` | có | |
+| `ontology/roles.yaml` | `inherits` | có | Vai giữ cả thứ mà vai nó kế thừa được giao |
+| `ontology/entities/<Name>.yaml` | `lifecycle` | có | Câu trả lời cho việc không thao tác nào làm |
+| `ontology/entities/<Name>.yaml` | `lifecycle.via` | có | Phần con: ai xem được cha thì xem được nó |
+| `ontology/entities/<Name>.yaml` | `lifecycle.<operation>.later` | có | Bên kia kê là nợ, không báo đỏ |
+| `ontology/entities/<Name>.yaml` | `lifecycle.<operation>.never` | có | Ở ô `query`: màn hiện thực thể ấy thì bên kia báo đỏ |
+| `ontology/entities/<Name>.yaml` | `properties` | có | Tên các trường của thực thể |
+| `ontology/entities/<Name>.yaml` | `properties.<property>.display` | không đọc | Loại cột của bảng; khoá do bên kia đặt nghĩa |
+
+Ba chữ ở cột «Kho này»:
+
+- **có:** phép kiểm mô hình đọc khoá ấy; một giá trị sai thì `make ontology` đỏ.
+- **một nửa:** `scope` chỉ được đọc để tìm vai «của tôi» (`scope: {<vai>: own}`, ngang với
+  `own: [<vai>]`). Vai nêu trong `scope` không được đối chiếu với `ontology/roles.yaml`, và một thao tác
+  chỉ có `scope` vẫn nhận cảnh báo «no roles».
+- **không đọc:** không công cụ nào ở đây đọc khoá ấy, và không công cụ nào từ chối nó. Một thao tác
+  `status: planned` vẫn được tính là câu trả lời của thực thể, như mọi thao tác khác. `display` không vào
+  mã sinh ra.
+
+Về tệp:
+
+- **`ontology/actions.yaml` có mặt** là điều bên kia nối vào: thiếu tệp thì phép kiểm `screen-actions`
+  của nó báo không có gì để nối. Mẫu ở đây chỉ đặt tệp này khi lớp `ai` bật ở bậc `agent`.
+- **Tên tệp là tên thực thể.** Phép kiểm ở đây buộc `name` bằng tên tệp. Cả hai bên bỏ qua tệp có tên
+  bắt đầu bằng `_`; `columns.mjs` chỉ đọc tệp có tên bắt đầu bằng chữ hoa.
+- **`display` được đọc theo dòng, không qua bộ đọc YAML:** `properties:` sát lề trái, mỗi thuộc tính lùi
+  hai dấu cách, `display:` nằm trên dòng của thuộc tính hoặc trên dòng riêng lùi từ bốn dấu cách. Tệp
+  thực thể của mẫu viết đúng hình ấy.
+- **`ontology/glossary.md`** chỉ được nêu như một đường dẫn khi tệp có mặt. Ở repo giữ từ điển theo mảnh,
+  tệp này là tệp vẽ ra, có sau `make derived`.
+- **`ontology/relations.yaml`** bên kia chưa đọc.
+
+Điều kho này giữ: đường dẫn ba tệp, tên các khoá «có» và nghĩa của `kind`; không từ chối `scope`,
+`status` hay `display`; tệp thực thể của mẫu đọc theo dòng ra đúng các thuộc tính mà YAML có.
+
+Điều mục này chưa quyết, chờ chủ kho: định nghĩa đủ `scope` và `status` ở đây (đổi hành vi: một thao tác
+dự kiến sẽ thôi là câu trả lời); `display` là khoá của bên kia nằm trong tệp của kho này, chưa bên nào
+ghi nó thành hình chuẩn; và bảng thao tác có mặt ở repo có màn.
+
+Không bài nào đọc mã của plugin, nên plugin đọc thêm một khoá mà chưa ai đọc lại thì ở đây chưa thấy.
+Đọc bản mới: mở các tệp ở khoá `from` của bản mẫu, kê lại mọi khoá chúng đọc trong `ontology/`, sửa
+`reads`, `version`, `commit`, `read` và bảng trên, rồi chạy `bash tests/run.sh`.
+
+Bài kiểm: 51l (bản mẫu và bảng trên khớp nhau; mô hình mẫu nằm đúng chỗ bên kia đọc; một mô hình mang
+đủ các khoá trên qua phép kiểm; `status` và `display` không đổi mã sinh ra; khoá «có» sai thì đỏ; `scope`
+nêu vai lạ thì chưa đỏ). Câu trả lời dưới `lifecycle` và dạng `scope` của «của tôi» đã ghim ở mục 39 và 40
+của `tests/run.sh`.

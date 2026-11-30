@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### The keys design-assembly reads in the domain model are a seam contract
+
+`docs/seam-contracts.md`, section 9, lists the files and keys of `ontology/` that the design-assembly
+plugin reads (at its 0.85.0), and how this setup holds each: read by the model check, read in part
+(`scope`), or not read and not refused (`status` on an action, `display` on a property).
+`tests/fixtures/design-assembly/model-keys.json` carries the list, and test 51l in `tests/seams.sh`
+pins this side against it: a model with every key passes, the two unread keys do not reach the
+generated code, and a wrong value under a key the check reads is red.
+
+- **What breaks on upgrade:** nothing. No template and no tool of a generated repository changed. The
+  page records the behaviour as it stands, so that a later change to the shape of the model is made
+  on purpose and said to the plugin's side.
+
 ## 0.10.5 — 2026-11-26
 
 Three parts of the design that were not in 0.10.4: work outside the repository goes through one

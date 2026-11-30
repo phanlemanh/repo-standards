@@ -205,6 +205,8 @@ kho quyết.
    và phép kiểm bốn việc không chạy.
 2. **Hợp đồng mối nối cho mô hình nghiệp vụ**, ghi đúng các khoá ở bảng trên, kèm bài kiểm ghim
    chúng.
+   Đã làm phần ghim nguyên trạng ngày 2026-11-30: [hợp đồng mối nối](seam-contracts.md), mục 9, đọc
+   lại ở design-assembly 0.85.0. Phần định nghĩa `scope` và `status` vẫn chờ, cùng việc 3.
 3. **Nhận hay gạt ba khoá của onehub-inventory:** `scope` theo vai, `status: planned`, `states`. Hai
    khoá sau trùng với hai việc «chưa làm» đã ghi ở mục trên: dấu «dự kiến» cho thao tác, và trạng
    thái của bản ghi cùng bước chuyển. Trạng thái của bản ghi là nền cho bản nháp và cho nút đổi theo
