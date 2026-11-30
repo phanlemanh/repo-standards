@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### The autonomy card counts only the actions an agent can run
+
+`tools/autonomy_card.py` counted every action of `ontology/actions.yaml` in "An agent runs one of N
+product actions marked confirm" and "run N product actions: agent is forbidden", also an action
+with `status: planned`, which the generated code leaves out of `ACTIONS` and nobody can run. It now
+counts what the code runs from (`ontology_actions.built_actions`). A repository that keeps its own
+copy of `tools/ontology_actions.py` from before `status: planned` has every action counted, as
+before.
+
+What breaks on upgrade:
+
+- **A table of actions with no `status: planned`:** nothing; the card is the same.
+- **One with planned actions:** the two counts on the card drop by the planned actions. Planned
+  actions are not listed on the card; `tools/wiki_lint.py` names each one on every run.
+
 ### A record of the last run that this release cannot read stops the run
 
 `scripts/apply.py` reads `.repo-setup.json` to know which layers a repository already has, and lays

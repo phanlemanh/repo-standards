@@ -213,7 +213,10 @@ def ontology_parts(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str
     try:
         # `agent` missing is `forbidden`, as ontology_actions reads it; any other value that is not
         # one of the three modes (`agent: null`, a typo) cannot be counted: it is unknown.
-        modes = [_agent_mode(a) for a in ontology_actions.load_actions(root)]
+        # Only the actions the generated code runs from: a planned one has no code to run. A copy
+        # of ontology_actions from before `status: planned` has every action built.
+        built = getattr(ontology_actions, "built_actions", ontology_actions.load_actions)
+        modes = [_agent_mode(a) for a in built(root)]
     except Exception as err:  # a damaged file must not stop the card: say it is unknown
         return [
             row(
