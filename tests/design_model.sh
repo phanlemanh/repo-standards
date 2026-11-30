@@ -124,13 +124,15 @@ dm_new "$dm_plain" --preset ts-node --level starter >/dev/null
 case ",$(dm_ids "$dm_plain" passed),$(dm_ids "$dm_plain" failed)," in *",design_actions,"*) miss "design model: doctor asks a repository without the design layer for a table of actions" ;; esac
 
 # 58e. what the rule above reads is what .repo-setup.json records. A record this plugin cannot read
-#      stops the run and says which key, and nothing is written: read as empty, it would lay every
-#      sample of the layers the repository has (or, for a level, stop later with a traceback).
+#      stops the run and says which key, and nothing is written. Read anyway, a unit it names wrongly
+#      gave no files, so a sample of that unit missing from the record was laid (src/main.tsx of
+#      the stack, when the preset is wrong and the right one is on the command line); a level it
+#      does not know stopped the run with a traceback, after it had written files.
 dm_tree() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum ); }
 dm_broken() { # <what> <python that edits the record m> <the words the refusal must hold> [apply args]
   rm -rf "$dm.broken" && cp -R "$dm" "$dm.broken"
   python3 -c "import json,sys; f=sys.argv[1]; m=json.load(open(f)); $2; json.dump(m, open(f,'w'), indent=2)" "$dm.broken/.repo-setup.json"
-  dm_forget "$dm.broken" src/example/data.ts
+  dm_forget "$dm.broken" src/example/data.ts src/main.tsx
   dm_before=$(dm_tree "$dm.broken")
   dm_rc=0; dm_out=$(python3 "$S/apply.py" --target "$dm.broken" "${@:4}" 2>&1) || dm_rc=$?
   [ "$dm_rc" = 2 ] || miss "design model: $1: the run does not stop with 2 ($dm_rc): ${dm_out:0:300}"

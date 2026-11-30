@@ -64,8 +64,13 @@ a sample file only with its layer (the rule of "Sample code is laid when its lay
 ways of reading that record went wrong in silence:
 
 - **A preset, archetype or deploy target this release does not know** (renamed, or mistyped by
-  hand) gave no files at all, so the repository was taken for one with none of its layers, and
-  every sample of them was laid on the next run.
+  hand), with the right name given on the command line (`--preset ts-node` over
+  `preset: old-stack`): that unit gave no files to what the run took the repository to have, so a
+  sample file of that unit missing from the record (one a later release added) was laid. Measured
+  on the release before this change: `src/index.ts` of ts-node and `src/modules/sales/index.ts` of
+  modular-monolith were laid; the samples of the layers the record names rightly (such as
+  `src/example/data.ts` of design) were left out, as they should. Without the right name on the
+  command line, the run already stopped ("Unknown preset", "unknown archetype").
 - **A level other than `starter` or `team`** was swallowed where the samples are decided, and the
   run then stopped with a traceback, after it had written files.
 - **A `.repo-setup.json` that is not JSON** was read as no record: the repository was taken for a
@@ -84,6 +89,11 @@ What breaks on upgrade:
 - **One whose record holds a name this release does not know, or is not JSON:** the upgrade stops
   with exit 2 and the message above. Put back what the last run wrote (`git log -p --
   .repo-setup.json`), or the name this release gives the same thing, and run again.
+- **A record with a wrong name, run with the right one on the command line** (`--preset react-vite`
+  over `preset: old-stack`, `--archetype none` over an unknown archetype): it ran before, and now
+  stops with exit 2 and asks for the record to be fixed. The command line is not taken in place of
+  the record, because the record is what says which layers, and so which samples, the repository
+  already had.
 
 ### The tests finish when they run in the background
 
