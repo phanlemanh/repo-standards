@@ -108,7 +108,9 @@ both.
   nothing and exits 1. On a model the check accepts, a fault in the generator still ends in its
   traceback: it is not read as a fault of the model. The check it asks is the model alone
   (`check_model` in `tools/wiki_lint.py`), not the glossary, which `make derived` may draw after the
-  code.
+  code. `tools/wiki_lint.py` is loaded only then: a copy of it that does not load (conflict markers
+  left by an upgrade, a repository's own copy that is broken) does not stop `make gen` on a model
+  the generator can read.
 - **A subtype written as a word** (`subtypes: { Big: x }`) is a warning in the check, so the model
   is accepted; the generator stopped on it. It now writes the code, with no predicate for it.
 - **The check** no longer stops on: `input` that is a list or a word, an input field named by a
@@ -120,7 +122,9 @@ both.
 - **New messages:** "input must be a mapping of field -> {type: ...}", "input field names must be
   text", "property names must be text", "actions must be a list" (also for roles and relations),
   "each role needs a name", "inherits must be a list of role names", "subtypes must be a mapping",
-  "rules must be a list", and "invalid YAML" for the three files of the action table.
+  "rules must be a list", and "invalid YAML" for the three files of the action table. The two
+  about names given as numbers (`3:`) come only where PyYAML is installed: without it, the reader
+  of `tools/repo_ontology.py` reads `3:` as the text "3", a name like any, and neither tool stops.
 
 What breaks on upgrade:
 

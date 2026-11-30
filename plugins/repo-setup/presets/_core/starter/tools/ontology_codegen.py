@@ -26,7 +26,6 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ontology_actions
-import wiki_lint
 from repo_ontology import find_repo_root, load_entities
 
 HEADER = "Generated from ontology/ by tools/ontology_codegen.py. Do not edit: run `make gen`."
@@ -310,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:
         # Stopped on the model. When the check refuses it, its words say what to fix; when it
         # accepts it, the fault is here, and the traceback is what to read.
+        import wiki_lint  # here, not at the top: a sound model needs no check to give code
+
         rep = wiki_lint.Report()
         # a repository's own copy of wiki_lint.py from before check_model checks the glossary too
         getattr(wiki_lint, "check_model", wiki_lint.check_ontology)(root, rep)

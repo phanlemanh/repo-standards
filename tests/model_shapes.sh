@@ -167,6 +167,14 @@ ms_ent sub-word $'properties:\n' $'subtypes:\n  Big: x\nproperties:\n'
 for ms_lang in ts python; do
   ms_has "the $ms_lang generator writes no code for a subtype written as a word" "$(ms_gen "$ms.sub-word" "$ms_lang")" "exit=0"
 done
+# The generator asks the check only once it has stopped: a tools/wiki_lint.py that does not load
+# (conflict markers left by an upgrade, a repository's own copy that is broken) does not stop it on
+# a model it can read.
+rm -rf "$ms.lint-broken" && cp -R "$ps_base" "$ms.lint-broken"
+printf '<<<<<<< this repository\n' >> "$ms.lint-broken/tools/wiki_lint.py"
+for ms_lang in ts python; do
+  ms_has "the $ms_lang generator needs a tools/wiki_lint.py that loads to write code from a sound model" "$(ms_gen "$ms.lint-broken" "$ms_lang")" "exit=0"
+done
 # What the generator writes from a model the check accepts is not hidden: a fault in the generator
 # itself still ends in its traceback, and does not read as a fault of the model.
 rm -rf "$ms.fault" && cp -R "$ps_base" "$ms.fault"
