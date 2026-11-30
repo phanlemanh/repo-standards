@@ -3,7 +3,8 @@ stacks = ["react-vite"]
 user_owned = ["src/index.css"]
 # What a user's own copy of a user_owned file is missing; apply.py names it in a note.
 hand_merge = { "src/index.css" = "its design tokens (the Tailwind imports and the theme variables)" }
-sample = ["src/example/**"]
+# Example code and the model that goes with it: laid when the layer arrives, never by a later upgrade.
+sample = ["src/example/**", "ontology/actions.yaml", "ontology/roles.yaml", "ontology/entities/Item.yaml"]
 
 [vars]
 brand_primary = ""

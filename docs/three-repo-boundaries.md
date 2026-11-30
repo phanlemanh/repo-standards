@@ -203,6 +203,10 @@ kho quyết.
 
 1. **Bảng thao tác có mặt ở repo có màn.** Đây là gốc: thiếu nó thì bên kia không có gì để suy ra,
    và phép kiểm bốn việc không chạy.
+   Đã làm ngày 2026-11-30, theo ba điều chủ kho quyết cùng ngày: lớp `design` đặt một mô hình mẫu
+   khớp màn mẫu (`Item`, `roles.yaml`, `actions.yaml`); tệp mẫu chỉ được đặt lúc lớp của nó tới,
+   không do một lần nâng bản; `doctor` tính điểm (`design_actions`). Repo đã có lớp `design` từ trước
+   tự thêm bảng thao tác.
 2. **Hợp đồng mối nối cho mô hình nghiệp vụ**, ghi đúng các khoá ở bảng trên, kèm bài kiểm ghim
    chúng.
    Đã làm phần ghim nguyên trạng ngày 2026-11-30: [hợp đồng mối nối](seam-contracts.md), mục 9, đọc

@@ -47,7 +47,11 @@ architecture later is manual work. A tour file, `docs/START-HERE.md`, explains t
 `mk/design.mk`, `tests/App.test.tsx`, `tests/e2e/floor.spec.ts` and `tests/e2e/routes.ts` are owned
 by the plugin: change them in the plugin and re-apply. A local edit costs the `design_guards_bite`
 points in `doctor`. Screens and their states are listed once, in `src/screens.ts` (a path may have parts, such
-as `/orders/:id`, with a real address to visit); the sample screen sits at `/example`. The builder
+as `/orders/:id`, with a real address to visit); the sample screen sits at `/example`. Its model is a
+sample too: `ontology/entities/Item.yaml`, `ontology/roles.yaml` and `ontology/actions.yaml`, with an
+action for each thing the screen does, so the check that every entity can be added, viewed, changed
+and removed runs from the first day (`doctor`: `design_actions`). Sample code is laid when the layer
+arrives: a later upgrade does not add it to a repository that already had the layer. The builder
 reads one page, `.claude/rules/ui.md`, and `make ui-floor` is the fast loop. On a pull request in
 CI, `ui-floor` runs only the screens the change reaches when the repository has design-assembly's
 `tools/design-assembly/affected.mjs`; on the main branch, locally, and with `UI_FULL=1` it runs

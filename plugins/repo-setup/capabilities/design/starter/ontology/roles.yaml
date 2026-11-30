@@ -1,0 +1,2 @@
+roles:
+  - { name: staff, description: People who use the product }
