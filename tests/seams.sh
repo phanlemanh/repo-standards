@@ -17,9 +17,10 @@ PY
 sm_ok() { ( cd "$1" && python3 -B tools/autonomy.py --write-codeowners >/dev/null && python3 -B tools/autonomy.py --check-codeowners >/dev/null 2>"$1.err" ); }
 sm_fresh() { rm -rf "$2" && cp -R "$1" "$2"; }
 
-# 51a. `gate` is the setup's own check only where the agent pipeline reports it. Without that
-#      pipeline the name is free. Found on a repository whose feature loop reports its proof as
-#      `gate`: the policy refused the name as "required already", and nothing required it.
+# 51a. `gate` is the setup's own check only where an agent pipeline from before 0.11.1 reports it;
+#      the setup's job that holds the tier is `autonomy`. Elsewhere the name is free. Found on a
+#      repository whose feature loop reports its proof as `gate`: the policy refused the name
+#      as "required already", and nothing required it.
 sm="$TMP/seam-team"; sma="$TMP/seam-agents"
 sm_fresh "$gs" "$sm"
 sm_set "$sm" '^required_checks: .*$' 'required_checks: [gate]'
@@ -32,14 +33,20 @@ sm_ok "$sm" || miss "seams: without agent workflows, a proof named gate is refus
 [ "$(cd "$sm" && python3 -B tools/autonomy.py --files README.md 2>/dev/null | json 'd["proof"]')" = gate ] \
   || miss "seams: without agent workflows, a proof named gate is not handed on as the proof"
 dry "$sm" | grep 'ruleset on' | grep ', gate$' >/dev/null || miss "seams: without agent workflows, github_setup does not require the proof named gate: $(dry "$sm" | grep 'ruleset on')"
-# With the pipeline the name is taken: its own job reports under it.
+# With or without the agent pipeline, the setup's job that holds the tier reports as `autonomy`
+# (0.11.1, 64), so that name is taken and `gate` is free in both.
+for smr in "$gs" "$gsa"; do
+  sm_fresh "$smr" "$sma"
+  sm_set "$sma" '^required_checks: .*$' 'required_checks: [autonomy]'
+  if sm_ok "$sma"; then miss "seams: the setup's own autonomy was accepted under required_checks (${smr##*/})"; fi
+  grep -q 'autonomy is one of the setup.s own checks' "$sma.err" || miss "seams: the refusal of autonomy does not say why ($(cat "$sma.err"))"
+  sm_fresh "$smr" "$sma"
+  sm_set "$sma" '^  check: ""$' '  check: autonomy'
+  if sm_ok "$sma"; then miss "seams: the setup's own autonomy was accepted as the proof (${smr##*/})"; fi
+done
 sm_fresh "$gsa" "$sma"
 sm_set "$sma" '^required_checks: .*$' 'required_checks: [gate]'
-if sm_ok "$sma"; then miss "seams: with agent workflows, the pipeline's own gate was accepted under required_checks"; fi
-grep -q 'gate is one of the setup.s own checks' "$sma.err" || miss "seams: with agent workflows, the refusal of gate does not say why ($(cat "$sma.err"))"
-sm_fresh "$gsa" "$sma"
-sm_set "$sma" '^  check: ""$' '  check: gate'
-if sm_ok "$sma"; then miss "seams: with agent workflows, the pipeline's own gate was accepted as the proof"; fi
+sm_ok "$sma" || miss "seams: with agent workflows, a check named gate is refused under required_checks ($(cat "$sma.err"))"
 # The checks every team repository has stay the setup's own, with or without the pipeline.
 for own in check secret-scan; do
   sm_fresh "$gs" "$sm"
@@ -173,7 +180,8 @@ cp "$ROOT/docs/seam-contracts.md" "$TMP/seam-page.md"; subst '/^| `grep` |/d' "$
 
 # 51e. the names and the list other tools read in the workflows (docs/seam-contracts.md, sections 3
 #      and 4): every ci.yml has the summary job check and leaves _acceptance/** and the roadmap
-#      page LO-TRINH.html out of the heavy tier's inputs; the agent pipeline's job is gate
+#      page LO-TRINH.html out of the heavy tier's inputs; the gate workflow's job is autonomy, and
+#      no workflow of the setup has a job named gate
 seam_ci() { # <ci.yml>: nothing, or what is missing
   grep -q '^  check:$' "$1" || echo "no job check"
   grep -qE '^  HEAVY_NOT_INPUTS: ".*_acceptance/\*\*' "$1" || echo "_acceptance/** is an input of the heavy tier"
@@ -183,8 +191,11 @@ for ci in "$ROOT"/plugins/repo-setup/presets/*/starter/dot.github/workflows/ci.y
   sc=$(seam_ci "$ci")
   [ -z "$sc" ] || miss "seams: ${ci#"$ROOT"/}: $sc"
 done
-grep -q '^  gate:$' "$ROOT/plugins/repo-setup/capabilities/github-agents/team/dot.github/workflows/pr-pipeline.yml" \
-  || miss "seams: the agent pipeline has no job named gate"
+grep -q '^  autonomy:$' "$ROOT/plugins/repo-setup/presets/_core/team/dot.github/workflows/autonomy-gate.yml" \
+  || miss "seams: the gate workflow has no job named autonomy"
+if grep -q '^  gate:$' "$ROOT/plugins/repo-setup/capabilities/github-agents/team/dot.github/workflows/pr-pipeline.yml"; then
+  miss "seams: the agent pipeline still has a job named gate, a name the repository's own check may have"
+fi
 cp "$ROOT/plugins/repo-setup/presets/ts-node/starter/dot.github/workflows/ci.yml" "$TMP/seam-ci.yml"
 subst 's| _acceptance/\*\*||' "$TMP/seam-ci.yml"
 [ -n "$(seam_ci "$TMP/seam-ci.yml")" ] || miss "seams: a ci.yml that reads _acceptance/** as an input goes unseen"

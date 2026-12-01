@@ -353,7 +353,14 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
    `GITHUB_TOKEN` bật không. Mọi thứ làm trên nhánh và pull request tạm, xoá sau khi đo. Câu thứ ba
    quyết cách B của mục 4.2. **Xong** ngày 2026-12-01: kết quả ở mục 2.6; cách B bị loại.
 3. **Tự gộp trong lõi** (4.2, cách A), với `default` vẫn là `medium`. Sau bước này chín mẫu đã là `low`
-   tự gộp được; mã sản phẩm chưa đổi.
+   tự gộp được; mã sản phẩm chưa đổi. **Dựng** ngày 2026-12-01, với hai chỗ khác mục 4.2:
+   - **Check bắt buộc tên `autonomy`, không phải `gate`.** Đưa job ấy vào lõi thì tên `gate` va với ô
+     của kit delivery-loop ở mọi kho bậc `team` ([hợp đồng mối nối](../../seam-contracts.md), mục 3).
+     Từ đây `gate` là tên của kho, có `github-agents` hay không.
+   - **Job `automerge` của `pr-pipeline.yml` ở lại**, đọc hạng từ job `tier` của chính nó. Nó vẫn bật
+     tự gộp bằng `GITHUB_TOKEN` (cách B), nên ở kho có `github-agents`, gộp do nó bật không chạy
+     workflow của nhánh chính (mục 2.6). Bỏ nó thì phán xét của agent soát mất chỗ giữ: việc ấy đi
+     cùng khoá `review: agent` ở bước 4.
 4. **Đổi mặc định** (4.3, 4.6, mục 5), cùng việc viết lại luật 2 và bảng người. Cần bước 3.
 5. **Thu `high`** (4.4). Cần bước 3; làm song song với bước 4 được.
 6. **Tầng nặng** (4.5): không có bước nào trong plugin (mục 9 điều 8).

@@ -303,16 +303,22 @@ def _policy_pairs(policy: dict[str, Any], autonomy: Any, own: tuple[str, ...], r
     return pairs
 
 
-def _merge_words(merges: bool, checks: str = "the checks are") -> str:
-    """The end of a machine item: the merge itself only where the agent pipeline's auto-merge
-    exists; without it a person or the session merges, and no merge is claimed."""
+def _merge_words(merges: bool | str, checks: str = "the checks are") -> str:
+    """The end of a machine item. `merges` is True where the agent pipeline turns auto-merge on,
+    "session" where the autonomy gate is and the session turns it on for the pull requests it
+    opens, False where neither is: then a person or the session merges, and no merge is claimed."""
+    if merges == "session":
+        return (
+            f"merge once {checks} green, by auto-merge, which a session turns on for "
+            "the pull requests it opens"
+        )
     if merges:
         return f"merge once {checks} green"
     return f"may merge with no approval once {checks} green; nothing merges it for you"
 
 
 def _machine_words(
-    reason: str, policy: dict[str, Any], autonomy: Any, own: tuple[str, ...], merges: bool
+    reason: str, policy: dict[str, Any], autonomy: Any, own: tuple[str, ...], merges: bool | str
 ) -> str:
     """What the machine does alone when `reason` lands on the low tier."""
     if reason == autonomy.REASON_DEFAULT:
@@ -356,7 +362,9 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
         own = autonomy.own_checks(root)
         pairs = _policy_pairs(policy, autonomy, own, root)
         pipeline = agent_pipeline(root)
-        merges = pipeline is True
+        # The gate workflow is in the repository whatever the record says.
+        gate = (root / getattr(autonomy, "GATE_WORKFLOW", "-")).exists()
+        merges: bool | str = True if pipeline is True else ("session" if gate else False)
         called: list[dict[str, Any]] = []
         machine: list[dict[str, str]] = []
         for tier, reason, key in pairs:
@@ -378,7 +386,7 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
                     f"{POLICY}: low",
                 ),
             )
-        if pipeline is None and machine:
+        if pipeline is None and not gate and machine:
             called.append(_merge_unknown())
         return called, machine
     except (Exception, SystemExit) as err:  # a damaged or missing policy: unknown, not silence

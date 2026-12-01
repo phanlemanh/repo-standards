@@ -62,9 +62,12 @@ ONTOLOGY_PATH = re.compile(r"(^|/)ontology/.*\.ya?ml$")
 GUARD_LEVELS = {"forbidden": 2, "confirm": 1}
 AGENT_GUARD = re.compile(r"\bagent:\s*[\"']?(?:forbidden|confirm)\b")
 # The setup's own checks. A proof is a different check, reported by whatever proves the work.
-OWN_CHECKS = ("check", "gate", "secret-scan")
-# `gate` is the job of the agent pipeline. Where that workflow is absent nothing of the setup
-# reports under the name, so it is free: for example for the gate of a feature loop.
+OWN_CHECKS = ("check", "autonomy", "gate", "secret-scan")
+# `autonomy` is the job of the gate workflow every team repository has (0.11.1). `gate` was that
+# job in the agent pipeline before; it is the setup's only where that pipeline still has the job.
+# Otherwise the name is free: for example for the gate of a feature loop.
+GATE_WORKFLOW = ".github/workflows/autonomy-gate.yml"
+GATE_CHECK = "autonomy"
 AGENT_WORKFLOW = ".github/workflows/pr-pipeline.yml"
 AGENT_CHECK = "gate"
 # The one way pull requests merge (merge_method), set on GitHub by tools/github_setup.py.
@@ -105,10 +108,17 @@ def named_proof(policy: dict[str, Any]) -> str:
 
 
 def own_checks(root: Path) -> tuple[str, ...]:
-    """The setup's own checks in this repository: `gate` only where the agent pipeline is."""
-    if (root / AGENT_WORKFLOW).exists():
-        return OWN_CHECKS
-    return tuple(name for name in OWN_CHECKS if name != AGENT_CHECK)
+    """The setup's own checks in this repository: `autonomy` where the gate workflow is, `gate`
+    where an agent pipeline from before 0.11.1 still has that job."""
+    reported = {GATE_CHECK: (root / GATE_WORKFLOW).exists(), AGENT_CHECK: _agent_gate(root)}
+    return tuple(name for name in OWN_CHECKS if reported.get(name, True))
+
+
+def _agent_gate(root: Path) -> bool:
+    try:
+        return "\n  gate:\n" in (root / AGENT_WORKFLOW).read_text(encoding="utf-8")
+    except OSError:
+        return False
 
 
 def proof_check(policy: dict[str, Any], own: tuple[str, ...] = OWN_CHECKS) -> str:

@@ -178,7 +178,9 @@ code starts at `medium`. Name the status check that proves a change (`proof.chec
 the evidence re-check of a feature loop) and it can be `low`: the check becomes required and the
 person leaves.
 
-The risk gate in `pr-pipeline.yml` reads its rules from the base branch. The `doctor` score covers
+The risk gate, the job `autonomy` of `.github/workflows/autonomy-gate.yml` at team level, reads
+its rules from the base branch. A session turns auto-merge on for the pull requests it opens, and
+the gate turns it off for one that is not `low`. The `doctor` score covers
 local files unless you pass `--remote`, and it measures whether checks are in place, not whether the
 code is right.
 

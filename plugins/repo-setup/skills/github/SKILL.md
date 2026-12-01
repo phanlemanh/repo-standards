@@ -34,9 +34,10 @@ its own. A policy from before the key has no `merge_method`: then a run leaves t
 as they are, and `--merge-method merge` (or `squash`) sets them for that run only; suggest storing
 the choice. Where the policy names one, an option that differs is refused.
 
-Run `python3 tools/github_setup.py` and explain in plain words what it will do: the merge method, environments `staging` and
-`production` (production needs a human reviewer), and a ruleset on the default branch (PR
-required, required checks `check`, `secret-scan`, `conventional-title` and `conventional-commits`,
+Run `python3 tools/github_setup.py` and explain in plain words what it will do: the merge method
+and auto-merge, the labels `risk:low|medium|high`, environments `staging` and `production`
+(production needs a human reviewer), and a ruleset on the default branch (PR required, required
+checks `check`, `autonomy`, `secret-scan`, `conventional-title` and `conventional-commits`,
 a code owner only where `.github/CODEOWNERS` names one, and no other approval). Where
 `owners.high` in `governance/autonomy.yaml` names one decider, the ruleset asks for no code owner
 review: GitHub does not let the author of a pull request approve it, and the machine opens pull
@@ -46,6 +47,13 @@ only. Checks of the repository's own, a browser suite for example, become requir
 `governance/autonomy.yaml` names them under `required_checks`. The CI job `check` stands for every tier (`quick` and
 `heavy`). When `heavy` or `e2e` is required too, the dry run says so: such a job is skipped when
 the light tier fails or the pull request is a draft, and GitHub counts a skipped check as green.
+
+`autonomy` is the job of `.github/workflows/autonomy-gate.yml`: it labels the tier of each pull
+request and turns auto-merge off for one that is not `low`. Say how a `low` one merges: the
+session that opens it turns auto-merge on (`AGENTS.md`), and GitHub merges it once the required
+checks pass. A pull request opened another way (on the web, by Dependabot) merges when a person
+turns auto-merge on or presses merge. A job never turns auto-merge on: a merge made that way, with
+`GITHUB_TOKEN`, starts no workflow on the default branch afterwards.
 
 The two commit-format checks run as the default branch defines them. When the dry run says one is
 "not a required check yet", the default branch does not have its job: merge the upgrade that
@@ -74,11 +82,12 @@ App and one secret, costs API usage on each run, and this layer has not yet been
 real Claude session. If the user wants it and the repo lacks it, re-run
 `apply.py --with github-agents`.
 
-The dry run then also shows labels (`agent:spec`, `agent:implement`, `spec:needs-approval`,
-`spec:approved`, `risk:low|medium|high`, `agent-review:*`), auto-merge, the extra required check
-`gate`, and GitHub Actions kept from approving pull requests. The PR pipeline merges
-low-tier PRs with the method the repository allows: squash, or a merge commit when squash
-merging is off.
+The dry run then also shows the agents' labels (`agent:spec`, `agent:implement`,
+`spec:needs-approval`, `spec:approved`, `agent-review:*`) and GitHub Actions kept from approving
+pull requests. The PR pipeline turns auto-merge on for low-tier PRs with the method the
+repository allows: squash, or a merge commit when squash merging is off. It does so with
+`GITHUB_TOKEN`, so the workflows of the default branch (CI, release, deploy) do not run after such
+a merge: say so before the go-ahead.
 
 Things only the human can do (give exact steps):
 - Install the **Claude GitHub App** on the repository (`/install-github-app` in Claude Code, or
@@ -97,9 +106,10 @@ feature loop, a person edits `governance/autonomy.yaml` (agents may not): `proof
 that status check, and `default` may then be `low`. Before suggesting it, confirm the check
 runs and reports on **every** pull request, including dependency updates: a required check that
 never reports blocks the pull request, and a job that is skipped counts as passed. Then `make codeowners` and run the script again with `--apply`:
-the check becomes required and product code needs no approval once it is green (with agent
-workflows, auto-merge merges it). With agent workflows, the PR pipeline also stops running its own reviewer agent. The check may not be `check`, nor
-`gate` where agent workflows report under that name.
+the check becomes required and product code needs no approval once it is green (auto-merge
+merges it). With agent workflows, the PR pipeline also stops running its own reviewer agent. The
+check may not be `check` nor `autonomy`, nor `gate` where an agent pipeline from before 0.11.1
+still reports under that name.
 
 ## 5. Optional, either way
 `RELEASE_PLEASE_TOKEN` (so CI runs on release PRs); `DEPLOY_ENABLED=true` once `make deploy` works.

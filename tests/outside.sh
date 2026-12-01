@@ -400,7 +400,16 @@ def fail(text, code=1):
     print(text, file=sys.stderr); sys.exit(code)
 if argv[:2] == ["repo", "view"]:
     print(json.dumps({"nameWithOwner": "acme/sample", "defaultBranchRef": {"name": "main"}})); sys.exit(0)
-if argv[:1] in (["secret"], ["label"]):
+if argv[:1] == ["secret"]:
+    sys.exit(0)
+if argv[:1] == ["label"]:  # every team repository has the risk labels of its gate (0.11.1)
+    labels = load("labels.json", {})
+    if argv[1:2] == ["create"]:
+        opt = dict(zip(argv[3::2], argv[4::2]))
+        labels[argv[2]] = {"name": argv[2], "color": opt.get("--color", ""), "description": opt.get("--description", "")}
+        save("labels.json", labels)
+    elif argv[1:2] == ["list"]:
+        print(json.dumps(list(labels.values())))
     sys.exit(0)
 if argv[:1] != ["api"]:
     fail("unknown call")

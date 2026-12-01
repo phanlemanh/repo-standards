@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+### A team repository turns auto-merge on, and its gate is a workflow of its own
+
+Every team repository now has `.github/workflows/autonomy-gate.yml`, with the two jobs that were in
+the agent pipeline: `tier` labels the tier of a pull request, and the required check holds it. The
+check is named `autonomy`, not `gate`: delivery-loop's kit reports a check named `gate`, and that name
+is now the repository's own at every team repository (`docs/seam-contracts.md`, 3). `AGENTS.md` tells
+a session to turn auto-merge on for each pull request it opens, with the method of `merge_method`;
+`autonomy` turns it off again for a change that is not `low`. `tools/github_setup.py` turns
+"Allow auto-merge" on, creates the three `risk:` labels and requires `autonomy` at every team
+repository, not only with `github-agents`. `default` stays `medium`: what merges by itself is what
+`low` already lists (`docs/**`, `tests/**`, `wiki/**` and the rest). Step 3 of
+`docs/superpowers/specs/2026-12-01-automation-by-default-design.md`.
+
+- A session turns auto-merge on, not a job: on 2026-12-01, on a real repository, a merge made by
+  auto-merge that `GITHUB_TOKEN` turned on started no workflow on the target branch (design, 2.6).
+- `pr-pipeline.yml` (`github-agents`) keeps `tier` for its own jobs, `review` and `automerge`, and
+  loses the label and `gate`. Its `automerge` still turns auto-merge on with `GITHUB_TOKEN`: in a
+  repository with `github-agents`, the workflows of the default branch (CI, release, deploy) do not
+  run after such a merge. Known gap, left for step 4 of the design.
+- The tier label step no longer fails when the label does not exist yet: before
+  `tools/github_setup.py --apply`, it warns.
+- `make autonomy` says a `low` change merges "by auto-merge, which a session turns on for the pull
+  requests it opens" where the gate workflow is.
+- `tools/sdlc_report.py` names `autonomy` in the row "Late red", and counts both names as the gate.
+
+What breaks on upgrade:
+
+- **A team repository without `github-agents`:** `.github/workflows/autonomy-gate.yml` is created.
+  It runs on every pull request; until `python3 tools/github_setup.py --apply` has run, its label
+  step only warns. Run that command: it turns auto-merge on, creates the labels and adds `autonomy` to
+  the required checks.
+- **A team repository with `github-agents`:** the same file is created, and `pr-pipeline.yml` loses
+  its job `gate`. The ruleset still requires `gate`, which nothing reports any more, so every pull
+  request waits. Run `python3 tools/github_setup.py --apply --prune`: it requires `autonomy` and drops
+  `gate`. Keep `gate` only if your own feature loop reports a check under that name; then name it in
+  `required_checks`.
+- **A policy that names `autonomy` under `required_checks` or as `proof.check`:** refused; it is the
+  setup's own check. A policy that names `gate` is accepted in every team repository.
+- **A session in a team repository:** it turns auto-merge on for the pull requests it opens. A pull
+  request opened on the web or by Dependabot merges only when a person turns auto-merge on or presses
+  merge.
+
 ### A starter repository no longer keeps the machine from editing its workflows
 
 The `.claude/settings.json` of a starter repository denied `Edit(./.github/workflows/**)` and

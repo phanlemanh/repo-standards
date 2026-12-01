@@ -1,0 +1,118 @@
+name: Autonomy gate
+
+# People decide, machines check, for every pull request of a team repository:
+#   tier     -> autonomy tier (low / medium / high) from governance/autonomy.yaml, as a label,
+#               and the proof the policy names (proof.check), if any
+#   autonomy -> the required check: green only when the tier is known and a pull request above
+#               low has no auto-merge left on. Not named gate: that name is left to the
+#               repository, whose feature loop may report its own check under it
+# Auto-merge is turned on by whoever opens the pull request: a Claude session does so for the pull
+# requests it opens (AGENTS.md). GitHub then merges it once the required checks pass, `autonomy`
+# among them. A job here never turns it on: a merge made by GITHUB_TOKEN's auto-merge starts no workflow on
+# the default branch, so CI, release and deploy would not run after it (measured on 2026-12-01,
+# docs/superpowers/specs/2026-12-01-automation-by-default-design.md in repo-standards, 2.6).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autonomy-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # gh needs to be told the repository in the jobs that check nothing out.
+  GH_REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+  AUTHOR: ${{ github.event.pull_request.user.login }}
+
+jobs:
+  # Reads the pull request as data. It may not write to the repository.
+  tier:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
+      proof: ${{ steps.tier.outputs.proof }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Load the rules from the base branch (a PR cannot change the rules that judge it)
+        env:
+          BASE: ${{ github.base_ref }}
+        # Outside the checkout: Python imports from the script's folder, which a PR could fill.
+        run: |
+          gate="$RUNNER_TEMP/gate"
+          rm -rf "$gate" && mkdir -p "$gate"
+          for f in tools/autonomy.py tools/repo_ontology.py governance/autonomy.yaml; do
+            git show "origin/${BASE}:${f}" > "$gate/$(basename "$f")" 2>/dev/null || rm -f "$gate/$(basename "$f")"
+          done
+      - name: Dependency metadata
+        id: dep
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@v3
+      - name: Classify
+        id: tier
+        env:
+          BASE: ${{ github.base_ref }}
+          UPDATE_TYPE: ${{ steps.dep.outputs.update-type }}
+        run: |
+          gate="$RUNNER_TEMP/gate"
+          if [ -f "$gate/autonomy.py" ] && [ -f "$gate/autonomy.yaml" ] && [ -f "$gate/repo_ontology.py" ]; then
+            python3 "$gate/autonomy.py" --policy "$gate/autonomy.yaml" --base "origin/${BASE}" --head HEAD \
+              --author "$AUTHOR" --update-type "$UPDATE_TYPE" --github > /dev/null
+          else
+            echo "No policy on the base branch yet: treating as high." >> "$GITHUB_STEP_SUMMARY"
+            echo "tier=high" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TIER: ${{ steps.tier.outputs.tier }}
+        run: |
+          for t in low medium high; do
+            [ "$t" = "$TIER" ] || gh pr edit "$PR" --remove-label "risk:$t" >/dev/null 2>&1 || true
+          done
+          # The labels exist once tools/github_setup.py --apply has run. Until then a missing label is
+          # said, not a reason to fail: a failed tier job would make the required gate red.
+          gh pr edit "$PR" --add-label "risk:$TIER" \
+            || echo "::warning::No label risk:$TIER on this repository yet: run python3 tools/github_setup.py --apply"
+
+  # The required check: nothing merges before it ends. It checks nothing out and runs no code
+  # from the pull request, so it may hold the permission that turning auto-merge off needs.
+  autonomy:
+    needs: tier
+    # Without always(), a failed tier job would skip this one, and GitHub counts a skipped
+    # required check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      tier: ${{ needs.tier.outputs.tier }}
+      proof: ${{ needs.tier.outputs.proof }}
+    steps:
+      - name: Fail when the tier is unknown
+        if: needs.tier.result != 'success'
+        run: |
+          echo "::error::The tier of this pull request is unknown: the tier job did not succeed."
+          exit 1
+      - name: Hold a change that is no longer low (an earlier push may have turned auto-merge on)
+        if: needs.tier.outputs.tier != 'low'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Ends green only when auto-merge is known to be off.
+        run: |
+          state() { gh pr view "$PR" --json autoMergeRequest --jq 'if .autoMergeRequest then "on" else "off" end'; }
+          [ "$(state)" = off ] && exit 0
+          gh pr merge "$PR" --disable-auto || true
+          if [ "$(state)" != off ]; then
+            echo "::error::Auto-merge is on and this pull request is no longer low tier. Turn it off (gh pr merge $PR --disable-auto), then re-run this job."
+            exit 1
+          fi

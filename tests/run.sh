@@ -693,7 +693,7 @@ grep -E 'coverage threshold' "$SK/references/layers/quality.md" | grep '`partial
 grep -E '^\| Monorepo' "$SK/references/layers/repo.md" | grep '`partial`' >/dev/null || miss "repo: monorepo must be partial"
 grep -E 'Custom tiers' "$SK/references/layers/governance.md" | grep '`partial`' >/dev/null || miss "governance: custom tiers must be partial"
 grep -q 'tests' "$SK/SKILL.md" && grep -qi 'sample tests' "$SK/SKILL.md" || miss "new forgets the sample tests when replacing the ontology"
-steps "$n" False | grep allow_auto_merge >/dev/null && miss "github_setup changes auto-merge without agents"
+steps "$n" False | grep allow_auto_merge >/dev/null && miss "github_setup changes auto-merge where no workflow holds the tier"
 echo "ok  review findings (or misses reported above)"
 
 # 29. setup only: the plugin stops at setup; generated repos own their procedures
@@ -1608,7 +1608,7 @@ want_diff() { printf '%s\n' \
   "<       gh api -X PATCH repos/acme/sample$2 -F delete_branch_on_merge=true -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false" \
   ">   - merge commits only, delete merged branches$1" \
   ">       gh api -X PATCH repos/acme/sample$2 -F delete_branch_on_merge=true -F allow_squash_merge=false -F allow_merge_commit=true -F allow_rebase_merge=false"; }
-[ "$(gsdiff "$gsm" dry-run-team.txt)" = "$(want_diff '' '')" ] || miss "merge method: merge changed more or less than the three merge settings: $(gsdiff "$gs" dry-run-team.txt)"
+[ "$(gsdiff "$gsm" dry-run-team.txt)" = "$(want_diff ', auto-merge' ' -F allow_auto_merge=true')" ] || miss "merge method: merge changed more or less than the three merge settings: $(gsdiff "$gs" dry-run-team.txt)"
 [ "$(gsdiff "$gsam" dry-run-team-agents.txt)" = "$(want_diff ', auto-merge' ' -F allow_auto_merge=true')" ] || miss "merge method: merge with agents changed more or less than the three merge settings: $(gsdiff "$gsa" dry-run-team-agents.txt)"
 # the same from the plan: one step differs, same fields in the same order, two values flipped
 ( cd "$gsa" && python3 -B -c "
@@ -1794,7 +1794,7 @@ grep -q '^\*  @acme$' "$pd/.github/CODEOWNERS" || miss "people decide: without a
 set_policy low "" 2>/dev/null || miss "people decide: the policy has no proof.check to set"
 if governance_ok; then miss "people decide: default low was accepted without a proof"; fi
 [ "$(tier_of src/app.py)" = medium ] || miss "people decide: default low without a proof lets unproven code merge itself: $(tier_of src/app.py)"
-for reserved in check gate; do
+for reserved in check autonomy; do
   set_policy low "$reserved" 2>/dev/null || true
   if governance_ok; then miss "people decide: the repo's own check '$reserved' was accepted as the proof"; fi
   [ "$(cd "$pd" && python3 tools/autonomy.py --files docs/x.md 2>/dev/null | json 'd.get("proof")')" = "" ] || miss "people decide: the pipeline is told that '$reserved' proves a change"
@@ -1806,7 +1806,7 @@ governance_ok || miss "people decide: default low with a proof was refused"
 [ "$(cd "$pd" && python3 tools/autonomy.py --files src/app.py | json 'd.get("proof")')" = evidence ] || miss "people decide: the tier result does not name the proof"
 if grep -qE '^\*( |$)' "$pd/.github/CODEOWNERS"; then miss "people decide: with a proof, every path still has an owner"; fi
 grep -q '^/governance/\*\*  @acme$' "$pd/.github/CODEOWNERS" || miss "people decide: with a proof, governance/ lost its owner"
-dry "$pd" | grep 'checks check, gate, secret-scan, conventional-title, conventional-commits, evidence' >/dev/null || miss "people decide: github_setup does not require the proof the policy names"
+dry "$pd" | grep 'checks check, autonomy, secret-scan, conventional-title, conventional-commits, evidence' >/dev/null || miss "people decide: github_setup does not require the proof the policy names"
 # 43d. a looser agent guard is a rule change, wherever it is written; a new action is not
 mkdir -p "$pd/ontology" "$pd/src"
 printf 'actions:\n  - name: wipe\n    agent: forbidden\n  - name: refund\n    agent: confirm\n' > "$pd/ontology/actions.yaml"
@@ -1851,12 +1851,14 @@ grep -q '^proof=evidence$' "$TMP/pd-gate.out" 2>/dev/null || miss "people decide
 # 43f. the pipeline: no second reviewer on proven changes, merge by proof and not by author, no approvals
 review=$(sed -n '/^  review:$/,/^  automerge:$/p' "$pipeline")
 automerge=$(sed -n '/^  automerge:$/,$p' "$pipeline")
-grep -q "needs.gate.outputs.proof == ''" <<<"$review" || miss "people decide: the reviewer agent runs again on a change the proof covers"
-grep -q "needs.gate.outputs.proof != ''" <<<"$automerge" || miss "people decide: a proven change does not merge itself without the reviewer agent"
+grep -q "needs.tier.outputs.proof == ''" <<<"$review" || miss "people decide: the reviewer agent runs again on a change the proof covers"
+grep -q "needs.tier.outputs.proof != ''" <<<"$automerge" || miss "people decide: a proven change does not merge itself without the reviewer agent"
 grep -q 'draft == false' <<<"$automerge" || miss "people decide: auto-merge may fire on a draft"
 if grep -q 'AGENT_AUTHORS' "$pipeline"; then miss "people decide: auto-merge depends on who the author is"; fi
 if grep -qE 'gh pr review|--approve' "$pipeline"; then miss "people decide: the pipeline approves pull requests"; fi
-# a change that stops being low does not keep the auto-merge an earlier push turned on
+# a change that stops being low does not keep the auto-merge an earlier push turned on: the job that
+# holds the tier is in the gate workflow every team repository has (64), as `autonomy`
+pipeline="$pd/.github/workflows/autonomy-gate.yml"
 mkdir -p "$TMP/holdbin"
 cat > "$TMP/holdbin/gh" <<'SH'
 #!/bin/sh
@@ -1871,18 +1873,19 @@ hold() { echo "$1" > "$TMP/hold-state"; rm -f "$TMP/hold-calls"
   ( PATH="$TMP/holdbin:$PATH" GH_CALLS="$TMP/hold-calls" HOLD_STATE="$TMP/hold-state" HOLD_CAN_DISABLE="$2" PR=7 \
     bash -e -c "$(steps_of 'Hold a change that is no longer low')" ) >/dev/null 2>&1; }
 grep -A1 'Hold a change that is no longer low' "$pipeline" | grep "needs.tier.outputs.tier != 'low'" >/dev/null || miss "people decide: the hold does not run for every tier above low"
-gate_job=$(sed -n '/^  gate:$/,/^  review:$/p' "$pipeline")
+gate_job=$(sed -n '/^  autonomy:$/,$p' "$pipeline")
 grep -q 'if: always()' <<<"$gate_job" || miss "people decide: the required check is skipped, and so counts as passed, when the tier job fails"
 grep -q "needs.tier.result != 'success'" <<<"$gate_job" || miss "people decide: the required check passes without a tier"
 grep -q 'contents: write' <<<"$gate_job" || miss "people decide: the job that turns auto-merge off may not do so"
 if grep -q 'actions/checkout' <<<"$gate_job"; then miss "people decide: the job that may write checks out the pull request"; fi
-sed -n '/^  tier:$/,/^  gate:$/p' "$pipeline" | grep 'contents: read' >/dev/null || miss "people decide: the job that reads the pull request may write"
+sed -n '/^  tier:$/,/^  autonomy:$/p' "$pipeline" | grep 'contents: read' >/dev/null || miss "people decide: the job that reads the pull request may write"
 ( bash -e -c "$(steps_of 'Fail when the tier is unknown')" ) >/dev/null 2>&1 && miss "people decide: the step for an unknown tier does not fail"
 hold off yes && [ ! -e "$TMP/hold-calls" ] || miss "people decide: the gate touches an auto-merge that is off"
 hold on yes && grep -q '^pr merge 7 --disable-auto$' "$TMP/hold-calls" 2>/dev/null || miss "people decide: a change that stopped being low keeps its auto-merge"
 if hold on no; then miss "people decide: the gate passes while auto-merge stays on for a change above low"; fi
 if hold "" no; then miss "people decide: the gate passes without knowing whether auto-merge is on"; fi
-# auto-merge on the strength of a proof only when GitHub itself requires that proof
+# auto-merge on the strength of a proof only when GitHub itself requires that proof (the agent pipeline)
+pipeline="$pd/.github/workflows/pr-pipeline.yml"
 mkdir -p "$TMP/prbin"
 printf '#!/bin/sh\n[ "$1" = api ] || exit 1\n[ -f "$REQUIRED" ] || exit 1\ncat "$REQUIRED"\n' > "$TMP/prbin/gh"; chmod +x "$TMP/prbin/gh"
 proof_required() { ( PATH="$TMP/prbin:$PATH" REQUIRED="$1" PROOF=evidence BASE=main GITHUB_REPOSITORY=acme/sample \
@@ -1891,7 +1894,7 @@ printf 'check\ngate\nevidence\n' > "$TMP/required-yes"; printf 'check\ngate\nevi
 proof_required "$TMP/required-yes" || miss "people decide: a required proof is not recognised"
 if proof_required "$TMP/required-no"; then miss "people decide: auto-merge trusts a proof the branch does not require"; fi
 if proof_required "$TMP/required-missing"; then miss "people decide: auto-merge trusts a proof when the rules cannot be read"; fi
-grep -q "needs.gate.result == 'success'" <<<"$automerge" || miss "people decide: auto-merge may run although the gate failed"
+grep -q "needs.tier.result == 'success'" <<<"$automerge" || miss "people decide: auto-merge may run although the tier is unknown"
 # 43g. generated instructions add no stop of their own; settings ask nothing and keep the silent walls
 for phrase in 'get approval before you start' 'ask in the issue and stop' 'need human review' 'need a human reviewer' 'one approval is required' '(high tier)'; do
   if grep -qiF "$phrase" "$pd/AGENTS.md" "$pd/CONTRIBUTING.md" "$pd/.github/pull_request_template.md" "$pd/ontology/README.md" "$ROOT/plugins/repo-setup/archetypes/service-api/starter/+AGENTS.md/40-service-api.md" "$ROOT/plugins/repo-setup/archetypes/service-api/starter/tools/api_compat.py"; then miss "people decide: generated text stops for a person: $phrase"; fi
@@ -2254,10 +2257,10 @@ PY
 }
 rw_governance_ok() { ( cd "$rw" && python3 tools/autonomy.py --write-codeowners >/dev/null && python3 tools/autonomy.py --check-codeowners >/dev/null 2>&1 ); }
 grep -q '^required_checks: \[\]$' "$rw_policy" || miss "real walls: the sample policy has no required_checks to fill in"
-dry "$rw" | grep 'checks check, secret-scan, conventional-title, conventional-commits$' >/dev/null || miss "real walls: the secret scan is not a required check: $(dry "$rw" | grep 'ruleset on')"
+dry "$rw" | grep 'checks check, autonomy, secret-scan, conventional-title, conventional-commits$' >/dev/null || miss "real walls: the secret scan is not a required check: $(dry "$rw" | grep 'ruleset on')"
 rw_checks '[e2e, e2e-db]' 2>/dev/null || true
 rw_governance_ok || miss "real walls: a policy that names its own checks was refused"
-dry "$rw" | grep 'checks check, secret-scan, conventional-title, conventional-commits, e2e, e2e-db$' >/dev/null || miss "real walls: github_setup does not require the checks the policy names: $(dry "$rw" | grep 'ruleset on')"
+dry "$rw" | grep 'checks check, autonomy, secret-scan, conventional-title, conventional-commits, e2e, e2e-db$' >/dev/null || miss "real walls: github_setup does not require the checks the policy names: $(dry "$rw" | grep 'ruleset on')"
 # `gate` is the setup's own only with agent workflows, which this repository has not: section 51a.
 for reserved in check secret-scan; do
   rw_checks "[$reserved]" 2>/dev/null || true
@@ -2305,7 +2308,7 @@ rw_checks '[e2e, ""]' 2>/dev/null || true
 if rw_governance_ok; then miss "real walls: an empty name was accepted under required_checks"; fi
 cp "$TMP/rw-policy.orig" "$rw_policy"
 mv "$rw/.github/workflows/security.yml" "$TMP/security.yml.kept"
-dry "$rw" | grep 'checks check, conventional-title, conventional-commits$' >/dev/null || miss "real walls: secret-scan is required in a repository where no job has that name: $(dry "$rw" | grep 'ruleset on')"
+dry "$rw" | grep 'checks check, autonomy, conventional-title, conventional-commits$' >/dev/null || miss "real walls: secret-scan is required in a repository where no job has that name: $(dry "$rw" | grep 'ruleset on')"
 dry "$rw" | grep 'secret-scan is not a required check' >/dev/null || miss "real walls: github_setup does not say that secret-scan is not required"
 mv "$TMP/security.yml.kept" "$rw/.github/workflows/security.yml"
 # 44i. CodeQL says it is off where code scanning is not enabled, and ends green; any other answer
@@ -2375,10 +2378,10 @@ cut = text.index("\n  conventional-commits:")
 open(sys.argv[2], "w", encoding="utf-8").write(text[:cut] + "\n")
 PY
 out=$(GS_BASE="$gs_base" dry "$rw")
-grep -q 'checks check, secret-scan, conventional-title$' <<<"$out" || miss "real walls: a commit-format check the default branch does not define yet is required: $(echo "$out" | grep 'ruleset on')"
+grep -q 'checks check, autonomy, secret-scan, conventional-title$' <<<"$out" || miss "real walls: a commit-format check the default branch does not define yet is required: $(echo "$out" | grep 'ruleset on')"
 grep -q 'conventional-commits is not a required check yet' <<<"$out" || miss "real walls: github_setup does not say that conventional-commits waits for the default branch"
 out=$(GS_BASE_DOWN=1 dry "$rw" || true)
-grep -q 'checks check, secret-scan$' <<<"$out" || miss "real walls: a commit-format check is required although the default branch could not be read: $(echo "$out" | grep 'ruleset on')"
+grep -q 'checks check, autonomy, secret-scan$' <<<"$out" || miss "real walls: a commit-format check is required although the default branch could not be read: $(echo "$out" | grep 'ruleset on')"
 grep -q 'could not be read' <<<"$out" || miss "real walls: github_setup is silent when it cannot read the workflows of the default branch"
 # 44k. a default branch that cannot be read is no reason to drop a wall the ruleset has, and the
 #      command says it failed
@@ -2803,7 +2806,7 @@ if command -v jq >/dev/null 2>&1; then
   for line in 'longest 20.0 h' 'Merges of the default branch into a pull request branch | 3 on 4' \
     'conflict when replayed | 1 of 2' 'could not be replayed | 1 (git fetch' '`src/grid.ts` 1' \
     'per merged pull request (every run in the window) | 48.0' \
-    'Late red (a job ended red on a head after `gate` passed) | 2 of 4' 'CI 1 of 2, Release 1 of 1' \
+    'Late red (a job ended red on a head after `autonomy` passed) | 2 of 4' 'CI 1 of 2, Release 1 of 1' \
     'only says the heavy tier has not run yet | 1' \
     '| `e2e` | 3 | 1 | 2 | 0 | 10.0 | 0.43 | 2 |' '| `heavy` | 1 | 0 | 0 | 0 | n/a | 0.0 | 0 |' \
     'Red jobs: 8; at a step that runs checks (a `make` step) 3, at the summary step 1, at another step 1, step not read 3' \
@@ -3999,6 +4002,9 @@ echo "ok  derived (or misses reported above)"
 
 # shellcheck source=tests/ledgers_glossary.sh
 . "$ROOT/tests/ledgers_glossary.sh"
+
+# shellcheck source=tests/core_automerge.sh
+. "$ROOT/tests/core_automerge.sh"
 
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."
