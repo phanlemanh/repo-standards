@@ -29,6 +29,36 @@ Decisions go to `setup-blueprint.yaml` with reasons and rejected options. `apply
 builds from it. It records one setup session: `apply.py` only adds files, so changing the
 architecture later is manual work. A tour file, `docs/START-HERE.md`, explains the result.
 
+## Upgrading a repository
+
+A repository keeps the files this plugin wrote, and `.repo-setup.json` records which release wrote
+each. A newer release of the plugin does not reach a repository until someone upgrades it.
+
+1. Update the plugin in Claude Code (`/plugin`).
+2. Read `CHANGELOG.md` of this marketplace for every release between the one in the repository's
+   `.repo-setup.json` and the new one. Each entry says what changes, and under "What breaks on
+   upgrade" what will be red or different afterwards.
+3. In the repository, on a branch, run `/repo-setup:doctor`. It shows what an upgrade would do
+   before it does anything (`apply.py --dry-run`), and applies it when you agree. The run needs no
+   arguments: it reads the choices from `.repo-setup.json`.
+4. Read the result. Each file is one of:
+   - `created`: new in this release.
+   - `updated`: you had not changed it, so it was replaced.
+   - `merged`: you had changed it, and your change and the new template fit together.
+   - `marked`: both sides changed the same lines. The file holds conflict markers, the run ends
+     with exit code 1, and `make check` is red at its `upgrade` step until the markers are gone.
+     Choose in each place; keeping your own file whole is a valid choice.
+   - `removed`: a file you deleted stays deleted.
+   - `skipped`: sample code is laid when its layer arrives, never by a later run, since your own
+     code may stand where the sample would go. `doctor` says when a layer is missing something
+     its sample would have brought (`design_actions`, for a table of actions).
+5. Run `make check`, then open one pull request with the upgrade and nothing else.
+
+`base_unread` in the result means the template a file came from could not be read (no network):
+run again online, or with `--base-from`. A `.repo-setup.json` that is not JSON, or that names a
+preset, level, archetype, deploy target or capability this release does not know, stops the run
+before anything is written and says which key.
+
 ## What you can configure
 
 | Axis | Options |
