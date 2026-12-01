@@ -2705,6 +2705,8 @@ case "$all" in
   *"/commits/"*"/check-runs"*filter=all*) rows "checks-$(echo "$all" | sed 's|.*/commits/\([0-9a-f]*\)/check-runs.*|\1|').json" "$@" ;;
   *"/pulls/"*"/commits"*) rows "pr$(echo "$all" | sed 's|.*/pulls/\([0-9]*\)/commits.*|\1|').json" "$@" ;;
   *"/actions/runs/"*"/jobs"*filter=all*) rows "jobs-$(echo "$all" | sed 's|.*/actions/runs/\([0-9]*\)/jobs.*|\1|').json" "$@" ;;
+  # the commits of the default branch, where a revert is looked for (section 66): none here
+  *"repos/acme/p/commits "*"sha=main"*) echo '[]' > "$FLOW_GH/commits.json"; rows commits.json "$@" ;;
   *"/actions/runs "*"created="*)
     # The runs are asked for one day at a time; all of them fall on the first day of the window.
     [ -z "${FLOW_NO_RUNS:-}" ] || { echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1; }
@@ -2806,8 +2808,8 @@ if command -v jq >/dev/null 2>&1; then
   #      to tell, or not read. A number over its threshold never changes the exit code.
   flow=$(fl_metrics "$fl" --json)
   fl_is '[(t["measure"], t.get("subject", ""), t["verdict"]) for t in d["thresholds"]]' \
-    "[('late red', '', 'too few to tell'), ('default branch red', 'CI', 'too few to tell'), ('default branch red', 'Release', 'too few to tell'), ('one file in the conflicting merges', 'src/grid.ts', 'too few to tell')]" \
-    "the thresholds are not one line per measure and per workflow, each too few to tell on four heads, two runs and one conflict"
+    "[('late red', '', 'too few to tell'), ('default branch red', 'CI', 'too few to tell'), ('default branch red', 'Release', 'too few to tell'), ('one file in the conflicting merges', 'src/grid.ts', 'too few to tell'), ('red after a merge', '', 'too few to tell'), ('reverted', '', 'too few to tell')]" \
+    "the thresholds are not one line per measure and per workflow, each too few to tell on four heads, two runs, one conflict and two merges"
   th=$(cd "$fl" && python3 - <<'PY' 2>&1 || true
 import sys
 sys.path.insert(0, "tools")
@@ -3983,6 +3985,9 @@ echo "ok  derived (or misses reported above)"
 
 # shellcheck source=tests/default_low.sh
 . "$ROOT/tests/default_low.sh"
+
+# shellcheck source=tests/counterweights.sh
+. "$ROOT/tests/counterweights.sh"
 
 # shellcheck source=tests/tighten_keys.sh
 . "$ROOT/tests/tighten_keys.sh"
