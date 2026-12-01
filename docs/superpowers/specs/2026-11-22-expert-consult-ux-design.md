@@ -9,8 +9,9 @@ hoàn cảnh gồm ai cùng làm, kho có giữ dữ liệu cá nhân hay khoá 
 điểm khác trong trang này là đề xuất của người viết, và được ghi là «đề xuất». Chưa có gì được dựng.
 
 Ngày 2026-12-01 bản này được rà lại với `main` (`0.10.6.dev0`, sau bản phát hành 0.10.5). Những chỗ đổi
-so với bản chủ kho đã duyệt nằm ở mục 12; ba chỗ trong đó đổi thiết kế chứ không chỉ sửa cho khớp mã,
-và chờ chủ kho xem lại.
+so với bản chủ kho đã duyệt nằm ở mục 12. Ba chỗ trong đó đổi thiết kế chứ không chỉ sửa cho khớp mã,
+và chủ kho đồng ý cả ba cùng ngày. Chủ kho cũng chốt luật phân xử ngôn ngữ còn mở: sản phẩm có hoặc sẽ
+có màn hình thì TypeScript, không có màn hình thì Python (5.2).
 
 Tài liệu liên quan: [thiết kế setup có dẫn dắt ngày 04/11](2026-11-04-guided-setup-design.md), bản này
 sửa luồng của nó; [thiết kế bảng tự chủ ngày 22/11](2026-11-22-outside-work-and-autonomy-card-design.md),
@@ -246,10 +247,22 @@ khoản GitHub, thì câu hỏi đi chung hộp với lần dừng hình dạng:
 thành một lần dừng riêng.
 
 **Một bộ câu trả lời, một lựa chọn.** Mục suy ra của mỗi trang tầng phải cho đúng một phương án với
-mỗi tổ hợp câu trả lời. Chỗ hai preset ngang nhau thì trang tầng nêu luật phân xử. Một chỗ như vậy còn
-mở, chờ chủ kho: giữa `ts-api` và `fastapi` khi người dùng không nêu ngôn ngữ. `layers/stack.md` hiện
-ghi «otherwise `python`», còn ba trong bốn phiên thật đã chọn TypeScript với lý do «cùng ngôn ngữ với
-màn hình sẽ làm sau».
+mỗi tổ hợp câu trả lời. Chỗ hai preset ngang nhau thì trang tầng nêu luật phân xử.
+
+**Ngôn ngữ, khi người dùng không nêu** (chủ kho chốt ngày 01/12). Luật đọc câu trả lời của chỗ rẽ
+`surface`:
+
+| `surface` | Ngôn ngữ | Preset |
+| --- | --- | --- |
+| màn hình ngay | TypeScript | `react-vite` |
+| máy chủ trước, màn hình làm sau | TypeScript | `ts-api` |
+| công cụ dòng lệnh, thư viện, worker, không có màn hình | Python | `python`, hoặc `fastapi` khi nó phục vụ HTTP |
+
+Lý do: preset màn hình (`react-vite`) và lớp thiết kế viết bằng TypeScript, nên một sản phẩm sẽ có màn
+hình giữ một ngôn ngữ từ máy chủ tới màn hình. Ngôn ngữ người dùng đã nêu, hay đã quen, luôn đứng trước
+luật này. Dòng «otherwise `python`» của `layers/stack.md` được thay bằng bảng trên. Trước đó ba trong
+bốn phiên thật đã chọn TypeScript với lý do «cùng ngôn ngữ với màn hình sẽ làm sau», trái với lời của
+trang tầng; lượt mô phỏng người mới cho hai stack khác nhau với cùng một yêu cầu.
 
 Mỗi trang tầng (`references/layers/<id>.md`) đổi dòng «Recommendation when the user hands this to
 Claude» thành một mục suy ra: với từng chỗ rẽ của tầng, câu trả lời nào dẫn tới phương án nào. Trang
@@ -506,8 +519,8 @@ biện phát hiện. Tầng triển khai không còn tự chọn container như 
 chạy ở máy. Nếu người dùng xin container trong lúc bậc là `starter`, `consequences` in ra câu «chỉ có
 image và chạy thử ở máy», không chờ phản biện tìm ra.
 
-Trong ví dụ này stack là `ts-api` vì phiên thật đã chọn thế. Luật phân xử giữa `ts-api` và `fastapi`
-còn chờ chủ kho (5.2).
+Stack là `ts-api` theo luật phân xử ngôn ngữ (5.2): người dùng không nêu ngôn ngữ, và trả lời «máy chủ
+trước», tức sản phẩm sẽ có màn hình.
 
 ### 5.8 Luật 12
 
@@ -535,7 +548,7 @@ sửa cùng lúc.
 | `plugins/repo-setup/skills/new/references/brief.md` | Mới: cách viết bản hiểu ý định, khuôn thẻ lý lẽ, thứ tự của duyệt cuối |
 | `plugins/repo-setup/skills/new/references/blueprint.md` | Mới: mẫu định dạng blueprint (5.5) |
 | `plugins/repo-setup/skills/new/references/layers.toml` | Thêm `[[fork]]`, `[[consequence]]`; `delivery` phụ thuộc thêm `quality` |
-| `plugins/repo-setup/skills/new/references/layers/*.md` | Mục suy ra theo chỗ rẽ thay cho dòng khuyến nghị; `context.md` viết lại theo bản hiểu ý định; `quality.md` theo cách suy ra bậc; đoạn «Recording» rút còn danh sách khoá và trỏ tới `blueprint.md` |
+| `plugins/repo-setup/skills/new/references/layers/*.md` | Mục suy ra theo chỗ rẽ thay cho dòng khuyến nghị; `context.md` viết lại theo bản hiểu ý định; `quality.md` theo cách suy ra bậc; `stack.md` thay dòng «otherwise `python`» bằng luật phân xử ngôn ngữ; đoạn «Recording» rút còn danh sách khoá và trỏ tới `blueprint.md` |
 | `plugins/repo-setup/skills/new/references/critic.md` | Theo 5.6 |
 | `plugins/repo-setup/skills/new/references/tour.md` | Theo 5.6 |
 | `plugins/repo-setup/scripts/blueprint.py` | Lệnh `forks`, `consequences`; bốn phép kiểm mới trong `check` |
@@ -563,6 +576,7 @@ Trong `tests/run.sh`, một mục mới mang số kế tiếp chưa dùng, khôn
 | Mẫu định dạng nói thật | Khối YAML trong `references/blueprint.md` không qua `blueprint.py check` |
 | Cạnh đã sửa | `blueprint.py dependents quality` không có `delivery` |
 | Điều kéo theo | Blueprint container ở bậc `starter` không in câu về staging và cổng duyệt; cùng blueprint ở bậc `team` vẫn in câu đó; một hàng `[[consequence]]` nêu tầng hay khoá không có |
+| Luật phân xử ngôn ngữ | `layers/stack.md` còn dòng «otherwise `python`»; mục suy ra của nó thiếu một trong ba câu trả lời của `surface` |
 | Lời của skill | `SKILL.md` còn câu «Infer it; ask only if unclear»; thiếu giới hạn ba lần dừng; thiếu câu cấm hỏi bậc ở duyệt cuối và sau phản biện; không dùng `references/brief.md` và `references/blueprint.md` |
 | Người mới nhận đủ lý do | `tour.md` còn giới hạn mục quyết định cho người làm nghề; `critic.md` còn câu chỉ cho người mới xem điều phải quyết |
 | Luật 12 | Trang nguyên tắc thiếu luật 12 hay hàng của nó (mục 43k, sau khi sửa chuỗi tiêu đề) |
@@ -592,6 +606,9 @@ Cần phiên Claude Code thật, tốn tiền, chỉ chạy khi chủ kho đồn
   xét chỗ rẽ của các tầng còn `pending` hay `needs_review`.
 - **`blueprint.py dependents quality`** nay in thêm `delivery`: đổi bậc thì tầng triển khai được xem
   lại.
+- **Ngôn ngữ mặc định.** Người dùng không nêu ngôn ngữ, sản phẩm có hoặc sẽ có màn hình: kho mới là
+  TypeScript, trước là Python theo lời của `stack.md` (dù nhiều phiên thật đã chọn TypeScript). Công cụ
+  không có màn hình vẫn là Python.
 - **Kho đã setup.** Không tệp nào đổi. Nội dung `docs/START-HERE.md` và bản ghi quyết định chỉ khác ở
   kho setup sau bản này.
 - **Thiết kế 04/11.** Dòng «người mới bị hỏi nhiều hơn hiện tại» trong mục điều làm hỏng, và dòng «chỉ
@@ -697,7 +714,7 @@ Sửa cho khớp mã, không đổi thiết kế:
 | 5.2 | Không nhắc luật lấy chủ kho | Theo luật ba bước mới của `layers/context.md` |
 | Mục 8 | Q5, F4, F7 coi như chưa làm | Q5 đã xong; F7 xong một phần; F4 chưa |
 
-Đổi thiết kế, chờ chủ kho xem lại:
+Đổi thiết kế, chủ kho đồng ý cả ba ngày 2026-12-01:
 
 1. **Tầng triển khai ra khỏi các chỗ rẽ.** Bản đã duyệt để `surface` và `consumers` làm đổi tầng
    `delivery`, và ví dụ 5.7 chọn container. `main` nay mặc định «chưa có gì, chạy ở máy» và không nhắc
@@ -705,7 +722,7 @@ Sửa cho khớp mã, không đổi thiết kế:
    ví dụ 5.7 bỏ container.
 2. **Thẻ không kéo theo từ mới** (5.3), và hai dòng thêm vào mục «điều làm hỏng» (mục 2). Lấy từ lượt
    mô phỏng người mới.
-3. **Một bộ câu trả lời, một lựa chọn** (5.2), và câu hỏi còn mở về luật phân xử giữa `ts-api` và
-   `fastapi`. Lấy từ phát hiện N2 của lượt mô phỏng.
+3. **Một bộ câu trả lời, một lựa chọn** (5.2). Lấy từ phát hiện N2 của lượt mô phỏng. Luật phân xử
+   ngôn ngữ do chủ kho chốt cùng ngày: có hoặc sẽ có màn hình thì TypeScript, không có thì Python.
 
 Thêm một kịch bản chạy thật ở mục 6 (người mới của lượt mô phỏng) và một dòng ở mục 11.
