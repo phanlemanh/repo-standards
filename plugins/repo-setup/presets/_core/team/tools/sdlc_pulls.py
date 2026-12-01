@@ -39,9 +39,14 @@ def merges_of_default_in(commits: tuple[dict[str, Any], ...]) -> list[dict[str, 
     return [c for c in commits if len(c["parents"]) == 2 and not set(c["parents"]) <= own]
 
 
-def required_checks(repo: str, branch: str) -> list[str]:
+def required_names(repo: str, branch: str) -> list[str]:
+    """The checks the rules of the branch require; none is an answer, not an error."""
     rows = gh_rows(f"repos/{repo}/rules/branches/{branch}", REQUIRED_FIELDS)
-    names = sorted({row["context"] for row in rows})
+    return sorted({row["context"] for row in rows})
+
+
+def required_checks(repo: str, branch: str) -> list[str]:
+    names = required_names(repo, branch)
     if not names:
         raise RuntimeError(f"the rules of {branch} require no check, so no time to green")
     return names

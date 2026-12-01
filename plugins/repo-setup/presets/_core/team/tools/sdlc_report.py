@@ -132,7 +132,61 @@ THRESHOLD_NAMES = {
     limits.LATE_RED: "Late red",
     limits.DEFAULT_RED: "Red on the default branch",
     limits.ONE_FILE: "One file in the conflicting merges",
+    limits.AFTER_MERGE_RED: "Red after a merge",
+    limits.REVERTED: "Reverted",
 }
+
+
+def numbers(pulls: list[int]) -> str:
+    return f" ({', '.join(f'#{n}' for n in pulls)})" if pulls else ""
+
+
+def counterweights_section(m: dict[str, Any], mark: str) -> str:
+    """The two numbers that keep "no person checks by default" honest (rule 2)."""
+    red, back = m["after_merge"], m["reverted"]
+    if "unread" in red:
+        rows = [("Merges into the default branch red on their merge commit", unread(red))]
+    else:
+        rows = [
+            (
+                "Merges into the default branch red on their merge commit",
+                f"{len(red['red'])} of {red['with_run']}{numbers(red['red'])}",
+            ),
+            (
+                "Merges with no finished run on their merge commit",
+                f"{len(red['no_run'])}{numbers(red['no_run'])}",
+            ),
+        ]
+        if red["required_unread"]:
+            rows.append(
+                ("Required checks", f"not read: {red['required_unread']}; `check` of CI only")
+            )
+    if "unread" in back:
+        rows.append(("Merges later reverted", unread(back)))
+    else:
+        rows.append(
+            (
+                "Merges later reverted",
+                f"{len(back['pulls'])} of {back['merges']}{numbers(back['pulls'])}",
+            )
+        )
+    return "\n".join(
+        [
+            f"{mark} Counterweights",
+            "",
+            "No person checks a change by default. These two numbers say what that costs: when they"
+            " rise, add a check, do not call a person back. Red counts the summary job `check` of"
+            " CI and every required check on the merge commit, any attempt. A merge with no"
+            " finished run is not green: auto-merge turned on by `GITHUB_TOKEN` starts none, and a"
+            " run still going has not said yet. A revert is `Reverts owner/repo#N`, `This reverts"
+            ' commit <merge commit>` or a title `Revert "<title>"`, up to now.',
+            "",
+            "| Metric | Value |",
+            "| --- | --- |",
+            table(rows),
+            "",
+        ]
+    )
 
 
 def threshold_row(t: dict[str, Any]) -> str:
@@ -157,8 +211,9 @@ def thresholds_section(rows: list[dict[str, Any]], mark: str) -> str:
             "| --- | --- | --- | --- |",
             *lines,
             "",
-            "The thresholds are starting values: the machine suggested them on 2026-11-16, and"
-            " nothing has derived them from data yet (`tools/sdlc_limits.py`). Below"
+            "The thresholds are starting values: the machine suggested them on 2026-11-16 (the"
+            " two counterweights on 2026-12-01), and nothing has derived them from data yet"
+            " (`tools/sdlc_limits.py`). Below"
             f" {limits.MIN_SAMPLE} cases a share is too few to tell. A number over its threshold"
             " changes nothing else: the exit code stays 0, and no check goes red. Nothing runs this"
             " tool by itself: run it when you want the numbers, for example"
@@ -249,6 +304,7 @@ def sections(m: dict[str, Any], mark: str) -> str:
 | --- | --- |
 {flow_rows(m)}
 
+{counterweights_section(m, mark)}
 {thresholds_section(m["thresholds"], mark)}
 {pulls_section(m["pulls"], mark)}
 {jobs_section(m["ci"], mark)}

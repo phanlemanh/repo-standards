@@ -374,7 +374,18 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
 5. **Thu `high`** (4.4). Cần bước 3; làm song song với bước 4 được.
 6. **Tầng nặng** (4.5): không có bước nào trong plugin (mục 9 điều 8).
 7. **Đếm hai số đối trọng**, về sau: tỉ lệ đỏ trên nhánh chính sau gộp và tỉ lệ revert (mục 9 điều 1).
-   Không bước nào ở trên cần nó.
+   Không bước nào ở trên cần nó. **Dựng** ngày 2026-12-01, trong `tools/sdlc_counterweights.py`, in ở
+   mục «Counterweights» của `python3 tools/sdlc_metrics.py --days 14` (`--write` ghi trang wiki,
+   `--json` cho số), mỗi số một dòng ngưỡng, khởi đầu quá 1 trên 20. Chỉ đọc GitHub:
+   - **Đỏ sau gộp:** trong các lần gộp vào nhánh chính, lần nào có job `check` của workflow `CI` hay
+     một check bắt buộc đỏ trên commit gộp, ở lần chạy nào cũng tính. Lần gộp chưa có lượt chạy nào
+     xong thì kê riêng, không tính xanh: tự gộp do `GITHUB_TOKEN` bật không khởi động workflow nào
+     (mục 2.6), và lượt đang chạy thì chưa nói gì.
+   - **Revert:** lần gộp nào về sau bị revert, tới lúc chạy lệnh: `Reverts owner/repo#N` (nút revert
+     của GitHub), `This reverts commit <commit gộp>` (`git revert`), hay tiêu đề `Revert "<tiêu đề>"`.
+     Tìm trong mọi lần gộp của cửa sổ và mọi commit của nhánh chính từ đầu cửa sổ, nên một revert sau
+     mốc `--split` vẫn được thấy từ phần trước mốc.
+   Bài kiểm: `tests/run.sh`, mục 66.
 
 ## 8. Chỗ còn hở sau thiết kế này
 
@@ -384,8 +395,9 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
   này có từ trước và thiết kế này không đóng nó.
 - **Kho riêng tư gói Free:** nếu không có luật nhánh thì không có tự gộp, và không có tường nào. Chưa
   biết `tools/github_setup.py` báo gì ở kho như vậy.
-- **Không gì trong setup đo hai số đối trọng.** Nhánh chính đỏ sau gộp thì thấy ở `ci.yml`, nhưng không
-  công cụ nào đếm.
+- **Hai số đối trọng chỉ được đếm khi có người chạy lệnh.** Từ bước 7, `tools/sdlc_metrics.py` đếm
+  chúng, nhưng không gì chạy công cụ ấy tự động ngoài job tuần của `github-agents`, và một số vượt
+  ngưỡng không làm check nào đỏ (chủ kho, 2026-11-21).
 
 ## 9. Điều chủ kho quyết
 

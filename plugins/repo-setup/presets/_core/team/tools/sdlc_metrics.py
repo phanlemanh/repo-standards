@@ -16,6 +16,10 @@ passed, red runs on the default branch, one row per CI job, the steps that were 
 more branches, and how a merged pull request spent its time (opened, ready for review, last
 required check green, merged). A part that cannot be read says so: it is never reported as zero.
 
+And the two counterweights of "no person checks by default" (tools/sdlc_counterweights.py): of
+the merges into the default branch, how many were red on their merge commit, and how many were
+reverted later.
+
 --split cuts the window at a moment: a pull request goes to the side of its merge (or close), an
 open one to the later side, a workflow run to the side it was created on.
 """
@@ -34,6 +38,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repo_ontology import find_repo_root
+from sdlc_counterweights import default_commits, red_after_merge, reverted
 from sdlc_gh import PR_LIMIT, each, first_line, gh_json, gh_rows, git, parse_time, read_or_say
 from sdlc_jobs import ci_numbers, mark_waiting
 from sdlc_limits import thresholds
@@ -56,7 +61,7 @@ JOB_FIELDS = (
 )
 PR_FIELDS = (
     "number,title,author,createdAt,mergedAt,closedAt,labels,reviews,baseRefName,"
-    "headRefName,headRefOid"
+    "headRefName,headRefOid,mergeCommit,body"
 )
 # A part of the window: [from, to). None is open on that side.
 Part = tuple[dt.datetime | None, dt.datetime | None]
@@ -203,16 +208,22 @@ def fetch(days: int) -> dict[str, Any]:
         runs: Any = runs_with_jobs(repo, since)
     except (RuntimeError, OSError, ValueError, KeyError, TypeError) as exc:
         runs = first_line(str(exc), type(exc).__name__)
+    default_branch = (about.get("defaultBranchRef") or {}).get("name") or "main"
+    try:
+        commits: Any = default_commits(repo, default_branch, since)
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError) as exc:
+        commits = first_line(str(exc), type(exc).__name__)
     return {
         "since": since,
         "days": days,
         "repo": repo,
-        "default_branch": (about.get("defaultBranchRef") or {}).get("name") or "main",
+        "default_branch": default_branch,
         "merged": pr_list("merged", f"merged:>={since}", PR_FIELDS),
         "closed": pr_list("closed", f"closed:>={since} is:unmerged", PR_FIELDS),
         "opened": pr_list("open", None, "number,baseRefName"),
         "deployments": [d for d in deployments or [] if d.get("created_at", "") >= since],
         "runs": runs,
+        "commits": commits,
     }
 
 
@@ -261,6 +272,9 @@ def metrics(raw: dict[str, Any], part: Part, agents: set[str]) -> dict[str, Any]
         or any(lb["name"] == "agent-review:changes" for lb in p.get("labels") or [])
     ]
     runs = raw["runs"] if isinstance(raw["runs"], str) else raw["runs"][0]
+    # The counterweights of rule 2: merges into the default branch, red after or reverted later.
+    into_default = [p for p in merged if p.get("baseRefName") == default_branch]
+    every_into_default = [p for p in raw["merged"] if p.get("baseRefName") == default_branch]
     start = parse_time(raw["since"] + "T00:00:00Z")
     part_metrics = {
         "since": raw["since"],
@@ -276,6 +290,12 @@ def metrics(raw: dict[str, Any], part: Part, agents: set[str]) -> dict[str, Any]
         "ci": read_or_say(lambda: ci_part(raw, part, len(merged))),
         "pulls": read_or_say(lambda: pull_times(repo, merged, default_branch, runs, start)),
         "reverts": sum(p["title"].lower().startswith("revert") for p in merged),
+        "after_merge": read_or_say(
+            lambda: red_after_merge(repo, into_default, default_branch, raw["runs"])
+        ),
+        "reverted": read_or_say(
+            lambda: reverted(repo, into_default, every_into_default, raw["commits"])
+        ),
         "agent_merged": len(agent_merged),
         "agent_closed_unmerged": sum(is_agent(p, agents) for p in closed),
         "agent_changes_requested": len(changes_requested),
