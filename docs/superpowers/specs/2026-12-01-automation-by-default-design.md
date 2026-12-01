@@ -1,10 +1,12 @@
 # Tự động là mặc định, người vào bằng cấu hình
 
-Ngày 2026-12-01. Trạng thái: bản nháp của phiên, chờ chủ kho duyệt. Hướng đi do chủ kho nêu cùng ngày, ở
-ba câu trích trong mục 1. Mọi điểm khác trong trang này là đề xuất của người viết. Chưa có gì được dựng.
+Ngày 2026-12-01. Trạng thái: chủ kho duyệt cùng ngày. Hướng đi do chủ kho nêu, ở ba câu trích trong mục 1.
+Chủ kho chốt tám trong chín điều của mục 9 theo khuyến nghị của phiên («Chốt theo khuyến nghị»), rồi
+điều 8 (e2e) sau khi phiên tìm ra gốc của nó. Bước 1 của mục 7 đã dựng (PR 109); các bước khác chưa.
 
-Trang này đề nghị viết lại luật 2 của [nguyên tắc setup](../../setup-principles.md) và bảng «Người xuất
-hiện ở đâu» của nó. Theo chính trang ấy, đó là đổi nguyên tắc: chủ kho quyết.
+Trang này viết lại luật 2 của [nguyên tắc setup](../../setup-principles.md) và bảng «Người xuất hiện ở
+đâu» của nó. Theo chính trang ấy, đó là đổi nguyên tắc: chủ kho đã quyết (mục 9 điều 1). Trang nguyên
+tắc đổi ở bước 4 của mục 7, cùng mã giữ luật ấy.
 
 ## 1. Ý định
 
@@ -79,8 +81,8 @@ Trong kho được dựng, tầng nặng của `ci.yml` chỉ có nội dung khi
 khác biến ấy rỗng. `make check` ở máy chạy cả hai tầng, rồi CI chạy lại tầng nặng khi pull request rời
 bản nháp.
 
-Phiên chưa rõ chủ kho nói về `ui-floor` của kho được dựng hay về job `e2e` của chính kho
-repo-standards (nửa giờ mỗi pull request). Xem mục 4.5 và mục 9.
+Plugin không sinh job nào tên `e2e`. E2E mà chủ kho gặp trên GitHub Actions là của `onehub-inventory`,
+và do chính kho ấy thêm sau khi setup: xem mục 9, điều 8.
 
 ### 2.4. Lượt nâng bản xử lý khoá `default` thế nào
 
@@ -116,7 +118,7 @@ Phép thử của nguyên tắc giữ nguyên: người ở đó **quyết** hay
 **Luật 2, hiện nay:** «Người rời đi khi có bằng chứng máy thế chỗ, không rời trước. Muốn mã sản phẩm tự
 gộp thì phải nêu tên check chứng minh nó.»
 
-**Luật 2, đề xuất:** «Mặc định không có người kiểm. Một thay đổi vào nhánh chính khi các check bắt buộc
+**Luật 2, chốt:** «Mặc định không có người kiểm. Một thay đổi vào nhánh chính khi các check bắt buộc
 xanh. Người vào ở ba chỗ: chỗ có điều phải quyết, chỗ máy thấy rào bị nới, và chỗ chủ kho đã tự thêm
 bằng cấu hình. Muốn tin hơn thì thêm check, không thêm người.»
 
@@ -129,7 +131,7 @@ Lý do đổi, theo chính phép thử:
 - **Chỗ hở «tạm» đã thành mặc định.** Luật 2 hiện nay chờ một check bằng chứng từ vòng làm việc
   (RS5b). Check ấy chưa có, nên người đứng thay vô thời hạn.
 
-**Bảng «Người xuất hiện ở đâu», đề xuất:**
+**Bảng «Người xuất hiện ở đâu», chốt:**
 
 | Khi nào | Người làm gì | Vai |
 | --- | --- | --- |
@@ -175,7 +177,7 @@ Tách phần không tốn token ra khỏi `github-agents`:
   khi chủ kho cấu hình (mục 4.6): theo luật 6, một thay đổi đã có `check` làm bằng chứng thì không trả
   token cho một phán xét thứ hai.
 
-**Ai bật tự gộp cho một pull request.** Hai cách, phiên đề xuất cách A trước:
+**Ai bật tự gộp cho một pull request.** Hai cách; chốt cách A trước (mục 9 điều 3):
 
 | | A. Phiên Claude bật | B. Một job bật |
 | --- | --- | --- |
@@ -202,18 +204,24 @@ mình mở; không tự gộp một pull request mà `gate` đã giữ lại.
   thay đổi đúng ý. Câu «hàng có đúng hợp đồng của nó không» thuộc về vòng làm việc, ở máy, trước khi mở
   pull request (luật 8). Đối trọng là hai số đã có trong nguyên tắc: tỉ lệ đỏ sau gộp và tỉ lệ revert.
   Hai số ấy tăng thì thêm check, không gọi người quay lại.
-- **Cập nhật thư viện:** `rules.dependency_updates` đề xuất `patch: low`, `minor: low`, `major: medium`.
-  Hiện nay là `low`, `medium`, `high`.
+- **Cập nhật thư viện:** `rules.dependency_updates` thành `patch: low`, `minor: low`, `major: medium`
+  (chốt, mục 9 điều 6). Hiện nay là `low`, `medium`, `high`.
 
 ### 4.4. Thu `high` về đúng luật chơi
 
 Chia 16 mẫu thành ba nhóm:
 
-| Nhóm | Mẫu | Đề xuất |
+| Nhóm | Mẫu | Chốt |
 | --- | --- | --- |
 | G1. Chính sách và quyền của máy | `governance/**`, `**/.claude/**`, `**/.mcp.json`, `**/AGENTS.md`, `**/CLAUDE.md` | Giữ `high` |
 | G2. CI và thứ `check` chạy | `.github/**`, `tools/**`, `mk/**`, `Makefile` | Theo hạng mặc định; lên `high` khi máy thấy bị nới |
-| G3. Cấu hình cổng chất lượng | `**/conftest.py`, `eslint.config.*`, `tsconfig*.json`, `vitest.config.*`, `.coveragerc`, `.pre-commit-config.yaml`, `.gitleaks*` | Chủ kho chọn; xem mục 9 |
+| G3a. Cấu hình mà tính năng hay chạm | `**/conftest.py`, `eslint.config.*`, `tsconfig*.json`, `vitest.config.*` | Theo hạng mặc định |
+| G3b. Tệp chỉ để làm cổng | `.coveragerc`, `.pre-commit-config.yaml`, `.gitleaks*` | Giữ `high` |
+
+Cách chia G3 (mục 9 điều 4): tệp ở G3a đổi theo tính năng (thêm fixture, thêm bí danh đường dẫn), nên để
+`high` thì người bị gọi thường xuyên; tệp ở G3b hầu như không đổi khi làm tính năng, nên giữ `high` gần
+như không tốn lần gọi người nào. Một dòng trong `eslint.config.*` tắt một luật thì không máy nào thấy:
+phần ấy giữ bằng lời, như giới hạn của luật phát hiện nới dưới đây.
 
 **Máy phát hiện việc nới ở nhóm G2.** Một luật mới cạnh hai luật đang có (`test_deletions_raise_to`,
 `agent_guard_removals_raise_to`), cùng cách làm: so từng thứ với chính nó ở nhánh gốc, chỉ việc **bớt**
@@ -235,10 +243,10 @@ xanh) và bằng hai số đối trọng. Theo luật 10, phải ghi rõ là gi�
 Một job bắt buộc bị xoá hẳn thì không cần luật: check ấy không bao giờ báo, nên GitHub giữ pull request
 lại.
 
-### 4.5. Tầng nặng trên CI: chưa thiết kế
+### 4.5. Tầng nặng trên CI: không đổi trong plugin
 
-Phiên chưa biết điều khó chịu nằm ở đâu (thời gian chờ, hay chạy hai lần, hay ở kho nào), nên chưa đề
-xuất. Hai hướng để chủ kho chọn khi đã nói rõ:
+Chốt (mục 9 điều 8): plugin giữ tầng nặng như hiện nay. Hướng thứ hai dưới đây là một cách cấu hình mà
+kho nào muốn thì tự chọn, cho tầng nặng của plugin hay cho job e2e của riêng nó; plugin không dựng nó.
 
 - **Giữ như hiện nay.** Tầng nặng chạy khi pull request rời bản nháp, dùng lại lượt xanh có cùng đầu
   vào, và chỉ chạy các màn mà thay đổi chạm tới.
@@ -281,7 +289,7 @@ của người chuyên nghiệp vì thế không bị máy tự gỡ.
 - **Bậc `starter`:** `.claude/settings.json` mất hai dòng deny. Kho đã tự sửa tệp ấy được gộp ba
   chiều.
 - **Bậc `team`:** theo phép đo ở 2.4, kho chưa sửa dòng `default` sẽ thành `default: low` ở lượt nâng.
-  Phiên đề xuất để việc ấy xảy ra, vì hai lý do: pull request nâng bản đổi `governance/`, tức là hạng
+  Chốt để việc ấy xảy ra (mục 9 điều 2), vì hai lý do: pull request nâng bản đổi `governance/`, tức là hạng
   `high`, nên chủ kho gộp nó là quyết; và giữ hai mặc định song song làm kho cũ mãi ở chiều cũ.
 - **Lượt nâng phải nói ra.** `apply.py` in một dòng riêng, không lẫn trong danh sách tệp: chính sách
   gộp đổi từ «người gộp mã sản phẩm» sang «tự gộp khi check xanh», và dòng cần sửa để giữ như cũ.
@@ -309,14 +317,19 @@ Các mục đang khẳng định chiều cũ. Mỗi mục được viết lại 
 
 Mỗi bước một pull request, bước sau không cần bước trước trừ khi ghi rõ.
 
-1. **Gỡ chặn ở `starter`** (4.1). Không đổi luật nào.
-2. **Thử trên GitHub thật**, ở `design-ci-probe`, để trả lời ba câu của mục 2.5 và câu «job `gate` có
-   tắt được tự gộp không» đang nằm trong «Chỗ còn hở». Cần chủ kho cho phép ghi vào kho ấy.
-3. **Tự gộp trong lõi** (4.2), với `default` vẫn là `medium`. Sau bước này chín mẫu đã là `low` tự gộp
-   được; mã sản phẩm chưa đổi.
+1. **Gỡ chặn ở `starter`** (4.1). Không đổi luật nào. **Xong:** PR 109, gộp ngày 2026-12-01.
+2. **Thử trên GitHub thật**, ở `design-ci-probe`. Chủ kho cho phép ngày 2026-12-01 (mục 9 điều 9), giới
+   hạn trong ba câu hỏi: tự gộp có bật được không; job `gate` có tắt được tự gộp không (câu đang nằm
+   trong «Chỗ còn hở» của nguyên tắc); và workflow của nhánh chính có chạy sau một lần gộp do
+   `GITHUB_TOKEN` bật không. Mọi thứ làm trên nhánh và pull request tạm, xoá sau khi đo. Câu thứ ba
+   quyết cách B của mục 4.2.
+3. **Tự gộp trong lõi** (4.2, cách A), với `default` vẫn là `medium`. Sau bước này chín mẫu đã là `low`
+   tự gộp được; mã sản phẩm chưa đổi.
 4. **Đổi mặc định** (4.3, 4.6, mục 5), cùng việc viết lại luật 2 và bảng người. Cần bước 3.
-5. **Thu `high`** (4.4). Cần bước 3.
-6. **Tầng nặng** (4.5): chờ chủ kho nói rõ.
+5. **Thu `high`** (4.4). Cần bước 3; làm song song với bước 4 được.
+6. **Tầng nặng** (4.5): không có bước nào trong plugin (mục 9 điều 8).
+7. **Đếm hai số đối trọng**, về sau: tỉ lệ đỏ trên nhánh chính sau gộp và tỉ lệ revert (mục 9 điều 1).
+   Không bước nào ở trên cần nó.
 
 ## 8. Chỗ còn hở sau thiết kế này
 
@@ -329,18 +342,43 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
 - **Không gì trong setup đo hai số đối trọng.** Nhánh chính đỏ sau gộp thì thấy ở `ci.yml`, nhưng không
   công cụ nào đếm.
 
-## 9. Điều chủ kho cần quyết
+## 9. Điều chủ kho quyết
 
-1. Viết lại luật 2 và bảng «Người xuất hiện ở đâu» như mục 3.
-2. Kho đang có đổi sang `default: low` khi nâng bản (mục 5), hay chỉ kho mới.
-3. Ai bật tự gộp: phiên trước rồi job sau (đề xuất), hay job ngay.
-4. Nhóm G3 của mục 4.4. Đề xuất: `conftest.py`, `tsconfig*.json`, `eslint.config.*`, `vitest.config.*`
-   theo hạng mặc định; `.coveragerc`, `.pre-commit-config.yaml`, `.gitleaks*` giữ `high`.
-5. `AGENTS.md` và `CLAUDE.md` giữ `high` (đề xuất), hay theo hạng mặc định.
-6. Cập nhật thư viện mức `minor` tự gộp.
-7. Agent soát pull request thành một cách siết, không còn chạy mặc định khi bật `github-agents`.
-8. E2E: điều khó chịu nằm ở `ui-floor` của kho được dựng, hay ở job `e2e` của kho repo-standards.
-9. Cho phép lượt thử ở `design-ci-probe` (mục 7, bước 2).
+Chủ kho chốt ngày 2026-12-01, theo khuyến nghị của phiên. Lý do ngắn của từng khuyến nghị đi kèm.
+
+| # | Câu hỏi | Chốt | Lý do |
+| --- | --- | --- | --- |
+| 1 | Viết lại luật 2 và bảng «Người xuất hiện ở đâu» như mục 3 | Có. Làm ở bước 4 | Ở kho một chủ, lần bấm gộp không bắt được lỗi (mục 3). Thêm việc đếm hai số đối trọng về sau (mục 7, bước 7) |
+| 2 | Kho đang có đổi sang `default: low` khi nâng bản | Có, kèm một dòng báo riêng (mục 5) | Pull request nâng bản đổi `governance/`, nên chủ kho gộp nó là quyết; hai mặc định song song giữ kho cũ ở chiều cũ |
+| 3 | Ai bật tự gộp | Phiên Claude trước (cách A); job (cách B) khi bước 2 cho phép | Cách A không gặp rủi ro `GITHUB_TOKEN` của mục 2.5; tường vẫn là `gate` ở cả hai cách |
+| 4 | Nhóm G3 | Tách đôi, như bảng ở mục 4.4 | Tệp tính năng hay chạm thì theo mặc định; tệp chỉ để làm cổng thì giữ `high`, gần như không tốn lần gọi người |
+| 5 | `AGENTS.md` và `CLAUDE.md` | Giữ `high` | Lời dặn máy là luật chơi, và hiếm khi đổi khi làm tính năng |
+| 6 | Thư viện mức `minor` tự gộp | Có; `major` là `medium` | `minor` không phá giao diện theo semver, và `check` chạy đủ bộ kiểm trên bản mới |
+| 7 | Agent soát pull request thành một cách siết | Có: khoá `review: agent` | Luật 6: thay đổi đã có `check` làm bằng chứng thì không trả token lần hai |
+| 8 | E2E trên CI | Plugin không đổi gì; e2e là cấu hình riêng của kho | Plugin không sinh job e2e nào. Xem dưới bảng |
+| 9 | Lượt thử ở `design-ci-probe` | Có, giới hạn như mục 7, bước 2 | Kho ấy dựng ra để thử; ba câu của nó quyết điều 3 |
+
+**Điều 8, gốc của e2e.** Chủ kho hỏi e2e trên GitHub Actions do plugin dựng hay do chính mình dựng.
+Đọc lịch sử git ở máy ngày 2026-12-01, không đổi gì ở kho nào:
+
+| Chỗ | Có từ | Ai dựng |
+| --- | --- | --- |
+| Job `e2e` và `e2e-db` trong `.github/workflows/ci.yml` của `onehub-inventory` | 2026-11-10 (`1b2ca35d`) và 2026-11-13 (`3f5c9cef`) | Chính kho ấy. Mẫu `ci.yml` của plugin không có job nào tên `e2e` |
+| Tầng nặng trong `ci.yml` của kho được dựng | 2026-11-18 (`efe1ba1`) | Plugin; chỉ có kiểm trình duyệt (`ui-floor`) khi kho bật lớp `design` |
+| Job `e2e` trong `test.yml` của repo-standards | 2026-11-04, khi nhập kit vào kho | Chính kho repo-standards; nó thử plugin trên 17 tổ hợp, không sinh ra ở kho nào |
+
+- `onehub-inventory` có `HEAVY_TARGETS` rỗng: hai job ấy chạy `make e2e` (Playwright) và `make ci-db`
+  (Postgres) theo cùng kiểu dùng lại lượt xanh của tầng nặng, nhưng viết riêng.
+- Hai commit mang tên chủ kho. Lời commit của `3f5c9cef` có câu «the owner approved this exact patch at
+  the scope gate», nên nhiều khả năng một phiên Claude viết nó; tên tác giả không phân biệt được, đúng chỗ
+  hở «Repo một chủ» của nguyên tắc.
+- Job `e2e` của repo-standards chạy 19 đến 26 phút trên PR 104, 106, 107, 109, và bỏ qua PR 108 (chỉ tài
+  liệu). PR 107 chỉ đổi hai tệp số bản mà vẫn chạy 19 phút: số bản là đầu vào của mọi tổ hợp. Đó là
+  workflow của chính kho này; đổi nó cần chủ kho cho phép theo `CLAUDE.md`, và không thuộc thiết kế này.
+
+Chốt: plugin không đổi gì về e2e. E2E của `onehub-inventory` là cấu hình riêng của kho ấy, đúng hướng
+«người chuyên nghiệp tự cấu hình». Muốn đổi nó (ví dụ hướng thứ hai của mục 4.5) thì làm trong kho ấy, và
+ghi vào kho ấy cần chủ kho cho phép trước. Chưa đo: e2e chiếm bao nhiêu trong thời gian CI của kho ấy.
 
 ## 10. Không làm
 
