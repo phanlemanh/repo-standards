@@ -162,7 +162,8 @@ def starter_called(root: Path) -> list[dict[str, Any]]:
                 "A change to " + ", ".join(walls),
                 "you edit it",
                 f"the session may not edit it ({SETTINGS})",
-                TEAM_SWITCH,
+                # No level writes such a line any more: the line is the switch, not the team level.
+                f"take its line out of {SETTINGS}",
                 f"{SETTINGS}: permissions.deny",
             )
         )

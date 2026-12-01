@@ -41,12 +41,29 @@ assert all(set(r) == keys for r in d['called']), d['called']
 any_row = [r for r in d['called'] if r['when'] == 'Any change merges']
 assert len(any_row) == 1 and '--level team' in any_row[0]['switch'], d['called']
 assert any_row[0]['you_do'] == 'merge' and any_row[0]['known'] is True, any_row
-walls = [r for r in d['called'] if '.github/workflows/' in r['when']]
-assert len(walls) == 1 and walls[0]['you_do'] == 'you edit it', d['called']
+# a new starter repository keeps the session from editing nothing: no row calls its user to edit
+assert not [r for r in d['called'] if r['you_do'] == 'you edit it'], d['called']
 assert any('ci.yml' in m['what'] or 'ci.yml' in m['keys'] for m in d['machine']), d['machine']
 assert len(d['next_level']) == 3, d['next_level']
 assert 'not_allowed' not in d, d
 " 2>&1) || miss "autonomy card: the starter card is wrong: $out"
+# A repository that keeps an edit wall of its own (an older starter repository, or a line its user
+# added) still sees it on the card, and the switch is the line itself, not the team level.
+acd_w="$TMP/acd-walls"; rm -rf "$acd_w"; cp -R "$acd_s" "$acd_w"
+python3 - "$acd_w/.claude/settings.json" <<'PY'
+import json, sys
+f = sys.argv[1]; d = json.load(open(f, encoding="utf-8"))
+d["permissions"]["deny"].append("Edit(./.github/workflows/**)")
+json.dump(d, open(f, "w", encoding="utf-8"), indent=2)
+PY
+out=$(acd_card "$acd_w" --json 2>&1 | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+walls = [r for r in d['called'] if '.github/workflows/' in r['when']]
+assert len(walls) == 1 and walls[0]['you_do'] == 'you edit it', d['called']
+assert '--level team' not in walls[0]['switch'], walls[0]
+assert '.claude/settings.json' in walls[0]['switch'], walls[0]
+" 2>&1) || miss "autonomy card: a starter repository with an edit wall of its own: $out"
 
 acd_keys=$(acd_card "$acd_s" --keys 2>&1 || true)
 out=$(printf '%s\n' "$acd_keys" | python3 -c "
