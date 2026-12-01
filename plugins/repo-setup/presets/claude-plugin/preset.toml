@@ -26,6 +26,7 @@ paths = [
   "tools/ledgers_split.py",
   "tools/ledgers_split_read.py",
   "tools/ledgers_ontology.py",
+  "tools/ledgers_glossary.py",
   ".claude/skills/ontology-add/**",
   ".claude/rules/ontology.md",
   ".claude/skills/wiki-ingest/**",

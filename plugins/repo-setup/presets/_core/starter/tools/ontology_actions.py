@@ -106,13 +106,13 @@ PY_TYPES = {
 def load_actions(root: Path) -> list[dict[str, Any]]:
     data = load_yaml_file(root / "ontology" / "actions.yaml") or {}
     items = data.get("actions") if isinstance(data, dict) else None
-    return [a for a in (items or []) if isinstance(a, dict)]
+    return [a for a in items if isinstance(a, dict)] if isinstance(items, list) else []
 
 
 def load_roles(root: Path) -> list[dict[str, Any]]:
     data = load_yaml_file(root / "ontology" / "roles.yaml") or {}
     items = data.get("roles") if isinstance(data, dict) else None
-    return [r for r in (items or []) if isinstance(r, dict)]
+    return [r for r in items if isinstance(r, dict)] if isinstance(items, list) else []
 
 
 def answering_actions(root: Path) -> list[dict[str, Any]]:
@@ -153,7 +153,7 @@ def action_entities(action: dict[str, Any]) -> list[str]:
 def load_relations(root: Path) -> list[dict[str, Any]]:
     data = load_yaml_file(root / "ontology" / "relations.yaml") or {}
     items = data.get("relations") if isinstance(data, dict) else None
-    return [r for r in (items or []) if isinstance(r, dict)]
+    return [r for r in items if isinstance(r, dict)] if isinstance(items, list) else []
 
 
 def _as_list(value: Any) -> list[Any]:

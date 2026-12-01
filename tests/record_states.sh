@@ -245,4 +245,32 @@ rs_lacks "a move a planned action makes is in the generated moves" "$rs_ts" 'by:
 rs_lacks "a planned action is given states to run in" "$rs_ts" 'pauseAgreement: ['
 rs_has "the other moves left the generated code" "$rs_ts" 'by: "endAgreement"'
 
+# 61k. a states block that names no property gets one message, about the block. Which enum property
+#      the moves set is not known until it names one, so no enum property is asked whether an action
+#      sets it; a property that is not an enum still is, and so is every property once the block
+#      names one, or when there is no block.
+rs_block=$'states:\n  property: status\n  initial: draft\n  draft: [draft]\n  moves:\n    - { from: draft, to: active, by: activateAgreement }\n    - { from: active, to: paused, by: pauseAgreement }\n    - { from: [active, paused], to: ended, by: endAgreement }\n'
+rs_unset="Agreement: no create or update action sets"
+rs_one() { # <what> <the block written instead> <the message about the block>
+  rm -rf "$rs.one" && cp -R "$rs" "$rs.one"
+  mk_sub "$rs.one/ontology/$rs_ent" "$rs_block" "$2"
+  rs_e=$(mk_errs "$rs.one") || true
+  rs_has "$1: the block is not refused" "$rs_e" "$3"
+  rs_lacks "$1: the state property is asked for as well" "$rs_e" "$rs_unset status"
+}
+rs_one "an empty states block" $'states:\n' "states must be a mapping with property, initial and moves"
+rs_one "states: {}" $'states: {}\n' "states.property: name the enum property that holds the state"
+rs_one "states: []" $'states: []\n' "states must be a mapping with property, initial and moves"
+rs_one "a states block with no property" $'states:\n  initial: draft\n' "states.property: name the enum property that holds the state"
+# What is missing for real is still said.
+mk_sub "$rs.one/ontology/$rs_ent" $'  title: { type: string, required: true }\n' $'  title: { type: string, required: true }\n  note: { type: text }\n'
+rs_has "a property that is not an enum is not asked for beside a block with no property" "$(mk_errs "$rs.one" || true)" "$rs_unset note"
+rm -rf "$rs.one" && cp -R "$rs" "$rs.one"
+mk_sub "$rs.one/ontology/$rs_ent" $'  title: { type: string, required: true }\n' $'  title: { type: string, required: true }\n  tier: { type: enum, values: [basic, gold] }\n'
+rs_has "an enum property the states do not hold is not asked for" "$(mk_errs "$rs.one" || true)" "$rs_unset tier"
+mk_sub "$rs.one/ontology/$rs_ent" $'  property: status\n' $'  property: phase\n'
+rs_has "the state property is not asked for when the block names another one" "$(mk_errs "$rs.one" || true)" "$rs_unset tier, status"
+mk_sub "$rs.one/ontology/$rs_ent" "${rs_block/property: status/property: phase}" ''
+rs_has "the state property is not asked for when there is no block" "$(mk_errs "$rs.one" || true)" "$rs_unset tier, status"
+
 echo "ok  the states of a record (or misses reported above)"

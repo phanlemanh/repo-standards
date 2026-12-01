@@ -206,4 +206,17 @@ EOF
 ps_paths=$( cd "$ps_api" && python3 tools/openapi_gen.py >/dev/null 2>&1 && json '" ".join(p + "=" + ",".join(v["post"]["x-roles"]) for p, v in sorted(d["paths"].items()) if "post" in v)' < contracts/openapi.json ) || true
 [ "$ps_paths" = "/v1/actions/listItems=staff" ] || miss "planned and scope: the HTTP contract should have one action, listItems for staff, and has: $ps_paths"
 
+# 60g. the autonomy card counts the actions an agent can run: those the generated code runs from.
+#      A planned action has no code, so it is neither an action an agent confirms nor one it may not
+#      run. The model of 60a has four live actions and four planned ones, all with agent unset.
+ps_card() { python3 "$1/tools/autonomy_card.py" --root "$1" --json | json '"\n".join(r["when"] for r in d["called"]) + "\n" + "\n".join(i["what"] for i in d.get("not_allowed", []))'; }
+ps_c=$(ps_card "$ps") || ps_c="the card gave no answer"
+ps_has "the card counts planned actions as actions an agent may not run" "$ps_c" "run 4 product actions: agent is forbidden (or not set)"
+rm -rf "$ps.card" && cp -R "$ps" "$ps.card"
+mk_sub "$ps.card/ontology/actions.yaml" $'    status: live\n' $'    status: live\n    agent: confirm\n'
+mk_sub "$ps.card/ontology/actions.yaml" $'    kind: update\n    status: planned\n' $'    kind: update\n    status: planned\n    agent: confirm\n'
+ps_c=$(ps_card "$ps.card") || ps_c="the card gave no answer"
+ps_has "the card counts a planned action as one an agent confirms" "$ps_c" "An agent runs one of 1 product actions marked confirm"
+ps_has "the card counts planned actions as actions an agent may not run" "$ps_c" "run 3 product actions: agent is forbidden (or not set)"
+
 echo "ok  planned actions and scope read in full (or misses reported above)"

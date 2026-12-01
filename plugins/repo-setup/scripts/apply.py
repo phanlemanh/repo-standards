@@ -117,6 +117,7 @@ from apply_plan import (  # noqa: E402, F401
     PLUGIN_VERSIONING,
     preset_chain,
     PRESETS_DIR,
+    recorded_choice_problems,
     render,
     render_variables,
     REQUIRED_VARS,
@@ -130,14 +131,27 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+# A record this release cannot read stops the run: read as empty, the repository would be taken
+# for one with none of its layers, and given every sample of them (see late_sample in main).
+RECORD_FIX = (
+    "Nothing was changed. Put back what the last run wrote there (git log -p -- "
+    f"{MANIFEST_NAME}), or the name this release gives the same thing, and run again."
+)
+
+
 def load_manifest(target: Path) -> dict:
+    """The record of the last run, or {} when there is none. ValueError when it is not a JSON
+    object."""
     f = target / MANIFEST_NAME
-    if f.exists():
-        try:
-            return json.loads(f.read_text())
-        except json.JSONDecodeError:
-            return {}
-    return {}
+    if not f.exists():
+        return {}
+    try:
+        data = json.loads(f.read_text())
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{MANIFEST_NAME} is not JSON ({exc})") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"{MANIFEST_NAME} is not a JSON object")
+    return data
 
 
 def merge_lines(current: bytes, template: bytes) -> bytes | None:
@@ -256,7 +270,14 @@ def main(argv: list[str] | None = None) -> int:
 
     target = Path(args.target).resolve()
     target.mkdir(parents=True, exist_ok=True)
-    previous = load_manifest(target)
+    try:
+        previous = load_manifest(target)
+    except ValueError as exc:
+        ap.error(f"{exc}. {RECORD_FIX}")
+    problems = recorded_choice_problems(previous)
+    if problems:
+        ap.error(f"{MANIFEST_NAME} records what this release cannot read: "
+                 f"{'; '.join(problems)}. {RECORD_FIX}")
 
     preset = args.preset or previous.get("preset")
     if not preset:
@@ -369,8 +390,9 @@ def main(argv: list[str] | None = None) -> int:
     if prev_hashes and previous.get("preset"):
         try:
             had = planned_files(choices_from_manifest(previous), variables, adopt=adopt)
-        except (KeyError, ValueError):
-            had = {}
+        except KeyError as exc:  # a template of a layer it had needs a variable it no longer has
+            print(f"Template error in the layers {MANIFEST_NAME} records: {exc}", file=sys.stderr)
+            return 2
         late_sample = {k for k in had if k not in prev_hashes and matches(k, meta["sample"])}
     prev_version = str(previous.get("version", plugin_version()))
     now = plugin_version()

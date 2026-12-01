@@ -279,10 +279,14 @@ rc=0; ob_status "$ob_badtoml" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || miss "o
 ob_tty() { # <line>[<TAB><line>...] -- <command...>
   local typed="$1"; shift; [ "$1" = "--" ] && shift
   python3 - "$typed" "$@" <<'PY'
-import os, pty, sys, time
+import os, pty, signal, sys, time
 typed, argv = sys.argv[1].split("\t"), sys.argv[2:]
 pid, fd = pty.fork()
 if pid == 0:
+    # A background job of a shell without job control starts with SIGINT ignored, and exec keeps
+    # that: the ^C typed below would then never stop the program. A terminal of its own, as here,
+    # delivers it.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     os.execvp(argv[0], argv)
 out, seen, answers = b"", b"", list(typed)
 while True:
@@ -360,6 +364,22 @@ ob_reset; rc=0; ob_tty '' -- sh -c "$(ob_tool "$ob_b" secrets)" >/dev/null 2>&1 
 [ "$rc" = 1 ] && [ ! -e "$OB_STDIN.PERSON2" ] || miss "outside: an empty answer stored something or did not exit 1 ($rc)"
 ob_reset; rc=0; ob_tty '^C' -- sh -c "$(ob_tool "$ob_b" secrets)" >/dev/null 2>&1 || rc=$?
 [ "$rc" != 0 ] && [ ! -e "$OB_STDIN.PERSON2" ] || miss "outside: Ctrl-C at the prompt stored something or exited 0 ($rc)"
+# Ctrl-C reaches the program also where SIGINT is ignored: the suite run as a background job of a
+# shell without job control (`bash tests/run.sh &`). It used to wait there for ever.
+export -f ob_tty
+ob_ign=$(python3 - <<'PY'
+import os, signal, subprocess
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+script = """ob_tty '^C' -- python3 -c 'input("say:")'; echo "exit=$?" """
+p = subprocess.Popen(["bash", "-c", script], stdout=subprocess.PIPE, text=True, start_new_session=True)
+try:
+    print(p.communicate(timeout=30)[0].strip().splitlines()[-1])
+except subprocess.TimeoutExpired:
+    os.killpg(p.pid, signal.SIGKILL)
+    print("still waiting after 30 seconds")
+PY
+)
+case "$ob_ign" in exit=0|"still waiting"*|"") miss "outside: Ctrl-C under an ignored SIGINT did not stop the program: $ob_ign" ;; esac
 
 # 52g. github_setup --check: says whether a run would change anything, and writes nothing.
 # A stand-in gh keeps the state of one repository, acme/sample, in $OB_GH: what --apply writes

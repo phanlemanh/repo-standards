@@ -40,6 +40,7 @@ from ontology_actions import (
     load_roles,
     own_roles,
 )
+from repo_ontology import YamlError, load_yaml_file
 
 DECIDED_BY = "'never' needs decided_by: the person who decided, never the agent that wrote the file"
 NOT_REACHED = "give later: <where>, never: <reason> with decided_by, or import: true"
@@ -47,11 +48,19 @@ NOT_REACHED = "give later: <where>, never: <reason> with decided_by, or import: 
 
 def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any) -> None:
     """Report problems through error(path, msg) / warn(path, msg)."""
+    if not _lint_lists(root, error):
+        return  # a file that is not YAML: the checks below read it
     roles = load_roles(root)
     role_names = [str(r.get("name")) for r in roles]
     rpath = "ontology/roles.yaml"
     for r in roles:
-        for parent in r.get("inherits") or []:
+        if not r.get("name"):
+            error(rpath, "each role needs a name")
+        parents = r.get("inherits") or []
+        if not isinstance(parents, list):
+            error(rpath, f"role '{r.get('name')}': inherits must be a list of role names")
+            parents = []
+        for parent in parents:
             if parent not in role_names:
                 error(rpath, f"role '{r.get('name')}' inherits unknown role '{parent}'")
     if len(set(role_names)) != len(role_names):
@@ -74,9 +83,9 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
             error(apath, f"{label}: entity must be the name of one entity")
         elif entity and entity not in entities:
             error(apath, f"{label}: entity '{entity}' not found")
-        if a.get("kind", "command") not in KINDS:
+        if not _is_one_of(a.get("kind", "command"), KINDS):
             error(apath, f"{label}: kind must be one of {', '.join(sorted(KINDS))}")
-        if a.get("agent", "forbidden") not in AGENT_MODES:
+        if not _is_one_of(a.get("agent", "forbidden"), AGENT_MODES):
             error(apath, f"{label}: agent must be one of {', '.join(sorted(AGENT_MODES))}")
         granted = action_roles(a)
         if a.get("agent", "forbidden") == "forbidden" and "agent" in granted:
@@ -88,8 +97,9 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
         out = str(a.get("output") or "").removesuffix("[]")
         if out and out not in entities:
             error(apath, f"{label}: output '{a.get('output')}' is not an entity")
-        for role in a.get("roles") or []:
-            if role_names and role not in role_names:
+        listed = a.get("roles") or []  # one name alone is a list of one, as in action_roles
+        for role in listed if isinstance(listed, (list, dict)) else [listed]:
+            if role_names and str(role) not in role_names:
                 error(apath, f"{label}: role '{role}' is not in ontology/roles.yaml")
         _lint_status_and_scope(a, label, role_names, error)
         if not granted:
@@ -97,10 +107,18 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
         exposed = a.get("agent") in ("allowed", "confirm") and "agent" in role_names
         if exposed and not _role_allows("agent", granted, roles):
             warn(apath, f"{label}: exposed to agents but role 'agent' may not run it")
-        for field, spec in (a.get("input") or {}).items():
-            if not isinstance(spec, dict) or spec.get("type") not in {*JSON_TYPES, "enum", "ref"}:
+        inputs = a.get("input") or {}
+        if not isinstance(inputs, dict):
+            error(apath, f"{label}: input must be a mapping of field -> {{type: ...}}")
+            inputs = {}
+        if not all(isinstance(field, str) for field in inputs):
+            error(apath, f"{label}: input field names must be text: quote them or rename them")
+        for field, spec in inputs.items():
+            if not isinstance(spec, dict) or not _is_one_of(
+                spec.get("type"), {*JSON_TYPES, "enum", "ref"}
+            ):
                 error(apath, f"{label}: input '{field}' needs a valid type")
-            elif spec["type"] == "ref" and spec.get("target") not in entities:
+            elif spec["type"] == "ref" and not _is_one_of(spec.get("target"), entities):
                 error(
                     apath, f"{label}: input '{field}' ref target '{spec.get('target')}' not found"
                 )
@@ -110,6 +128,29 @@ def lint(root: Path, entities: dict[str, dict[str, Any]], error: Any, warn: Any)
     lint_relations(root, entities, error, warn)
     lint_properties(root, entities, error, warn)
     lint_states(root, entities, error, warn)
+
+
+def _is_one_of(value: Any, allowed: Any) -> bool:
+    """`value` is one of `allowed`; a list or a mapping written there is not (nor does it stop
+    the check)."""
+    return isinstance(value, str) and value in allowed
+
+
+def _lint_lists(root: Path, error: Any) -> bool:
+    """actions.yaml, roles.yaml and relations.yaml each hold one list under their own key.
+    False when one is not YAML."""
+    readable = True
+    for key in ("actions", "roles", "relations"):
+        try:
+            data = load_yaml_file(root / "ontology" / f"{key}.yaml")
+        except YamlError as exc:
+            error(f"ontology/{key}.yaml", f"invalid YAML: {exc}")
+            readable = False
+            continue
+        if data is None or (isinstance(data, dict) and isinstance(data.get(key) or [], list)):
+            continue
+        error(f"ontology/{key}.yaml", f"{key} must be a list: {key}: [...]")
+    return readable
 
 
 def _lint_status_and_scope(
@@ -390,7 +431,8 @@ def lint_properties(root: Path, entities: dict[str, dict[str, Any]], error: Any,
         if explicit and not action_entities(a):
             error(apath, f"{label}: sets needs entity: the thing whose properties it sets")
             continue
-        names = a["sets"] if explicit else list(a.get("input") or {})
+        inputs = a.get("input") or {}
+        names = a["sets"] if explicit else list(inputs if isinstance(inputs, dict) else {})
         for ent in action_entities(a):
             if kind in ("create", "update"):
                 written.add(ent)
@@ -413,8 +455,8 @@ def lint_properties(root: Path, entities: dict[str, dict[str, Any]], error: Any,
         life = data.get("lifecycle")
         if name not in written or (isinstance(life, dict) and "via" in life):
             continue
-        held = (entity_states(data) or {}).get("property")  # the moves set it (lint_states)
-        missing = [p for p in props if p not in setters and p not in recorded and p != held]
+        answered = {*setters, *recorded, *_held_by_moves(data, props)}
+        missing = [str(p) for p in props if p not in answered]
         if missing:
             error(
                 path,
@@ -425,6 +467,18 @@ def lint_properties(root: Path, entities: dict[str, dict[str, Any]], error: Any,
                 "later: {<property>: <where it is planned>} or "
                 "never: {<property>: {reason: <why>, decided_by: <the person who decided>}}",
             )
+
+
+def _held_by_moves(data: dict[str, Any], props: dict[str, Any]) -> set[str]:
+    """The properties the moves of the entity's `states` block set, so no action needs to. A block
+    that names no property may mean any enum property: none is asked for until it names one (and
+    lint_states says the block is wrong, so the model is red meanwhile)."""
+    if "states" not in data:
+        return set()
+    named = (entity_states(data) or {}).get("property")
+    if named:
+        return {named}
+    return {str(p) for p, s in props.items() if isinstance(s, dict) and s.get("type") == "enum"}
 
 
 def _lint_not_set(
@@ -707,7 +761,7 @@ def _lint_action_states(
 
 
 def _role_allows(role: str, allowed: list[str], roles: list[dict[str, Any]]) -> bool:
-    inherits = {str(r.get("name")): list(r.get("inherits") or []) for r in roles}
+    inherits = {str(r.get("name")): _as_list(r.get("inherits")) for r in roles}
     todo, seen = [role], set()
     while todo:
         current = todo.pop()

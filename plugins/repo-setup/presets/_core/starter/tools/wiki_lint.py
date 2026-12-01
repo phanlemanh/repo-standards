@@ -88,6 +88,29 @@ def filename_regex(spec: str) -> re.Pattern[str]:
 
 
 def check_ontology(root: Path, rep: Report) -> dict[str, dict[str, Any]]:
+    entities = check_model(root, rep)
+    if not (root / "ontology").is_dir():
+        return entities
+    glossary = root / "ontology" / "glossary.md"
+    gtext = glossary.read_text(encoding="utf-8") if glossary.exists() else ""
+    if not glossary.exists():
+        rep.error("ontology/glossary.md", "missing glossary")
+    for name in entities:
+        if not re.search(rf"\b{re.escape(name)}\b", gtext):
+            rep.warn("ontology/glossary.md", f"entity '{name}' is not defined in the glossary")
+    return entities
+
+
+def _is_one_of(value: Any, known: Any) -> bool:
+    """`value` is one of `known`; a list or a mapping written there is not (nor does it stop the
+    check)."""
+    return isinstance(value, str) and value in known
+
+
+def check_model(root: Path, rep: Report) -> dict[str, dict[str, Any]]:
+    """The model alone: entities, relations, actions and roles, not the glossary (which `make
+    derived` may draw after the code). tools/ontology_codegen.py writes code only when this finds
+    no error."""
     entities: dict[str, dict[str, Any]] = {}
     folder = root / "ontology" / "entities"
     if not (root / "ontology").is_dir():
@@ -117,11 +140,14 @@ def check_ontology(root: Path, rep: Report) -> dict[str, dict[str, Any]]:
             rep.error(path, "properties must be a mapping of name -> {type: ...}")
             props = {}
         for pname, spec in props.items():
+            if not isinstance(pname, str):
+                rep.error(path, f"property names must be text: quote '{pname}' or rename it")
+                continue
             if not isinstance(spec, dict):
                 rep.error(path, f"property '{pname}' must be a mapping like {{type: string}}")
                 continue
             ptype = spec.get("type")
-            if ptype not in PROPERTY_TYPES:
+            if not isinstance(ptype, str) or ptype not in PROPERTY_TYPES:
                 rep.error(
                     path,
                     f"property '{pname}': unknown type '{ptype}' "
@@ -129,12 +155,20 @@ def check_ontology(root: Path, rep: Report) -> dict[str, dict[str, Any]]:
                 )
             if ptype == "enum" and not (isinstance(spec.get("values"), list) and spec["values"]):
                 rep.error(path, f"property '{pname}': enum needs values: [...]")
-            if ptype == "ref" and spec.get("target") not in entities:
+            if ptype == "ref" and not _is_one_of(spec.get("target"), entities):
                 rep.error(path, f"property '{pname}': ref target '{spec.get('target')}' not found")
-        for sub, sspec in (data.get("subtypes") or {}).items():
+        subtypes = data.get("subtypes") or {}
+        if not isinstance(subtypes, dict):
+            rep.error(path, "subtypes must be a mapping of name -> {description: ..., rule: ...}")
+            subtypes = {}
+        for sub, sspec in subtypes.items():
             if not isinstance(sspec, dict) or not sspec.get("description"):
                 rep.warn(path, f"subtype '{sub}' should have a description")
-        for rule in data.get("rules") or []:
+        rules = data.get("rules") or []
+        if not isinstance(rules, list):
+            rep.error(path, "rules must be a list of {id: ..., description: ...}")
+            rules = []
+        for rule in rules:
             if isinstance(rule, dict):
                 target = rule.get("implemented_in")
                 if target and not (root / str(target)).exists():
@@ -143,29 +177,25 @@ def check_ontology(root: Path, rep: Report) -> dict[str, dict[str, Any]]:
         if wiki and not (root / str(wiki)).exists():
             rep.warn(path, f"wiki page '{wiki}' does not exist yet")
 
-    relations = load_yaml_file(root / "ontology" / "relations.yaml") or {}
-    for r in relations.get("relations") or [] if isinstance(relations, dict) else []:
+    try:
+        relations = load_yaml_file(root / "ontology" / "relations.yaml") or {}
+    except YamlError:  # ontology_checks.py says so
+        relations = {}
+    listed = relations.get("relations") if isinstance(relations, dict) else None
+    for r in listed if isinstance(listed, list) else []:  # another shape: ontology_checks.py
         if not isinstance(r, dict):
             rep.error("ontology/relations.yaml", "each relation must be a mapping")
             continue
         label = f"{r.get('from')} -{r.get('name')}-> {r.get('to')}"
         for end in ("from", "to"):
-            if r.get(end) not in entities:
+            if not _is_one_of(r.get(end), entities):
                 rep.error("ontology/relations.yaml", f"{label}: '{r.get(end)}' is not an entity")
-        if r.get("cardinality") and r.get("cardinality") not in CARDINALITIES:
+        if r.get("cardinality") and not _is_one_of(r.get("cardinality"), CARDINALITIES):
             rep.error(
                 "ontology/relations.yaml", f"{label}: unknown cardinality '{r.get('cardinality')}'"
             )
 
     ontology_actions.lint(root, entities, rep.error, rep.warn)
-
-    glossary = root / "ontology" / "glossary.md"
-    gtext = glossary.read_text(encoding="utf-8") if glossary.exists() else ""
-    if not glossary.exists():
-        rep.error("ontology/glossary.md", "missing glossary")
-    for name in entities:
-        if not re.search(rf"\b{re.escape(name)}\b", gtext):
-            rep.warn("ontology/glossary.md", f"entity '{name}' is not defined in the glossary")
     return entities
 
 

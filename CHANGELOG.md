@@ -2,6 +2,154 @@
 
 ## Unreleased
 
+### The glossary of the ledgers has a file of its own
+
+`tools/ledgers.py` had 794 lines, six short of the 800 lines a file that every repository is given
+(the check of section 59a). The glossary part of it (the terms of `ontology/glossary/`, drawing
+`ontology/glossary.md` from them, and checking them) moved to a new file,
+`tools/ledgers_glossary.py`, and `tools/ledgers.py` has 731 lines. Nothing it does changed:
+`python3 tools/ledgers.py draw`, `check` and `add-term` are where they were, and every name the
+glossary had is still read on `ledgers` (`ledgers.Term`, `ledgers.GLOSSARY_DIR`), so the other
+ledger tools and a repository's own code find them there. A plugin marketplace, which keeps no
+glossary, is not given the new file.
+
+What breaks on upgrade (tried on repositories set up by the release before, with `--base-from`):
+
+- **A repository that did not change `tools/ledgers.py`:** nothing. The upgrade lays
+  `tools/ledgers_glossary.py` and replaces `tools/ledgers.py`, and the glossary is drawn as before.
+- **One that changed `tools/ledgers.py` outside the glossary** (the log, the index, the shapes):
+  the two are merged, with its change kept.
+- **One that changed the glossary part of `tools/ledgers.py`:** the upgrade marks the file where the
+  two sides meet and ends with 1, as for any file both sides changed. The file does not load until
+  the markers are gone, so `make derived` and `make check` are red until a person chooses. Keeping
+  the repository's own file whole is one valid choice: its glossary code is then the one that runs,
+  and `tools/ledgers_glossary.py` lies unused. Taking the new file and moving the change into
+  `tools/ledgers_glossary.py` is the other.
+
+### A states block that names no property gets one message
+
+An entity that writes `states:` empty, `states: {}`, `states: []` or a block with no `property` got
+the message about the block, and a second one: "no create or update action sets status", with
+advice to put the state property under `not_set`, which is the wrong fix. Until the block names its
+property, the check cannot know which enum property the moves set, so it now asks no enum property
+of that entity whether an action sets it. The model is still red, by the message about the block;
+once the block names a property, every other property is asked again.
+
+What breaks on upgrade:
+
+- **A model that passes the check today:** nothing.
+- **A states block that names no property:** one error fewer per enum property of the entity. A
+  property that is not an enum is asked as before, and so is every property of an entity whose
+  block names one (even one it does not have) or that has no block.
+
+### The autonomy card counts only the actions an agent can run
+
+`tools/autonomy_card.py` counted every action of `ontology/actions.yaml` in "An agent runs one of N
+product actions marked confirm" and "run N product actions: agent is forbidden", also an action
+with `status: planned`, which the generated code leaves out of `ACTIONS` and nobody can run. It now
+counts what the code runs from (`ontology_actions.built_actions`). A repository that keeps its own
+copy of `tools/ontology_actions.py` from before `status: planned` has every action counted, as
+before.
+
+What breaks on upgrade:
+
+- **A table of actions with no `status: planned`:** nothing; the card is the same.
+- **One with planned actions:** the two counts on the card drop by the planned actions. Planned
+  actions are not listed on the card; `tools/wiki_lint.py` names each one on every run.
+
+### A record of the last run that this release cannot read stops the run
+
+`scripts/apply.py` reads `.repo-setup.json` to know which layers a repository already has, and lays
+a sample file only with its layer (the rule of "Sample code is laid when its layer arrives"). Three
+ways of reading that record went wrong in silence:
+
+- **A preset, archetype or deploy target this release does not know** (renamed, or mistyped by
+  hand), with the right name given on the command line (`--preset ts-node` over
+  `preset: old-stack`): that unit gave no files to what the run took the repository to have, so a
+  sample file of that unit missing from the record (one a later release added) was laid. Measured
+  on the release before this change: `src/index.ts` of ts-node and `src/modules/sales/index.ts` of
+  modular-monolith were laid; the samples of the layers the record names rightly (such as
+  `src/example/data.ts` of design) were left out, as they should. Without the right name on the
+  command line, the run already stopped ("Unknown preset", "unknown archetype").
+- **A level other than `starter` or `team`** was swallowed where the samples are decided, and the
+  run then stopped with a traceback, after it had written files.
+- **A `.repo-setup.json` that is not JSON** was read as no record: the repository was taken for a
+  new one. `capabilities: null` stopped the run with a traceback, and `capabilities: "design"` was
+  read letter by letter.
+
+Each now stops the run before anything is written, exits 2, and names the key and the value
+(`.repo-setup.json records what this release cannot read: preset 'old-stack' is not one of: ...`).
+A template of a layer the repository had that needs a variable it no longer has is a "Template
+error", as it is for the layers it has now; it used to be read as no layers too. No combination of
+this release's presets reaches that.
+
+What breaks on upgrade:
+
+- **A repository whose `.repo-setup.json` is as the plugin wrote it:** nothing.
+- **One whose record holds a name this release does not know, or is not JSON:** the upgrade stops
+  with exit 2 and the message above. Put back what the last run wrote (`git log -p --
+  .repo-setup.json`), or the name this release gives the same thing, and run again.
+- **A record with a wrong name, run with the right one on the command line** (`--preset react-vite`
+  over `preset: old-stack`, `--archetype none` over an unknown archetype): it ran before, and now
+  stops with exit 2 and asks for the record to be fixed. The command line is not taken in place of
+  the record, because the record is what says which layers, and so which samples, the repository
+  already had.
+
+### The tests finish when they run in the background
+
+`bash tests/run.sh &`, or any run from a shell without job control, hung for hours in section 52:
+such a shell starts a background job with SIGINT ignored, `exec` keeps that, and the Ctrl-C the
+test types at a prompt never stopped the program under test. The test's own terminal now starts
+the program with SIGINT as it should be. A check in section 52 runs the same Ctrl-C under an
+ignored SIGINT and fails after 30 seconds instead of waiting. Tests only: nothing a repository gets
+changes.
+
+### No model the check refuses ends the code generator in a traceback
+
+The rest of the family the entry below began. A model written in a shape the tools do not expect
+stopped the code generator (`tools/ontology_codegen.py`), the model check (`tools/wiki_lint.py`) or
+both with a traceback: some sixty shapes were tried, and twenty-six of them stopped one tool or
+both.
+
+- **The generator** writes code from a model the check refuses whenever what is wrong does not stop
+  it, as before. When it does stop it (an input field that is not a mapping, an action or a role
+  with no name, `properties` that is not a mapping, an entity or actions file that is not YAML, and
+  every other shape listed below), it now prints what the check says about the model, writes
+  nothing and exits 1. On a model the check accepts, a fault in the generator still ends in its
+  traceback: it is not read as a fault of the model. The check it asks is the model alone
+  (`check_model` in `tools/wiki_lint.py`), not the glossary, which `make derived` may draw after the
+  code. `tools/wiki_lint.py` is loaded only then: a copy of it that does not load (conflict markers
+  left by an upgrade, a repository's own copy that is broken) does not stop `make gen` on a model
+  the generator can read.
+- **A subtype written as a word** (`subtypes: { Big: x }`) is a warning in the check, so the model
+  is accepted; the generator stopped on it. It now writes the code, with no predicate for it.
+- **The check** no longer stops on: `input` that is a list or a word, an input field named by a
+  number, `roles: 3`, `kind` or `agent` written as a list, `actions` or `relations` that is not a
+  list, a property named by a number, a property `type` or a ref `target` written as a list,
+  `subtypes` or `rules` that is not a list or a mapping as needed, `inherits: 3`, a relation whose
+  `from`, `to` or `cardinality` is a list, and an actions, roles or relations file that is not
+  YAML. Each now gets a message, and the rest of the model is still read where it can be.
+- **New messages:** "input must be a mapping of field -> {type: ...}", "input field names must be
+  text", "property names must be text", "actions must be a list" (also for roles and relations),
+  "each role needs a name", "inherits must be a list of role names", "subtypes must be a mapping",
+  "rules must be a list", and "invalid YAML" for the three files of the action table. The two
+  about names given as numbers (`3:`) come only where PyYAML is installed: without it, the reader
+  of `tools/repo_ontology.py` reads `3:` as the text "3", a name like any, and neither tool stops.
+
+What breaks on upgrade:
+
+- **A model that passes the check today:** nothing, with the exceptions below. Its generated code
+  is the same byte for byte (compared on the sample models of react-vite, ts-node and python, with
+  and without the agent tier).
+- **Red now, quiet before:** `actions:` written as a mapping (`actions: { placeOrder: ... }`) and a
+  role with no `name`. Until now the first was read as no actions at all, and the second showed as
+  "role 'staff' is not in ontology/roles.yaml" on every action.
+- **Quiet now, red before:** `roles: staff` on an action (one name, not a list). The check read it
+  letter by letter and refused `s`, `t`, `a`; the generated code has always read it as `[staff]`,
+  and the check now does too.
+- **`make gen` on a model the generator cannot read** exits 1 with the check's messages instead of a
+  traceback. Nothing is written in either case.
+
 ### A model in an unexpected shape gets a message, not a traceback
 
 Two faults older than the changes above, found while they were reviewed.
