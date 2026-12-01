@@ -50,16 +50,21 @@ bốn khoá này, thoát 0 khi có câu trả lời và 2 khi gọi sai.
 Bài kiểm: 49h chạy `ui_select.mjs` với các bản thay thế của `affected.mjs`; 51d ghim rằng bốn khoá ở
 bảng trên là đúng những khoá `ui_select.mjs` đọc.
 
-## 3. Tên ô CI: `check` và `gate`
+## 3. Tên ô CI: `check`, `autonomy` và `gate`
 
 **Bên định nghĩa:** kho này. **Va tên với:** delivery-loop (ô của kit cũng tên `gate`).
 
 - `check`: job tổng của `ci.yml` ở mọi preset, đứng cho mọi tầng. Luôn là của setup.
-- `gate`: job của `pr-pipeline.yml`, chỉ có khi kho cài lớp `github-agents`. Ở kho không có lớp đó,
-  tên này là của kho, và `governance/autonomy.yaml` nhận nó làm `proof.check` hay dưới
-  `required_checks` (51a).
+- `autonomy`: job giữ hạng của `.github/workflows/autonomy-gate.yml`, có ở mọi kho bậc `team` từ
+  0.11.1. Là của setup.
+- `gate`: từ 0.11.1 là của kho, có lớp `github-agents` hay không: `governance/autonomy.yaml` nhận nó
+  làm `proof.check` hay dưới `required_checks` (51a). Trước 0.11.1 nó là job của `pr-pipeline.yml`;
+  một `pr-pipeline.yml` cũ còn job ấy thì tên vẫn là của setup cho tới khi kho nâng bản.
 
-Bài kiểm: 51a; 51e ghim tên hai job trong các tệp workflow.
+Vì sao không đặt job của setup tên `gate`: ngày 2026-12-01, khi đưa job ấy vào lõi bậc `team`, tên
+`gate` sẽ va với ô của kit ở mọi kho bậc `team`, không chỉ kho có `github-agents`.
+
+Bài kiểm: 51a; 51e ghim tên các job trong các tệp workflow; 64.
 
 ## 4. `_acceptance/**` và `LO-TRINH.html` không phải đầu vào của tầng nặng
 

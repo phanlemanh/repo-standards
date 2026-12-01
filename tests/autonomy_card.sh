@@ -463,13 +463,16 @@ c = json.load(sys.stdin)['card']
 assert c['why'] == 'no machine proof yet' and 'proof.check' in c['switch'], c
 " 2>&1) || miss "autonomy card: a valid policy without a proof lost its words: $out"
 
-# 54j. final review, Important 4: "merge once the checks are green" is said only where the agent
-#      pipeline (github-agents) can merge; without it, or when the record cannot say, no merge is claimed
+# 54j. final review, Important 4, and 0.11.1 (64): "merge once the checks are green" is said where
+#      something turns auto-merge on: the agent pipeline, or a session in a repository with the gate
+#      workflow, which says so. Where neither is, or where the record cannot say and the gate
+#      workflow is missing, no merge is claimed
 acd_merge_lines() { python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
 print(' | '.join(m['what'] for m in d['machine'] if 'merge' in m['what'] and 'an agent on GitHub' not in m['what']))
 "; }
+acd_session='merge once the checks are green, by auto-merge, which a session turns on for the pull requests it opens'
 acd_ml=$(acd_merge_lines <<<"$acd_tj")
 case "$acd_ml" in *"changes to "*" merge once the checks are green"*) ;; *) miss "autonomy card: with github-agents the low merge wording is gone: $acd_ml" ;; esac
 case "$acd_ml" in *"nothing merges it for you"*) miss "autonomy card: with github-agents the card says nothing merges: $acd_ml" ;; esac
@@ -477,14 +480,22 @@ acd_na="$TMP/acd-noagents"; rm -rf "$acd_na"; mkdir -p "$acd_na"; git -C "$acd_n
 python3 "$S/apply.py" --target "$acd_na" --preset python --level team --var project_name=A --var description=x --var owner=acme >/dev/null
 acd_naj=$(acd_tcard "$acd_na" --json || true)
 acd_ml=$(acd_merge_lines <<<"$acd_naj")
-case "$acd_ml" in *"once the checks are green; nothing merges it for you"*) ;; *) miss "autonomy card: without github-agents the card does not say nothing merges it: $acd_ml" ;; esac
-case "$acd_ml" in *" merge once the checks"*) miss "autonomy card: without github-agents a machine item claims the merge: $acd_ml" ;; esac
-out=$(python3 -c "
+case "$acd_ml" in *"changes to "*"$acd_session"*) ;; *) miss "autonomy card: with the gate workflow the card does not say who turns auto-merge on: $acd_ml" ;; esac
+case "$acd_ml" in *"nothing merges it for you"*) miss "autonomy card: with the gate workflow the card says nothing merges: $acd_ml" ;; esac
+acd_no_unknown() { python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
 assert not [r for r in d['called'] if r['known'] is False and r['when'].startswith('A pull request that needs no person')], d['called']
-" <<<"$acd_naj" 2>&1) || miss "autonomy card: a known record gives an unknown merge row: $out"
+"; }
+out=$(acd_no_unknown <<<"$acd_naj" 2>&1) || miss "autonomy card: a known record gives an unknown merge row: $out"
+# the record cannot say, but the gate workflow is there: the session's words, and no unknown row
 rm -f "$acd_na/.repo-setup.json"
+acd_nuj=$(acd_tcard "$acd_na" --json || true)
+acd_ml=$(acd_merge_lines <<<"$acd_nuj")
+case "$acd_ml" in *"$acd_session"*) ;; *) miss "autonomy card: an unreadable record hides the gate workflow: $acd_ml" ;; esac
+out=$(acd_no_unknown <<<"$acd_nuj" 2>&1) || miss "autonomy card: an unreadable record next to the gate workflow gives an unknown merge row: $out"
+# neither the record nor the gate workflow: no merge is claimed, and the row says it is unknown
+rm -f "$acd_na/.github/workflows/autonomy-gate.yml"
 acd_nuj=$(acd_tcard "$acd_na" --json || true)
 acd_ml=$(acd_merge_lines <<<"$acd_nuj")
 case "$acd_ml" in *" merge once the checks"*) miss "autonomy card: an unreadable record still claims the merge: $acd_ml" ;; esac
@@ -494,6 +505,12 @@ d = json.loads(sys.stdin.read())
 r = [r for r in d['called'] if r['when'].startswith('A pull request that needs no person')]
 assert len(r) == 1 and r[0]['known'] is False and 'github-agents' in r[0]['why'] and r[0]['why'].startswith('unknown: '), d['called']
 " <<<"$acd_nuj" 2>&1) || miss "autonomy card: an unreadable record is not a known: false merge row: $out"
+# a team repository from before 0.11.1, without the gate workflow and without agents: nothing merges
+acd_ob="$TMP/acd-before-gate"; rm -rf "$acd_ob"; mkdir -p "$acd_ob"; git -C "$acd_ob" init -q -b main
+python3 "$S/apply.py" --target "$acd_ob" --preset python --level team --var project_name=A --var description=x --var owner=acme >/dev/null
+rm -f "$acd_ob/.github/workflows/autonomy-gate.yml"
+acd_ml=$(acd_merge_lines <<<"$(acd_tcard "$acd_ob" --json || true)")
+case "$acd_ml" in *"once the checks are green; nothing merges it for you"*) ;; *) miss "autonomy card: without the gate workflow the card does not say nothing merges it: $acd_ml" ;; esac
 
 # 54h. the rule and the words around it: AGENTS.md at both levels, the two review-change skills,
 #      the tour, the explain table and the changelog

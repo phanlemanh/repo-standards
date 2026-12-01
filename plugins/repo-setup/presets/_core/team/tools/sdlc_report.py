@@ -10,7 +10,7 @@ from typing import Any
 
 import sdlc_limits as limits
 from sdlc_gh import PR_LIMIT
-from sdlc_jobs import GATE_JOB
+from sdlc_jobs import GATE_JOBS
 
 TOP_FILES = 8
 TOP_STEPS = 8
@@ -58,8 +58,8 @@ def ci_rows(ci: dict[str, Any]) -> list[tuple[str, str]]:
             "n/a" if per_merged is None else str(per_merged),
         ),
         (
-            f"Late red (a job ended red on a head after `{GATE_JOB}` passed)",
-            f"{red} of {passed}" if passed else f"n/a (no `{GATE_JOB}` job passed)",
+            f"Late red (a job ended red on a head after `{GATE_JOBS[0]}` passed)",
+            f"{red} of {passed}" if passed else f"n/a (no `{GATE_JOBS[0]}` job passed)",
         ),
         (
             "Not late red: a draft's summary job, red as it only says"

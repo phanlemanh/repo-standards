@@ -15,8 +15,9 @@ from typing import Any
 
 from sdlc_gh import median, parse_time
 
-# The job that says a pull request may merge (.github/workflows/pr-pipeline.yml).
-GATE_JOB = "gate"
+# The job that says a pull request may merge: `autonomy` (.github/workflows/autonomy-gate.yml),
+# or `gate` in a team repository from before 0.11.1 (.github/workflows/pr-pipeline.yml).
+GATE_JOBS = ("autonomy", "gate")
 RED = {"failure", "timed_out", "startup_failure"}
 # The step of the summary job `check` (tools/ci_verdict.py): red when a tier did not succeed.
 SUMMARY_STEP = "Every tier is green"
@@ -32,7 +33,7 @@ def job_minutes(job: dict[str, Any]) -> float:
 
 def is_gate(job: dict[str, Any]) -> bool:
     name = str(job.get("name", ""))
-    return name == GATE_JOB or name.endswith(f"/ {GATE_JOB}")
+    return any(name == job or name.endswith(f"/ {job}") for job in GATE_JOBS)
 
 
 def is_red(job: dict[str, Any]) -> bool:
