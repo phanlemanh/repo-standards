@@ -8,10 +8,14 @@ hoàn cảnh gồm ai cùng làm, kho có giữ dữ liệu cá nhân hay khoá 
 ở một máy hay nhiều máy; (4) thêm luật 12 vào [nguyên tắc của setup](../../setup-principles.md). Mọi
 điểm khác trong trang này là đề xuất của người viết, và được ghi là «đề xuất». Chưa có gì được dựng.
 
+Ngày 2026-12-01 bản này được rà lại với `main` (`0.10.6.dev0`, sau bản phát hành 0.10.5). Những chỗ đổi
+so với bản chủ kho đã duyệt nằm ở mục 12; ba chỗ trong đó đổi thiết kế chứ không chỉ sửa cho khớp mã,
+và chờ chủ kho xem lại.
+
 Tài liệu liên quan: [thiết kế setup có dẫn dắt ngày 04/11](2026-11-04-guided-setup-design.md), bản này
 sửa luồng của nó; [thiết kế bảng tự chủ ngày 22/11](2026-11-22-outside-work-and-autonomy-card-design.md),
-bản này mượn khuôn của nó; báo cáo kiểm tra trải nghiệm người dùng ngày 22/11
-(`docs/reports/2026-11-22-ux-audit.md`, chưa commit, ở nhánh `claude/ux-audit-b8f4ca`).
+bản này mượn khuôn của nó; [báo cáo kiểm tra trải nghiệm người dùng ngày 22/11](../../reports/2026-11-22-ux-audit.md);
+[lượt mô phỏng một người mới ngày 24/11](../../reports/2026-11-24-newcomer-simulation.md).
 
 ## 1. Ý định
 
@@ -54,11 +58,23 @@ Năm điều đọc ra:
 5. **Quan hệ giữa các tầng không được trình ra, và đồ thị còn thiếu cạnh.** `blueprint.py dependents
    quality` chỉ in `governance`, trong khi thứ lớp `container` sinh ra phụ thuộc bậc. Ở phiên
    Salesforce, mâu thuẫn «container ở bậc `starter` hứa một cổng duyệt production chỉ bậc `team` mới
-   có» do phản biện bắt, không do mã.
+   có» do phản biện bắt, không do mã. Lời hứa sai đó đã sửa ở bản 0.10.5 (PR 83); cạnh thiếu trong đồ
+   thị thì còn nguyên.
 
 Hai điều phụ: cả hai phiên đều hỏi «`starter` hay `team`?» ở cuối, trái với lời của skill («Do not ask
 the user to choose a level»), vì phản biện đẩy; và skill không có mẫu định dạng blueprint, nên một
 phiên lục `README.md`, phiên kia đọc `setup-blueprint.yaml` của thư mục bên cạnh làm mẫu.
+
+**Lượt mô phỏng người mới ngày 24/11** (bản 0.10.4, một người mới do máy đóng vai, hai lượt) cho cùng
+hình ảnh và thêm ba điều bản này phải giữ:
+
+- Người mới chờ 130 đến 161 giây chỉ thấy dòng công cụ, rồi nhận một bảng mười tầng. Số lần phải trả
+  lời chỉ là hai. Ít điểm dừng không làm họ hiểu hơn.
+- Ở lượt người mới hỏi «X là gì?», bốn vòng từ mới (Python, máy chủ, container, volume) kết thúc bằng
+  «mình thấy mệt rồi … cứ ok»: họ duyệt vì mệt, không vì hiểu. Ba trong bốn từ đến từ tầng triển khai,
+  thứ họ không xin. Trình lý lẽ mà kéo theo từ mới thì phản tác dụng.
+- Cùng một yêu cầu, hai lượt cho hai stack khác nhau (`ts-api` và `fastapi`). Với người giao hết cho
+  máy, lựa chọn đang phụ thuộc lượt chạy.
 
 ### Khuôn đã có trong nhà
 
@@ -99,6 +115,9 @@ Không phải mục tiêu:
 - Phản biện vẫn là nơi đầu tiên đặt ra câu hỏi về ý định.
 - Máy hỏi «`starter` hay `team`?», ở bất kỳ bước nào, kể cả sau phản biện.
 - Lý lẽ viết bằng một ngôn ngữ khác ngôn ngữ người dùng đang nói.
+- Thẻ lý lẽ đưa vào từ mới mà người dùng không xin, để rồi họ phải hỏi «X là gì?» (thêm ngày 01/12, từ
+  lượt mô phỏng người mới).
+- Cùng một bộ câu trả lời cho ra hai lựa chọn khác nhau ở hai lượt chạy (thêm ngày 01/12).
 
 ## 3. Ràng buộc
 
@@ -195,12 +214,12 @@ Bảy chỗ rẽ của bản đầu:
 
 | `id` | Câu hỏi, bằng lời thường | Tầng bị đổi | `ask` | `default` |
 | --- | --- | --- | --- | --- |
-| `surface` | Người dùng cần màn hình ngay, cần phần máy chủ trước, hay đây là công cụ dòng lệnh, thư viện? | stack, design, repo, delivery | có | máy chủ trước |
+| `surface` | Người dùng cần màn hình ngay, cần phần máy chủ trước, hay đây là công cụ dòng lệnh, thư viện? | stack, design, repo | có | máy chủ trước |
 | `users` | Một tổ chức dùng, hay nhiều tổ chức cùng dùng như khách hàng? | domain, quality | có | một tổ chức |
 | `workplace` | Ai làm việc trên kho này, và ở mấy máy: một người một máy, một người nhiều máy hay phiên trên đám mây, hay nhiều người? | context, quality | có | một người, một máy |
 | `sensitive` | Kho có giữ dữ liệu cá nhân, khoá thanh toán hay tiền không? | quality, domain | có | không |
 | `ai_need` | Sản phẩm có tự gọi mô hình AI không, để làm gì? | ai, stack, domain, governance | không | không gọi |
-| `consumers` | Có hệ thống hay đối tác nào khác gọi vào không? | architecture, delivery | không | chỉ ứng dụng của mình |
+| `consumers` | Có hệ thống hay đối tác nào khác gọi vào không? | architecture | không | chỉ ứng dụng của mình |
 | `market` | Người dùng và dữ liệu ở nước nào? | design, domain | không | lấy theo ngôn ngữ cuộc trò chuyện |
 
 Ba điều chủ kho nêu để suy ra bậc nằm ở hai chỗ rẽ: `sensitive`, và `workplace`, là chỗ gộp «ai cùng
@@ -216,6 +235,21 @@ chờ câu trả lời của câu khác, nên đi chung một hộp hỏi đư�
 
 `ai_need`, `consumers` và `market` có `ask = false` vì đoán sai thì rẻ: người dùng thấy giả định ở
 khối «Tôi đoán» và sửa bằng một câu.
+
+Không chỗ rẽ nào đổi tầng triển khai. Từ bản 0.10.5, tầng đó mặc định là «chưa có gì: chạy ở máy bằng
+`make dev`», và trang tầng dặn không nhắc tới container, image hay registry khi người dùng không nhắc
+(sửa sau lượt mô phỏng người mới). Bản này giữ đúng như vậy: container chỉ vào khi người dùng xin.
+
+Chủ kho của tầng `context` vẫn lấy theo luật ba bước của `layers/context.md` (remote, rồi tài khoản
+`gh`, rồi tên trong git), không hỏi. Trường hợp trang đó bảo hỏi, là bậc `team` mà chưa có tên tài
+khoản GitHub, thì câu hỏi đi chung hộp với lần dừng hình dạng: lúc đó bậc đã suy ra xong. Nó không
+thành một lần dừng riêng.
+
+**Một bộ câu trả lời, một lựa chọn.** Mục suy ra của mỗi trang tầng phải cho đúng một phương án với
+mỗi tổ hợp câu trả lời. Chỗ hai preset ngang nhau thì trang tầng nêu luật phân xử. Một chỗ như vậy còn
+mở, chờ chủ kho: giữa `ts-api` và `fastapi` khi người dùng không nêu ngôn ngữ. `layers/stack.md` hiện
+ghi «otherwise `python`», còn ba trong bốn phiên thật đã chọn TypeScript với lý do «cùng ngôn ngữ với
+màn hình sẽ làm sau».
 
 Mỗi trang tầng (`references/layers/<id>.md`) đổi dòng «Recommendation when the user hands this to
 Claude» thành một mục suy ra: với từng chỗ rẽ của tầng, câu trả lời nào dẫn tới phương án nào. Trang
@@ -250,8 +284,10 @@ Bước 1 (kiểm máy) và các bước từ lúc dựng trở đi giữ nguyê
 
 Như vậy đường mặc định dừng từ một đến ba lần trước khi dựng. Mọi lần dừng trả lời được bằng «đi
 tiếp». Con số ba đếm các lần người quyết về thứ sẽ dựng. Các lần xin phép chạm ra ngoài thư mục giữ
-nguyên như hiện nay và không tính vào đó: cài Python mới khi máy thiếu (bước 1), tạo kho GitHub hay đẩy
-lần đầu, `make eval`, lời mời commit, và một lần đồng ý cho `github_setup.py --apply`.
+nguyên như `main` đang có và không tính vào đó: cài Python mới khi máy thiếu (bước 1), tạo kho GitHub
+hay đẩy lần đầu, `make eval`, lời mời commit, một lần đồng ý cho `github_setup.py --apply`, và từ bản
+0.10.5 là lời mời đi tiếp với plugin design-assembly ở bước 8. Các câu hỏi của plugin đó nằm trên danh
+sách chờ của riêng nó, setup không trả lời thay.
 
 **Lần dừng hình dạng không phải là duyệt lựa chọn kỹ thuật.** Câu hỏi ở đó là «sau buổi này anh có thứ
 này và chưa có thứ kia, đúng thứ anh cần chưa?», nói bằng lời về sản phẩm: có màn hình hay không, mấy
@@ -288,6 +324,12 @@ là một giả định; đổi tên cũng là giả định, và nằm ở kh�
 Tầng chỉ có một đáp án, hoặc không áp dụng, vẫn một dòng như hiện nay. Dòng «vì» không được là lý do
 chung của phương án: nó phải nêu một chỗ rẽ đã có câu trả lời, một câu người dùng đã nói, hoặc một giả
 định có đánh dấu.
+
+**Thẻ không kéo theo từ mới** (thêm ngày 01/12). Thẻ nói bằng lời về sản phẩm trước, tên kỹ thuật của
+phương án đứng trong ngoặc. Mỗi thẻ đưa vào nhiều nhất một từ kỹ thuật người dùng chưa dùng, kèm một
+mệnh đề giải thích ngay tại chỗ. Nhánh bị loại nào chỉ nói được bằng một từ mới nữa thì không lên thẻ:
+nó nằm trong blueprint, và hiện ra khi người dùng hỏi «còn cách nào khác?». Lý do: ở lượt mô phỏng
+người mới, mỗi lời giải thích đều đúng và dễ hiểu, nhưng bốn vòng từ mới làm người dùng duyệt vì mệt.
 
 **Duyệt cuối.** Thứ tự mới: (1) giả định còn lại, mỗi dòng nói đổi nó thì tầng nào đổi; (2) mỗi tầng
 một dòng, gồm lựa chọn và chỗ rẽ nó dựa vào; (3) điều kéo theo do `blueprint.py consequences` in ra;
@@ -405,7 +447,7 @@ Tôi đoán, anh sửa được
   Sản phẩm chưa tự gọi mô hình AI                               → ai
 
 Cần anh nói, vì mỗi câu đổi ít nhất hai tầng
-  1. Cần màn hình ngay, hay phần máy chủ trước?                 → stack, design, repo, delivery
+  1. Cần màn hình ngay, hay phần máy chủ trước?                 → stack, design, repo
   2. Một công ty môi giới dùng, hay nhiều công ty cùng dùng?    → domain, quality
   3. Ai làm việc trên kho này, và ở mấy máy?                    → context, quality
 
@@ -438,11 +480,11 @@ Chất lượng: bậc team  [tự động]
   vì:         kho giữ dữ liệu cá nhân của khách của nhiều công ty
   nhánh loại: bậc starter; thắng khi một người, một máy, không giữ dữ liệu cá nhân
   kéo theo:   thêm quét khoá bí mật, chính sách ai quyết việc gộp, sổ việc ngoài kho
-              lớp container có thêm đưa lên staging và cổng duyệt production
   đổi:        nói «dùng starter»; lên bậc về sau không phải làm lại
 ```
 
-Ở duyệt cuối, dòng của tầng này có thêm số thật: 93 tệp ở bậc `team`, 69 tệp ở bậc `starter`.
+Ở duyệt cuối, dòng của tầng này có thêm số tệp thật của hai bậc. Ở phiên thật ngày 22/11, bản 0.9.0 có
+lớp container, hai số đó là 93 và 69.
 
 Quan hệ giữa các lựa chọn của phiên này, hiện ở duyệt cuối:
 
@@ -453,15 +495,19 @@ nhiều công ty ───► domain: Agency là khái niệm gốc ───►
                         │
 máy chủ trước ──► stack: ts-api ───► design: không áp dụng ───► kho thứ hai cho màn hình
                         │
-                        └──────────► delivery: container ◄─── quality: team (có staging, có cổng duyệt)
+                        └──────────► delivery: chưa có gì, chạy ở máy bằng make dev
 
 một người, một máy ──► context: chủ kho là một tài khoản ──► ở bậc team: anh bấm gộp là duyệt
 ```
 
 So với phiên thật: câu «một công ty hay nhiều công ty» được hỏi ở giây đầu thay vì sau gần bốn phút;
 bậc không bị hỏi; việc «ứng dụng» thành API không màn hình được nói ra ở lần dừng 2 thay vì do phản
-biện phát hiện; và mâu thuẫn container ở bậc `starter` không xảy ra, còn nếu xảy ra thì `consequences`
-in ra chứ không chờ phản biện.
+biện phát hiện. Tầng triển khai không còn tự chọn container như phiên thật: mặc định từ bản 0.10.5 là
+chạy ở máy. Nếu người dùng xin container trong lúc bậc là `starter`, `consequences` in ra câu «chỉ có
+image và chạy thử ở máy», không chờ phản biện tìm ra.
+
+Trong ví dụ này stack là `ts-api` vì phiên thật đã chọn thế. Luật phân xử giữa `ts-api` và `fastapi`
+còn chờ chủ kho (5.2).
 
 ### 5.8 Luật 12
 
@@ -475,7 +521,7 @@ Thêm vào `docs/setup-principles.md`, và đổi tiêu đề «Mười một lu
 Thêm một hàng 12 vào bảng «Luật nằm ở đâu trong mã», nêu `skills/new/SKILL.md`, `references/layers.toml`,
 `scripts/blueprint.py` và mục bài kiểm mới. Thêm một mục ngắn «Người xuất hiện ở đâu trong buổi setup»,
 danh sách đóng, hai nhóm. Người quyết về thứ sẽ dựng: bản hiểu ý định khi còn chỗ rẽ phải hỏi; hình
-dạng; duyệt cuối. Người cho phép chạm ra ngoài thư mục: năm lần xin phép nêu ở 5.3. Bảng «Người xuất
+dạng; duyệt cuối. Người cho phép chạm ra ngoài thư mục: các lần xin phép nêu ở 5.3. Bảng «Người xuất
 hiện ở đâu» của kho sinh ra không đổi.
 
 Hàm `principles_hold` ở mục 43k của `tests/run.sh` đang tách trang theo chuỗi «## Mười một luật»: phải
@@ -532,6 +578,10 @@ Cần phiên Claude Code thật, tốn tiền, chỉ chạy khi chủ kho đồn
   nào; phản biện không nêu nó như phát hiện mới.
 - Kịch bản mới từ câu Shopify: cách nền tảng thu phí hiện ra như một việc của người, ở duyệt cuối; tên
   dự án đổi thì nằm ở khối «Tôi đoán».
+- Kịch bản mới với người mới của lượt mô phỏng ngày 24/11 (cùng chân dung, cùng câu mở đầu về trang
+  mượn thiết bị), chạy hai lần: không quá ba lần dừng trước khi dựng; bản hiểu ý định và các thẻ không
+  có từ nào trong danh sách từ người đó không hiểu mà thiếu lời giải thích tại chỗ; không nhắc container
+  khi người đó không nhắc; hai lần chạy cho cùng stack.
 
 ## 7. Gãy khi nâng cấp
 
@@ -559,17 +609,27 @@ chỗ sau cần thiết kế riêng, theo thứ tự tôi đề nghị:
    vẫn hỏi bậc như hiện nay: việc đó trái luật 12 và được ghi ở đây như một chỗ còn hở.
 3. Tóm tắt trên pull request đang chờ người: lý do bằng lời, không phải nhãn «default», «protected
    path».
-4. `README.md` sinh ra dẫn tới bản hướng dẫn và thẻ tự chủ. Trùng với Q5.
+4. `README.md` sinh ra dẫn tới thẻ tự chủ. Phần dẫn tới bản hướng dẫn (Q5) đã có từ bản 0.10.5.
+5. Yêu cầu «trang web nhỏ cho team» cần cả màn hình lẫn dữ liệu dùng chung, mà chưa preset nào dựng cả
+   hai (N1 của lượt mô phỏng người mới). Bản này chỉ làm cho điều đó được nói ra ở lần dừng hình dạng;
+   dựng được hay không là việc khác.
 
 Việc bản này làm trùng với báo cáo kiểm tra trải nghiệm, để hai bên không làm hai lần: F14 (mười trang
 tầng lặp đoạn «Recording») được giải ở 5.9; phần `quality.md` của Q4 (mô tả hai bậc bằng số thật) được
-giải ở 5.2. F4 (thứ tự bước 7 và 8 của `new`) và F7 (lời cũ) không thuộc bản này, nhưng sửa cùng các
-tệp `SKILL.md`, `governance.md` và `tour.md`. Đề nghị gộp hai việc đó trước khi dựng bản này; làm việc
-nào trước là việc của chủ kho, vì phiên kiểm tra trải nghiệm đang chờ chủ kho chọn.
+giải ở 5.2.
 
-Hai lỗi thô gặp khi kiểm các chỗ chạm, chưa giao cho ai: ở bậc `team`, kho chưa có commit nào thì `make
-help` và `make autonomy` in `fatal: Needed a single revision`; `governance/autonomy.yaml` hỏng cú pháp
-thì `tools/autonomy.py` in 74 dòng traceback.
+Tình trạng trên `main` ngày 01/12 của hai mục sửa cùng tệp với bản này:
+
+- F4 (thứ tự bước 7 và 8 của `new`): chưa sửa. `SKILL.md` vẫn bảo bước 7 chờ «câu hỏi duy nhất của bước
+  8». Đề nghị sửa trước khi dựng bản này; thứ tự là việc của chủ kho.
+- F7 (lời cũ): sửa một phần ở bản 0.10.5 (câu «không có gì tự chạy» của `tour.md`). Còn lại: `layers/
+  governance.md` vẫn ghi «Edits ask a person» và bậc `starter` «dùng chính sách mẫu»; `adopt` vẫn nói
+  «phỏng vấn như `new`». Trang `governance.md` được viết lại ở 5.9, nên hai câu đó sửa luôn trong bản
+  này.
+
+Hai lỗi thô gặp khi kiểm các chỗ chạm, còn nguyên trên `main` ngày 01/12 và chưa giao cho ai: ở bậc
+`team`, kho chưa có commit nào thì `make help` và `make autonomy` in `fatal: Needed a single revision`;
+`governance/autonomy.yaml` hỏng cú pháp thì `tools/autonomy.py` in 74 dòng traceback.
 
 ## 9. Để người dựng quyết
 
@@ -611,3 +671,41 @@ hỏi và bốn chỗ bản viết nói sai về mã hiện có. Cách xử lý:
 - Chưa biết mô hình có giữ đúng giới hạn ba lần dừng khi phản biện đẩy thêm câu hỏi hay không: ở hai
   phiên thử, nó đã vượt lời cấm hỏi bậc.
 - Chưa đo thời gian: bản hiểu ý định hiện ra sớm, nhưng tổng thời gian tới lúc dựng có thể dài hơn.
+- Chưa biết các thẻ lý lẽ có làm người mới ngợp hay không. Lượt mô phỏng ngày 24/11 cho thấy chỗ đau
+  của người mới là từ mới và sức nặng, không phải số lần dừng; bản này thêm chữ vào giữa cuộc trò
+  chuyện. Kịch bản với người mới ở mục 6 là phép thử cho điều đó.
+
+## 12. Rà lại với `main` ngày 2026-12-01
+
+Chủ kho duyệt bản viết ngày 22/11 tại `main` `3685783` (`0.10.5.dev0`). Sau đó `main` nhận 59 commit,
+phát hành 0.10.5, và có thêm báo cáo mô phỏng người mới. Bản này được rà lại tại `96e4e91`
+(`0.10.6.dev0`).
+
+Vẫn đúng, đã kiểm lại: lời của bước 1 đến 5 trong `SKILL.md` không đổi; `layers.toml`, `blueprint.py`,
+`critic.md`, trang nguyên tắc (mười một luật) và `tests/scenarios/guided-setup.md` không đổi;
+`blueprint.py dependents quality` vẫn chỉ in `governance`; `tour.md` vẫn giới hạn mục «Decisions» cho
+người làm nghề; bài kiểm ở mục 26 vẫn dò chữ «Recommendation», mục 43k vẫn tách theo «Mười một luật»;
+hai lỗi thô ở mục 8 vẫn còn.
+
+Sửa cho khớp mã, không đổi thiết kế:
+
+| Chỗ | Trước | Nay |
+| --- | --- | --- |
+| Đầu trang, mục 8 | Báo cáo kiểm tra trải nghiệm «chưa commit» | Đã ở `main`; thêm đường dẫn tới lượt mô phỏng người mới |
+| Mục 1 | Chỉ có hai phiên thử | Thêm ba điều từ lượt mô phỏng người mới; ghi PR 83 đã sửa lời hứa sai của container |
+| 5.3 | Năm lần xin phép sau khi dựng | Thêm lời mời đi tiếp với design-assembly (có từ 0.10.5) |
+| 5.2 | Không nhắc luật lấy chủ kho | Theo luật ba bước mới của `layers/context.md` |
+| Mục 8 | Q5, F4, F7 coi như chưa làm | Q5 đã xong; F7 xong một phần; F4 chưa |
+
+Đổi thiết kế, chờ chủ kho xem lại:
+
+1. **Tầng triển khai ra khỏi các chỗ rẽ.** Bản đã duyệt để `surface` và `consumers` làm đổi tầng
+   `delivery`, và ví dụ 5.7 chọn container. `main` nay mặc định «chưa có gì, chạy ở máy» và không nhắc
+   container khi người dùng không nhắc. Bản này theo `main`: không chỗ rẽ nào đổi `delivery` (5.2), và
+   ví dụ 5.7 bỏ container.
+2. **Thẻ không kéo theo từ mới** (5.3), và hai dòng thêm vào mục «điều làm hỏng» (mục 2). Lấy từ lượt
+   mô phỏng người mới.
+3. **Một bộ câu trả lời, một lựa chọn** (5.2), và câu hỏi còn mở về luật phân xử giữa `ts-api` và
+   `fastapi`. Lấy từ phát hiện N2 của lượt mô phỏng.
+
+Thêm một kịch bản chạy thật ở mục 6 (người mới của lượt mô phỏng) và một dòng ở mục 11.
