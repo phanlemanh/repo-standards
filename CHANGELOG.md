@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.11.0 — 2026-12-01
+
+The domain model says more, and the check that reads it stops less. A repository with screens has a
+table of actions from birth. Three keys of the model that the design-assembly plugin reads, or will
+read, are now defined here and held by the model check: `scope` and `status: planned` on an action,
+and the states of a record (`states`). The seam with that plugin is a contract with a test. The
+model checks have a file of their own. Eight more entries follow, most of them one family: a
+model, or a record of the last run, written in a shape the tools did not expect now gets a message
+where it got a traceback, or nothing at all.
+
+Several entries add a rule that makes a model red that passed before. Read "What breaks on upgrade"
+under each before upgrading; `plugins/repo-setup/README.md` says how to upgrade.
+
 ### A list of names where a list of mappings belongs is refused, not read as empty
 
 `ontology/actions.yaml` written as a list of names (`actions: [listItems, createItem]`) was read as
@@ -344,6 +357,52 @@ generated code, and a wrong value under a key the check reads is red.
 - **What breaks on upgrade:** nothing. No template and no tool of a generated repository changed. The
   page records the behaviour as it stands, so that a later change to the shape of the model is made
   on purpose and said to the plugin's side.
+
+### Verified
+
+- Offline suite on Linux and macOS, manifest validation and every end-to-end combination in CI:
+  each pull request of this release was green on the head that was merged, all five checks. The
+  run on `main` before the bump, `96e4e91`, took 34 minutes with `e2e`.
+- `tests/e2e.sh` on a workstation at `96e4e91`, the default list in one run: all 17 combinations
+  and both upgrade cases green, nothing marked. A first run stopped at `react-vite` with the design
+  layer, where a test of the sample screen waited out its time while two other installs ran on the
+  same machine; run alone it passed.
+- The call to the real design-assembly, which `e2e.sh` does not make: plugin 0.95.0 (the seam
+  fixture is read at 0.85.0) on a `react-vite` repository with `design` at `team`. `make check` is
+  green before and after `adopt --starter`, and `doctor` gives 100 with no ledger missing. The
+  plugin's `screen-actions` check said nothing on the new repository, so its join to the sample
+  table of actions was not seen to run.
+- An upgrade from 0.10.3 on scratch clones of both repositories that use the plugin, at `96e4e91`.
+  `design-ci-probe`: exit code 0, nothing marked, `make check` green right after, `doctor` 98 for
+  `design_actions`, as the entry on the table of actions says. `onehub-inventory`: exit code 1,
+  five files marked: the four of the release before, and `tools/ontology_actions.py`, where it
+  keeps checks of its own. With its own five files kept whole, `make check` is green.
+- Nothing was pushed to either repository for this release: the clones were read and thrown away.
+- Not yet run: an upgrade of a real repository to this version, merged; the install commands an
+  upgrade prints; anything against a real GitHub repository.
+
+The full account is `docs/reports/2026-12-01-release-readiness-0.11.0.md`.
+
+### Known gaps
+
+- The model check answers differently with and without PyYAML where a name is written as a number
+  (`3:`): the two "must be text" messages come only where PyYAML is installed.
+- A mistyped key in the model is not reported: `state:` for `states:` and `inherit:` for
+  `inherits:` say nothing; `role:` for `roles:` gives a warning.
+- `tools/ontology_checks.py` has 782 lines, 18 under the 800 that section 59a allows. The next
+  change to that file has to come with a split.
+- Nothing checks that the code of an action calls `runsIn` before it touches a record.
+- design-assembly reads none of the `states` keys yet, and the list of keys it reads was taken at
+  0.85.0; the plugin is at 0.95.0.
+- The shared model check gives 127 errors on `onehub-inventory`'s model, none of them from a rule
+  of this release. Nine are properties of type `json`, a type the check does not have.
+- Carried over from 0.10.5, and seen again on the clone of `design-ci-probe`: `README.md` links
+  `docs/START-HERE.md`, which only `/repo-setup:new` writes.
+- Carried over from 0.10.5, not looked at again: `onehub-inventory` keeps its own guard against
+  what 5.3 changes; an upgrade brings the README's "Start here" line in English into a README
+  written in another language.
+- The README now says how to upgrade, but `doctor` still does not say that a repository is behind
+  the installed plugin (UX audit, F2).
 
 ## 0.10.5 — 2026-11-26
 
