@@ -62,7 +62,7 @@ ONTOLOGY_PATH = re.compile(r"(^|/)ontology/.*\.ya?ml$")
 GUARD_LEVELS = {"forbidden": 2, "confirm": 1}
 AGENT_GUARD = re.compile(r"\bagent:\s*[\"']?(?:forbidden|confirm)\b")
 # The setup's own checks. A proof is a different check, reported by whatever proves the work.
-OWN_CHECKS = ("check", "autonomy", "gate", "secret-scan")
+OWN_CHECKS = ("check", "autonomy", "gate", "agent-review", "secret-scan")
 # `autonomy` is the job of the gate workflow every team repository has (0.11.1). `gate` was that
 # job in the agent pipeline before; it is the setup's only where that pipeline still has the job.
 # Otherwise the name is free: for example for the gate of a feature loop.
@@ -70,6 +70,9 @@ GATE_WORKFLOW = ".github/workflows/autonomy-gate.yml"
 GATE_CHECK = "autonomy"
 AGENT_WORKFLOW = ".github/workflows/pr-pipeline.yml"
 AGENT_CHECK = "gate"
+# The reviewer agent's verdict, a job of the agent pipeline, required under `review: agent`.
+REVIEW_CHECK = "agent-review"
+REVIEW_MODES = ("none", "agent")
 # The one way pull requests merge (merge_method), set on GitHub by tools/github_setup.py.
 MERGE_METHODS = ("squash", "merge")
 
@@ -110,15 +113,57 @@ def named_proof(policy: dict[str, Any]) -> str:
 def own_checks(root: Path) -> tuple[str, ...]:
     """The setup's own checks in this repository: `autonomy` where the gate workflow is, `gate`
     where an agent pipeline from before 0.11.1 still has that job."""
-    reported = {GATE_CHECK: (root / GATE_WORKFLOW).exists(), AGENT_CHECK: _agent_gate(root)}
+    reported = {
+        GATE_CHECK: (root / GATE_WORKFLOW).exists(),
+        AGENT_CHECK: _agent_job(root, AGENT_CHECK),
+        REVIEW_CHECK: _agent_job(root, REVIEW_CHECK),
+    }
     return tuple(name for name in OWN_CHECKS if reported.get(name, True))
 
 
-def _agent_gate(root: Path) -> bool:
+def _agent_job(root: Path, job: str) -> bool:
     try:
-        return "\n  gate:\n" in (root / AGENT_WORKFLOW).read_text(encoding="utf-8")
+        return f"\n  {job}:\n" in (root / AGENT_WORKFLOW).read_text(encoding="utf-8")
     except OSError:
         return False
+
+
+def auto_merge(policy: dict[str, Any]) -> bool:
+    """`auto_merge` of the policy: True when it says nothing (a policy from before the key)."""
+    return policy.get("auto_merge", True) is not False
+
+
+def review_mode(policy: dict[str, Any]) -> str:
+    return str(policy.get("review", "none")).strip()
+
+
+def review_check(policy: dict[str, Any], root: Path) -> str:
+    """The check that holds the reviewer agent's verdict, where the policy asks for it and the
+    agent pipeline reports it; empty otherwise."""
+    if review_mode(policy) == "agent" and _agent_job(root, REVIEW_CHECK):
+        return REVIEW_CHECK
+    return ""
+
+
+def key_problems(policy: dict[str, Any], root: Path) -> list[str]:
+    """The two keys that tighten (step 4b): read before the policy is used."""
+    problems = []
+    if "auto_merge" in policy and not isinstance(policy["auto_merge"], bool):
+        problems.append(f"auto_merge: {policy['auto_merge']} must be true or false")
+    mode = review_mode(policy)
+    if mode not in REVIEW_MODES:
+        problems.append(f"review: {mode} is not one of {', '.join(REVIEW_MODES)}")
+    elif mode == "agent" and named_proof(policy):
+        problems.append(
+            f"review: agent next to proof.check: {named_proof(policy)}: one verdict, "
+            "paid for once. Keep one of them."
+        )
+    elif mode == "agent" and not _agent_job(root, REVIEW_CHECK):
+        problems.append(
+            "review: agent needs the agent pipeline (apply.py --with github-agents): nothing "
+            f"else reports {REVIEW_CHECK}, so every pull request would wait for it."
+        )
+    return problems
 
 
 def proof_check(policy: dict[str, Any], own: tuple[str, ...] = OWN_CHECKS) -> str:
@@ -403,7 +448,14 @@ def classify(
     overall = max((r["tier"] for r in results), key=TIERS.index, default="low")
     first = next((r for r in results if r["tier"] == overall), None)
     card = card_row(policy, overall, first["reason"], own) if first else None
-    return {"tier": overall, "proof": proof_check(policy, own), "files": results, "card": card}
+    return {
+        "tier": overall,
+        "proof": proof_check(policy, own),
+        "auto_merge": auto_merge(policy),
+        "review": review_mode(policy),
+        "files": results,
+        "card": card,
+    }
 
 
 def render_codeowners(policy: dict[str, Any], own: tuple[str, ...] = OWN_CHECKS) -> str:
@@ -445,6 +497,8 @@ def write_github(result: dict[str, Any]) -> None:
     if out:
         with open(out, "a", encoding="utf-8") as fh:
             fh.write(f"tier={result['tier']}\nproof={result.get('proof', '')}\n")
+            fh.write(f"auto_merge={'true' if result.get('auto_merge', True) else 'false'}\n")
+            fh.write(f"review={result.get('review', 'none')}\n")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         rows = "\n".join(
@@ -490,7 +544,11 @@ def main(argv: list[str] | None = None) -> int:
         block = render_codeowners(policy, own)
         current = codeowners.read_text(encoding="utf-8") if codeowners.exists() else ""
         if args.check_codeowners:
-            problems = policy_problems(policy, own) + merge_method_problems(policy)
+            problems = (
+                policy_problems(policy, own)
+                + merge_method_problems(policy)
+                + key_problems(policy, root)
+            )
             if problems:
                 print("governance/autonomy.yaml: " + "\n".join(problems), file=sys.stderr)
                 return 1

@@ -84,10 +84,10 @@ real Claude session. If the user wants it and the repo lacks it, re-run
 
 The dry run then also shows the agents' labels (`agent:spec`, `agent:implement`,
 `spec:needs-approval`, `spec:approved`, `agent-review:*`) and GitHub Actions kept from approving
-pull requests. The PR pipeline turns auto-merge on for low-tier PRs with the method the
-repository allows: squash, or a merge commit when squash merging is off. It does so with
-`GITHUB_TOKEN`, so the workflows of the default branch (CI, release, deploy) do not run after such
-a merge: say so before the go-ahead.
+pull requests. The PR pipeline turns nothing on: an agent that opens a pull request turns
+auto-merge on for it, as `AGENTS.md` says. Its reviewer agent runs only where
+`governance/autonomy.yaml` says `review: agent`; then its verdict is the required check
+`agent-review`, and the dry run shows it among the required checks.
 
 Things only the human can do (give exact steps):
 - Install the **Claude GitHub App** on the repository (`/install-github-app` in Claude Code, or
@@ -97,19 +97,20 @@ Things only the human can do (give exact steps):
 
 Smoke test: create a small intent issue with the "Intent" form (e.g. "add a log entry with
 `make log m=...`"), add `agent:implement`, and follow the run (`gh run watch`). Expected: a low-tier PR
-that the PR pipeline reviews and auto-merges. Report what actually happened.
+that merges once its required checks pass (with `review: agent`, once the reviewer approves too).
+Report what actually happened, and whether CI ran on the default branch after the merge.
 
-## 4. A proof instead of a person (optional)
-By default product code is tier medium: a person merges it, because nothing proves it yet. When a
-tool the team uses already proves each change in CI, for example the evidence re-check of a
-feature loop, a person edits `governance/autonomy.yaml` (agents may not): `proof.check` names
-that status check, and `default` may then be `low`. Before suggesting it, confirm the check
+## 4. A stronger proof (optional)
+By default product code is tier low: it merges once the required checks pass. When a tool the
+team uses already proves each change in CI, for example the evidence re-check of a feature loop,
+a person edits `governance/autonomy.yaml` (agents may not): `proof.check` names that status
+check, and it becomes required. Before suggesting it, confirm the check
 runs and reports on **every** pull request, including dependency updates: a required check that
 never reports blocks the pull request, and a job that is skipped counts as passed. Then `make codeowners` and run the script again with `--apply`:
-the check becomes required and product code needs no approval once it is green (auto-merge
-merges it). With agent workflows, the PR pipeline also stops running its own reviewer agent. The
-check may not be `check` nor `autonomy`, nor `gate` where an agent pipeline from before 0.11.1
-still reports under that name.
+the check becomes required, and product code merges once it is green too. A proof and
+`review: agent` are not set together: one verdict, paid for once. The check may not be `check`,
+`autonomy` nor `agent-review`, nor `gate` where an agent pipeline from before 0.11.1 still
+reports under that name.
 
 ## 5. Optional, either way
 `RELEASE_PLEASE_TOKEN` (so CI runs on release PRs); `DEPLOY_ENABLED=true` once `make deploy` works.

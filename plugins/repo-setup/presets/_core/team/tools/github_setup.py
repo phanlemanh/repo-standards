@@ -41,11 +41,13 @@ from autonomy import (
     AGENT_CHECK,
     AGENT_WORKFLOW,
     GATE_CHECK,
+    auto_merge,
     merge_method,
     merge_method_problems,
     own_checks,
     proof_check,
     required_checks,
+    review_check,
     sole_decider,
 )
 from repo_ontology import find_repo_root, load_yaml_file
@@ -234,6 +236,8 @@ def plan(
     commit_format: tuple[str, ...] | list[str] = (),
     one_decider: str = "",
     gates: tuple[str, ...] | None = None,
+    auto_merge: bool = True,
+    review: str = "",
 ) -> list[dict[str, Any]]:
     """The steps of a run. `one_decider` is the one account that decides the rules (see
     autonomy.sole_decider): then the ruleset asks for no code owner review. `gates` are the
@@ -249,7 +253,8 @@ def plan(
     ]
     steps: list[dict[str, Any]] = []
     # The setup's own checks, then the ones the repository names, then the proof.
-    checks = ["check", *gates]
+    # The reviewer agent's verdict (review: agent) right after the checks that hold the tier.
+    checks = ["check", *gates, *([review] if review else [])]
     checks += ["secret-scan"] if secret_scan else []
     checks += [name for name in commit_format if name not in checks]
     checks += [name for name in extra if name not in checks and name != proof]
@@ -274,13 +279,14 @@ def plan(
         )
     steps.append(
         {
-            "what": f"{merge_title}, delete merged branches" + (", auto-merge" if gate else ""),
+            "what": f"{merge_title}, delete merged branches"
+            + ((", auto-merge" if auto_merge else ", no auto-merge") if gate else ""),
             "args": [
                 "api",
                 "-X",
                 "PATCH",
                 f"repos/{repo}",
-                *(["-F", "allow_auto_merge=true"] if gate else []),
+                *(["-F", f"allow_auto_merge={'true' if auto_merge else 'false'}"] if gate else []),
                 "-F",
                 "delete_branch_on_merge=true",
                 *merge_fields,
@@ -502,6 +508,8 @@ def run(args: argparse.Namespace) -> int:
         commit_format,
         sole_decider(policy),
         gates=gate_checks(root),
+        auto_merge=auto_merge(policy),
+        review=review_check(policy, root),
     )
     if args.check:
         import github_check  # the tool beside this one, needed only for --check
