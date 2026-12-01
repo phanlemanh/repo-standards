@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+### No person checks by default: product code starts at low
+
+A team repository is born with `default: low` in `governance/autonomy.yaml`: product code merges once
+the required checks pass, with no person. A person comes in where something is decided (a change to
+the rules, production, a secret), where the machine sees a guard loosened (a test deleted, an
+`agent:` guard loosened), or where the owner adds one. Rule 2 of `docs/setup-principles.md` says so
+now, in place of "a person leaves only when a machine proof takes the place": that proof never came,
+so the person stayed, and in a one-owner repository the press of the merge button caught nothing.
+The owner decided it on 2026-12-01. Step 4a of
+`docs/superpowers/specs/2026-12-01-automation-by-default-design.md`.
+
+- `tools/autonomy.py` accepts `default: low` without `proof.check`. A proof that is one of the
+  setup's own checks (`check`, `autonomy`, `secret-scan`) is still refused: it proves nothing more.
+  `proof.check` names a stronger check: it becomes required, and the reviewer agent is not run again.
+- `.github/CODEOWNERS` gives product code no owner while the default is `low`; set `default: medium`
+  and the line `*  <owners.medium>` comes back.
+- Dependency updates: `minor` is now `low`, `major` is now `medium` (were `medium` and `high`).
+- `make autonomy` no longer calls a person for product code. With `default: medium` it says why
+  ("default: medium") and the switch ("default: low").
+- An upgrade that moves the policy from `medium` to `low` says it on a line of its own, and how to
+  keep a person.
+- The `autonomy-change` skill's table reads in the direction of tightening; the governance layer of
+  `/repo-setup:new` and its final review say what the sample policy does.
+
+What breaks on upgrade:
+
+- **A team repository that left `governance/autonomy.yaml` as written, or edited another key:**
+  the file moves to `default: low` and the new dependency levels, and the upgrade prints the note.
+  Product code then merges once the required checks pass. The pull request of the upgrade changes
+  `governance/`, so its owner decides it. To keep a person, set `default: medium` in it.
+- **A team repository that set `default` itself:** the file is marked around that line, and the
+  upgrade ends with exit code 1. Keep your line.
+- **`.github/CODEOWNERS`:** updated with the policy: the line `*` goes. Where you edited it, it is
+  marked; `make codeowners` writes it again from the policy.
+- **A policy with `default: low` and no `proof.check`:** accepted, where it was refused.
+
 ### A team repository turns auto-merge on, and its gate is a workflow of its own
 
 Every team repository now has `.github/workflows/autonomy-gate.yml`, with the two jobs that were in

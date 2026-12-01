@@ -3,7 +3,8 @@
 Ngày: 2026-11-16. Trạng thái: chủ kho nêu tiêu chí và cho sửa cùng ngày. Luật 8 đến 10 thêm ngày
 2026-11-20, lấy từ nguyên tắc 1, 2 và 5 của [thiết kế tổng quan ba kho](three-repo-overview-design.md),
 mục 4 (gói RS6). Luật 11 thêm ngày 2026-11-22, theo [thiết kế việc ngoài kho](superpowers/specs/2026-11-22-outside-work-and-autonomy-card-design.md)
-chủ kho duyệt cùng ngày. Trang này nói thứ repo-setup sinh ra phải giữ điều gì. Việc nào ở kho nào xem [ranh giới ba kho](three-repo-boundaries.md).
+chủ kho duyệt cùng ngày. Luật 2 viết lại ngày 2026-12-01, theo [thiết kế tự động là mặc định](superpowers/specs/2026-12-01-automation-by-default-design.md)
+chủ kho duyệt cùng ngày (mục 9 điều 1). Trang này nói thứ repo-setup sinh ra phải giữ điều gì. Việc nào ở kho nào xem [ranh giới ba kho](three-repo-boundaries.md).
 
 ## Ý định
 
@@ -26,8 +27,11 @@ kéo người vào để tăng độ tin cậy.
 
 1. **Setup không dùng người làm người kiểm.** Độ tin cậy do máy tạo ra: check bắt buộc, luật nạp
    từ nhánh gốc, bằng chứng kiểm lại trước khi gộp.
-2. **Người rời đi khi có bằng chứng máy thế chỗ, không rời trước.** Muốn mã sản phẩm tự gộp thì
-   phải nêu tên check chứng minh nó.
+2. **Mặc định không có người kiểm.** Một thay đổi vào nhánh chính khi các check bắt buộc xanh.
+   Người vào ở ba chỗ: chỗ có điều phải quyết, chỗ máy thấy rào bị nới, và chỗ chủ kho đã tự thêm
+   bằng cấu hình. Muốn tin hơn thì thêm check, không thêm người. Trước ngày 2026-12-01 luật này
+   giữ người lại cho tới khi có một check bằng chứng; check ấy chưa từng có, nên người đứng thay vô
+   thời hạn, và ở kho một chủ lần bấm gộp ấy không bắt được lỗi nào.
 3. **Chỉ một nơi quyết khi nào cần người: vòng làm việc.** Setup không thêm điểm dừng của riêng
    mình: không luật `ask`, không câu «xin duyệt trước khi làm», hạng của thay đổi không phải lý do
    dừng.
@@ -66,7 +70,7 @@ Danh sách đóng, tính trong phần repo-setup sinh ra. Các cổng của vòn
 | Đưa ra production | Người duyệt môi trường `production` | Quyết |
 | Đặt secret, cài GitHub App | Tự làm một lần | Quyết |
 | Máy thấy rào bị nới: test bị bỏ, `agent:` nới ra | Gộp hoặc từ chối | Quyết |
-| Chưa có bằng chứng máy (hạng medium mặc định) | Gộp | Kiểm: chỗ còn hở |
+| Chủ kho đã cấu hình thêm (`default: medium`, đường dẫn bỏ khỏi `low`, một check bắt buộc) | Theo cấu hình | Do chủ kho chọn |
 
 Ngoài bảng này, mỗi lần người bị gọi là một lỗi của setup. Sửa gốc của nó, không chấp nhận nó.
 
@@ -75,7 +79,7 @@ Ngoài bảng này, mỗi lần người bị gọi là một lỗi của setup.
 | Luật | Nơi giữ | Bài kiểm (`tests/run.sh`, mục 43) |
 | --- | --- | --- |
 | 1 | `tools/github_setup.py`: ruleset không đòi approve nào; code owner chỉ ở file luật; kho một chủ (`autonomy.sole_decider`) không đòi code owner, việc chủ kho gộp là duyệt | 43b, 53d |
-| 2 | `tools/autonomy.py`: `default: low` mà thiếu `proof.check` thì bị từ chối và tính là medium | 43c |
+| 2 | `governance/autonomy.yaml.tmpl`: `default: low`; `tools/autonomy.py` nhận `default: low` không cần `proof.check`, và chỉ từ chối một proof là check của chính setup; lượt nâng nói riêng một dòng khi chính sách chuyển từ medium sang low | 43c, 65 |
 | 3 | `settings.json.tmpl` không có `ask`; không bậc nào chặn sửa `.github/workflows/` hay `governance/`: ở bậc `team` máy soạn thành PR riêng, code owner quyết; ở bậc `starter` không có ai đứng sau người dùng, nên không có lớp chặn; `+AGENTS.md/55-autonomy.md` | 43g, 53a |
 | 4 | `autonomy-gate.yml` (mọi kho bậc `team`): luật nạp từ nhánh gốc; job `autonomy` không checkout, đỏ khi không biết hạng; settings không có deny dạng `Bash(` | mục 30, 43f, 43g, 64 |
 | 5 | `governance/autonomy.yaml.tmpl`: danh sách `high`; hai luật `*_raise_to`, so từng action với chính nó | 43a, 43d |
@@ -110,9 +114,10 @@ Thêm một hàng vào bảng «Người xuất hiện ở đâu» là đổi ng
 
 ## Chỗ còn hở
 
-- **Hạng medium mặc định.** Chưa nêu `proof.check` thì mã sản phẩm vẫn chờ một người gộp. Đó là
-  người kiểm, giữ lại vì chưa có máy thế chỗ. Đóng lại bằng cách vòng làm việc báo một check
-  bằng chứng trên mọi pull request, rồi nêu tên nó trong `governance/autonomy.yaml`.
+- **`check` yếu hơn một bằng chứng của vòng làm việc.** Từ ngày 2026-12-01 mã sản phẩm tự gộp khi
+  các check bắt buộc xanh. `check` cho biết thay đổi không làm vỡ thứ đang có, không cho biết nó
+  đúng ý. Câu ấy là của vòng làm việc, ở máy, trước khi mở pull request. Đối trọng là hai số ở mục
+  «Số đo»; chưa công cụ nào đếm chúng.
 - **Check bằng chứng phải chạy và báo trên mọi pull request**, kể cả pull request của bot nâng
   thư viện. Không báo thì pull request đó treo. Job bị bỏ qua thì GitHub tính là qua, nên check
   đó không được tự bỏ qua. Bên giữ check là vòng làm việc, theo luật «phép kiểm nối hai sổ đặt ở

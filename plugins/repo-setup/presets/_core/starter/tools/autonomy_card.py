@@ -323,7 +323,8 @@ def _machine_words(
     """What the machine does alone when `reason` lands on the low tier."""
     if reason == autonomy.REASON_DEFAULT:
         proof = autonomy.proof_check(policy, own)
-        return "product code " + _merge_words(merges, f"the checks and the proof ({proof}) are")
+        checks = f"the checks and the proof ({proof}) are" if proof else "the checks are"
+        return "product code " + _merge_words(merges, checks)
     tail = _merge_words(merges)
     if reason == autonomy.REASON_TESTS:
         return f"a change that removes, rewrites or disables test code {tail}"

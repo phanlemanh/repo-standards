@@ -141,13 +141,20 @@ assert not any('product actions' in r['when'] for r in d['called']), d['called']
 assert 'not_allowed' not in d, d
 " 2>&1) || miss "autonomy card: no actions.yaml still gives an ontology part: $out"
 
-# 54e. the gate names the row: the words of ruling 3, six keys, None where nothing calls a person
+# 54e. the gate names the row: the words of ruling 3, six keys, None where nothing calls a person.
+#      Product code calls a person only where the owner set default: medium (65): $acd_tm
+acd_tm="$TMP/acd-team-medium"; rm -rf "$acd_tm"; cp -R "$acd_t" "$acd_tm"
+subst 's/^default: low$/default: medium/' "$acd_tm/governance/autonomy.yaml"
 out=$(acd_tier "$acd_t" "" --files src/a/x.py 2>&1 | python3 -c "
+import json, sys
+assert json.load(sys.stdin)['card'] is None
+" 2>&1) || miss "autonomy card: product code at default low calls a person: $out"
+out=$(acd_tier "$acd_tm" "" --files src/a/x.py 2>&1 | python3 -c "
 import json, sys
 c = json.load(sys.stdin)['card']
 assert c['when'] == 'Product code merges', c
 assert c['you_do'] == 'merge', c
-assert 'proof.check' in c['switch'], c
+assert c['switch'] == 'default: low', c
 assert set(c) == {'when', 'you_do', 'why', 'switch', 'keys', 'known'}, sorted(c)
 assert c['known'] is True, c
 " 2>&1) || miss "autonomy card: the row of product code is wrong: $out"
@@ -189,14 +196,14 @@ assert c['why'] == 'a guard was loosened', c
 " 2>&1) || miss "autonomy card: the row of a removed test is wrong: $out"
 
 acd_sum="$TMP/acd-summary.md"; : > "$acd_sum"
-GITHUB_STEP_SUMMARY="$acd_sum" acd_tier "$acd_t" "" --files src/a/x.py --github >/dev/null 2>&1
+GITHUB_STEP_SUMMARY="$acd_sum" acd_tier "$acd_tm" "" --files src/a/x.py --github >/dev/null 2>&1
 acd_text=$(cat "$acd_sum")
 case "$acd_text" in *"To be called less"*) ;; *) miss "autonomy card: the step summary has no To be called less line: $acd_text" ;; esac
 
 # the job `tier` of pr-pipeline.yml copies only these three files into a folder of their own
 acd_ci="$TMP/acd-ci"; mkdir -p "$acd_ci/tools" "$acd_ci/governance"
 cp "$acd_t/tools/autonomy.py" "$acd_t/tools/repo_ontology.py" "$acd_ci/tools/"
-cp "$acd_t/governance/autonomy.yaml" "$acd_ci/governance/"
+cp "$acd_tm/governance/autonomy.yaml" "$acd_ci/governance/"
 out=$(cd "$acd_ci" && python3 tools/autonomy.py --policy governance/autonomy.yaml --files src/a/x.py 2>&1 | python3 -c "
 import json, sys
 assert json.load(sys.stdin)['card']['when'] == 'Product code merges'
@@ -250,11 +257,11 @@ keys = {'when', 'you_do', 'why', 'switch', 'keys', 'known'}
 assert all(set(r) == keys for r in d['called']), d['called']
 rules = [r for r in d['called'] if r['when'] == 'The rules change']
 assert rules == [gate], (rules, gate)
-assert len([r for r in d['called'] if r['when'] == 'Product code merges']) == 1, d['called']
+assert not [r for r in d['called'] if r['when'] == 'Product code merges'], d['called']
 assert len([r for r in d['called'] if r['when'] == '2 keys are missing']) == 1, d['called']
 assert len([r for r in d['called'] if r['when'] == 'each deploy to production']) == 1, d['called']
 assert d['called'], 'a fresh team repository calls nobody'
-assert [r for r in d['called'] if r['when'] == 'A dependency update (minor)'], d['called']
+assert not [r for r in d['called'] if r['when'] == 'A dependency update (minor)'], d['called']
 assert [r for r in d['called'] if r['when'] == 'A dependency update (major)'], d['called']
 assert not [r for r in d['called'] if r['when'] == 'A dependency update (patch)'], d['called']
 mach = [m['what'] for m in d['machine']]
@@ -316,15 +323,15 @@ d = json.loads(sys.stdin.read())
 assert not [r for r in d['called'] if r['when'] == 'Product code merges'], d['called']
 assert any('evidence' in m['what'] for m in d['machine']), d['machine']
 " <<<"$acd_v" 2>&1) || miss "autonomy card: a policy with a proof still calls a person for product code: $out"
-acd_v=$(acd_var refused "s = s.replace('default: medium', 'default: low')")
+acd_v=$(acd_var refused "s = s.replace('check: \"\"', 'check: \"check\"')")
 out=$(python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
 r = [r for r in d['called'] if r['when'] == 'Product code merges']
-assert len(r) == 1 and r[0]['why'].startswith('default: low lets code merge'), d['called']
+assert len(r) == 1 and r[0]['why'].startswith('proof.check: check is this repository'), d['called']
 assert r[0]['switch'] == 'fix governance/autonomy.yaml', r
 assert not any('product code' in m['what'].lower() and 'merge' in m['what'].lower() for m in d['machine']), d['machine']
-" <<<"$acd_v" 2>&1) || miss "autonomy card: a refused default: low is shown as a machine merge: $out"
+" <<<"$acd_v" 2>&1) || miss "autonomy card: a refused policy is shown as a machine merge: $out"
 acd_v=$(acd_var owners "s = s.replace('high: [\"@acme\"]', 'high: [\"@acme\", \"@lan\"]')")
 out=$(python3 -c "
 import json, sys
@@ -448,7 +455,7 @@ assert len(r) == 1, d['called']
 assert r[0]['switch'] == 'fix governance/autonomy.yaml', r
 assert r[0]['why'].startswith('required_checks: check is one of the setup'), r
 " <<<"$acd_v" 2>&1) || miss "autonomy card: a refused required_checks policy names the wrong switch: $out"
-acd_v=$(acd_var typo "s = s.replace('default: medium', 'default: lwo')")
+acd_v=$(acd_var typo "s = s.replace('default: low', 'default: lwo')")
 out=$(python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
@@ -457,11 +464,11 @@ assert len(r) == 1, d['called']
 assert r[0]['switch'] == 'fix governance/autonomy.yaml', r
 assert r[0]['why'].startswith('default: lwo is not one of'), r
 " <<<"$acd_v" 2>&1) || miss "autonomy card: a mistyped default says no machine proof yet: $out"
-out=$(acd_tier "$acd_t" "" --files src/a/x.py 2>&1 | python3 -c "
+out=$(acd_tier "$acd_tm" "" --files src/a/x.py 2>&1 | python3 -c "
 import json, sys
 c = json.load(sys.stdin)['card']
-assert c['why'] == 'no machine proof yet' and 'proof.check' in c['switch'], c
-" 2>&1) || miss "autonomy card: a valid policy without a proof lost its words: $out"
+assert c['why'] == 'default: medium' and c['switch'] == 'default: low', c
+" 2>&1) || miss "autonomy card: a policy set to default: medium lost its words: $out"
 
 # 54j. final review, Important 4, and 0.11.1 (64): "merge once the checks are green" is said where
 #      something turns auto-merge on: the agent pipeline, or a session in a repository with the gate

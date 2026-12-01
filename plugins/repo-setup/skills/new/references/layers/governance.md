@@ -13,16 +13,21 @@ recommend it. Say when each option would be wrong.
 
 | Option | Why | Trade-off | Wrong when | Label |
 |---|---|---|---|---|
-| Local Claude Code only | Edits ask a person; nothing runs on GitHub | No agent picks up issues | The team wants agents on GitHub | `automated` |
+| Local Claude Code only | Nothing runs on GitHub but CI; at level `team`, a `low` change, product code included, merges once the required checks pass | No agent picks up issues | The team wants agents on GitHub | `automated` |
 | Add `github-agents` (level `team`) | Agents work from issues and open PRs | Needs the GitHub App, one secret and API spend. Not yet run against a real Claude session | No one will review the results | `automated` |
 | Add `mcp` | Agents use the system through checked actions | Another surface to secure | Nothing outside needs the actions | `automated` |
-| Name a proof check (`proof.check`) | A tool already proves each change in CI, so product code needs no approval once it is green | That check must report on every pull request; naming it is a change to `governance/autonomy.yaml`, a pull request of its own that a person decides | Nothing proves changes yet | `partial` |
-| Custom tiers or approvers | An existing team policy | A change to `governance/` is a pull request of its own that a code owner decides (`.claude/skills/autonomy-change`) | The sample policy fits | `partial` |
+| Name a proof check (`proof.check`) | A tool already proves each change in CI: it becomes required, and the reviewer agent is not run again | That check must report on every pull request; naming it is a change to `governance/autonomy.yaml`, a pull request of its own that a person decides | Nothing proves changes yet | `partial` |
+| Custom tiers or approvers (a person merges product code: `default: medium`) | An existing team policy, or a team that wants a person on every merge | A change to `governance/` is a pull request of its own that a code owner decides (`.claude/skills/autonomy-change`) | The sample policy fits | `partial` |
 
 Labels: `automated` (`apply.py` does it and it is verified), `partial` (the core is automated and
 the manual steps are listed), `manual` (only recorded, with guidance; `doctor` does not score it).
 
 **Recommendation when the user hands this to Claude:** local Claude Code only. Never turn on `github-agents` without being asked.
+
+At level `team`, say once, in plain words, what the sample policy does: no person checks by
+default, so product code merges once the required checks pass; the rules of the game
+(`governance/`, the machine's settings) wait for the owner; `make autonomy` shows when a person is
+called and the switch for each place, `default: medium` among them.
 
 ## Recording
 

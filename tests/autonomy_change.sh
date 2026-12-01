@@ -291,7 +291,8 @@ out=$(cd "$ac_flow" && bash -e -c '
   wt="${TMPDIR:-/tmp}/autonomy-ac-test"; rm -rf "$wt"
   git worktree add -q "$wt" -b autonomy/ac-test origin/HEAD
   cd "$wt"
-  sed "s/^default: medium$/default: low/" governance/autonomy.yaml > a.tmp && mv a.tmp governance/autonomy.yaml
+  # a proof that is one of the own checks of the setup: refused (default low alone is accepted, 65)
+  sed "s/^  check: \"\"$/  check: check/" governance/autonomy.yaml > a.tmp && mv a.tmp governance/autonomy.yaml
   make -s codeowners >/dev/null
   if make -s governance >/dev/null 2>&1; then echo "accepted"; fi
   cd - >/dev/null

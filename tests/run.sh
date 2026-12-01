@@ -349,7 +349,8 @@ g="$TMP/combo-ts-api-service-api-container-x"
 tier=$(cd "$g" && python3 tools/autonomy.py --files wiki/log.md src/app.ts governance/autonomy.yaml | json 'd["tier"]')
 [ "$tier" = high ] || fail "autonomy tier: $tier"
 mid=$(cd "$g" && python3 tools/autonomy.py --files wiki/log.md src/app.ts ontology/actions.yaml | json 'd["tier"]')
-[ "$mid" = medium ] || fail "autonomy tier of product code and ontology: $mid"
+# product code and the model start at low (65): no person checks by default
+[ "$mid" = low ] || fail "autonomy tier of product code and ontology: $mid"
 low=$(cd "$g" && python3 tools/autonomy.py --files wiki/log.md docs/x.md | json 'd["tier"]')
 [ "$low" = low ] || fail "autonomy low tier: $low"
 ( cd "$g" && python3 tools/autonomy.py --check-codeowners >/dev/null ) || fail "codeowners out of sync"
@@ -373,7 +374,8 @@ expect_tier() {
 start c1; git -C "$r" mv governance/x.yaml wiki/x.yaml; commit c1
 expect_tier "high-tier file renamed into wiki/" high
 start c2; git -C "$r" mv src/app.ts docs/app.ts; commit c2
-expect_tier "source file renamed into docs/" medium
+# a rename is judged by the path it leaves too; product code is low by default (65)
+expect_tier "source file renamed into docs/" low
 start c3; mkdir -p "$r/tests/b"; git -C "$r" mv tests/a/test_x.py tests/b/test_x.py; subst '$d' "$r/tests/b/test_x.py"; commit c3
 expect_tier "test moved with a line removed" medium
 start c4; printf 'describe.skip("off", () => {});\n' >> "$r/tests/a/app.test.ts"; commit c4
@@ -1755,7 +1757,7 @@ for f in governance/autonomy.yaml .github/workflows/ci.yml .claude/settings.json
   [ "$(tier_of "$f")" = high ] || miss "people decide: a rule file is not high: $f is $(tier_of "$f")"
 done
 for f in ontology/actions.yaml src/auth/login.py src/author.py db/migrations/001.sql infra/main.tf deploy/app.yaml Dockerfile compose.yaml; do
-  [ "$(tier_of "$f")" = medium ] || miss "people decide: a product path is judged by its name: $f is $(tier_of "$f")"
+  [ "$(tier_of "$f")" = low ] || miss "people decide: a product path is judged by its name, not by the default (low): $f is $(tier_of "$f")"
 done
 # 43b. the ruleset asks nobody to approve; a code owner decides only where CODEOWNERS names one
 ( cd "$pd" && python3 -B -c "
@@ -1789,11 +1791,13 @@ open(out, "w", encoding="utf-8").write(t)
 PY
 }
 governance_ok() { ( cd "$pd" && python3 tools/autonomy.py --write-codeowners >/dev/null && python3 tools/autonomy.py --check-codeowners >/dev/null 2>&1 ); }
-grep -q '^default: medium$' "$policy" || miss "people decide: the sample policy must start without a proof, at default medium"
-grep -q '^\*  @acme$' "$pd/.github/CODEOWNERS" || miss "people decide: without a proof, unproven code lost its owner"
+# rule 2 since 2026-12-01 (65): no person checks by default, so the sample policy starts at low
+# without a proof, and product code has no owner
+grep -q '^default: low$' "$policy" || miss "people decide: the sample policy does not start at default low"
+if grep -q '^\*  ' "$pd/.github/CODEOWNERS"; then miss "people decide: product code has an owner at default low"; fi
 set_policy low "" 2>/dev/null || miss "people decide: the policy has no proof.check to set"
-if governance_ok; then miss "people decide: default low was accepted without a proof"; fi
-[ "$(tier_of src/app.py)" = medium ] || miss "people decide: default low without a proof lets unproven code merge itself: $(tier_of src/app.py)"
+governance_ok || miss "people decide: default low without a proof was refused"
+[ "$(tier_of src/app.py)" = low ] || miss "people decide: at default low, product code waits for a person: $(tier_of src/app.py)"
 for reserved in check autonomy; do
   set_policy low "$reserved" 2>/dev/null || true
   if governance_ok; then miss "people decide: the repo's own check '$reserved' was accepted as the proof"; fi
@@ -4005,6 +4009,9 @@ echo "ok  derived (or misses reported above)"
 
 # shellcheck source=tests/core_automerge.sh
 . "$ROOT/tests/core_automerge.sh"
+
+# shellcheck source=tests/default_low.sh
+. "$ROOT/tests/default_low.sh"
 
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."
