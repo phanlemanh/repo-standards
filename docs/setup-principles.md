@@ -76,7 +76,7 @@ Ngoài bảng này, mỗi lần người bị gọi là một lỗi của setup.
 | --- | --- | --- |
 | 1 | `tools/github_setup.py`: ruleset không đòi approve nào; code owner chỉ ở file luật; kho một chủ (`autonomy.sole_decider`) không đòi code owner, việc chủ kho gộp là duyệt | 43b, 53d |
 | 2 | `tools/autonomy.py`: `default: low` mà thiếu `proof.check` thì bị từ chối và tính là medium | 43c |
-| 3 | `settings.json.tmpl` không có `ask`; ở bậc `team` không chặn sửa `.github/workflows/` hay `governance/`: máy soạn thành PR riêng, code owner quyết; `+AGENTS.md/55-autonomy.md` | 43g, 53a |
+| 3 | `settings.json.tmpl` không có `ask`; không bậc nào chặn sửa `.github/workflows/` hay `governance/`: ở bậc `team` máy soạn thành PR riêng, code owner quyết; ở bậc `starter` không có ai đứng sau người dùng, nên không có lớp chặn; `+AGENTS.md/55-autonomy.md` | 43g, 53a |
 | 4 | `pr-pipeline.yml`: luật nạp từ nhánh gốc; job `gate` không checkout, đỏ khi không biết hạng; settings không có deny dạng `Bash(` | mục 30, 43f, 43g |
 | 5 | `governance/autonomy.yaml.tmpl`: danh sách `high`; hai luật `*_raise_to`, so từng action với chính nó | 43a, 43d |
 | 6 | `pr-pipeline.yml`: việc `review` bỏ qua khi chính sách có `proof.check` | 43f |

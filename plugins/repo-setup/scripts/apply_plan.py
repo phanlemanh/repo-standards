@@ -470,17 +470,19 @@ def choices_from_manifest(manifest: dict) -> Choices:
     )
 
 
-# The two walls that keep a session from editing the rules (.claude/settings.json). A starter
-# repository keeps them: it has no branch rule and no code owner, so no review could carry the
-# decision. At team level the machine drafts such a change in a pull request of its own, and the
-# high tier and the ruleset hold it (docs/setup-principles.md, rule 3). The placeholder stays as long
-# as a release that wrote it may be the base of an upgrade: a later release renders that release's
-# templates with its own variables, and an unknown placeholder stops the run.
+# The two walls that kept a session from editing the rules (.claude/settings.json). No level has
+# them now: at team level the machine drafts such a change in a pull request of its own, and the
+# high tier and the ruleset hold it (docs/setup-principles.md, rule 3); a starter repository has
+# nobody behind its user, so a wall there handed the work to no one. The settings template of this
+# release has no place for them. The releases from 0.10.5 to 0.11.0 have one, which a starter
+# repository filled, and a later release renders their templates with its own variables to find
+# the base of an upgrade: the variable keeps the value those releases gave it, or the base of a
+# starter settings.json would not be found again, and an unknown placeholder would stop the run.
 EDIT_WALLS = ',\n      "Edit(./.github/workflows/**)",\n      "Edit(./governance/**)"'
 
 
 def level_variables(level: str) -> dict[str, str]:
-    """Variables that follow the level, for the one template both levels share."""
+    """Variables that follow the level, for a template of a release from 0.10.5 to 0.11.0."""
     return {"settings_edit_walls": EDIT_WALLS if level == "starter" else ""}
 
 

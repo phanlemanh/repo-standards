@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### A starter repository no longer keeps the machine from editing its workflows
+
+The `.claude/settings.json` of a starter repository denied `Edit(./.github/workflows/**)` and
+`Edit(./governance/**)`. 0.10.5 took both lines from the team level and kept them at starter, for
+this reason: a starter repository has no branch rule and no code owner, so no review could carry
+the decision. The owner said on 2026-12-01 what that reason leaves out: the user of a starter
+repository counts on Claude for help, and nobody stands behind them, so a wall there hands the work
+to no one. It guarded one workflow, `ci.yml`, which nothing at that level requires to be green
+before a merge, and a folder, `governance/`, that a starter repository does not have. Both lines
+are gone at both levels. The deny rules on reading secrets stay. First step of
+`docs/superpowers/specs/2026-12-01-automation-by-default-design.md` (4.1); it changes no rule of
+`docs/setup-principles.md`.
+
+- The settings template has no place for the two lines any more. The variable that filled it stays
+  in `scripts/apply_plan.py`: a release from 0.10.5 to 0.11.0 has that place, and an upgrade
+  renders that release's template again to find what the plugin wrote last time.
+- The plugin README says it: deny rules on reading secrets, and on nothing else.
+- `make autonomy` at the starter level no longer has the row "A change to .github/workflows/,
+  governance/: you edit it". The card reads the deny list of the repository itself, so a repository
+  that keeps such a line still gets the row; its switch is now "take its line out of
+  .claude/settings.json", where it said to move to the team level.
+
+What breaks on upgrade:
+
+- **A team-level repository:** nothing. It lost the two lines in 0.10.5.
+- **A starter repository that left `.claude/settings.json` as written:** the file is updated and
+  loses exactly the two lines. A session may then edit `.github/workflows/`.
+- **A starter repository that edited the deny list:** the file is marked, around the deny list
+  alone, and the upgrade ends with exit code 1. Keep your own lines and drop the two, or keep the
+  two: a line you keep is yours from then on.
+- **A starter repository that wants the two lines:** add them back to `.claude/settings.json` after
+  the upgrade. They are then lines of your own: a later upgrade merges around them.
+
 ## 0.11.0 — 2026-12-01
 
 The domain model says more, and the check that reads it stops less. A repository with screens has a

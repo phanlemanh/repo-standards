@@ -149,9 +149,14 @@ nên một lớp chặn ở đó không chuyển quyết định cho người kh
 
 ### 4.1. Gỡ hai dòng chặn ở `starter`
 
-- `level_variables` trong `scripts/apply_plan.py` trả `settings_edit_walls` rỗng ở cả hai bậc. Chỗ giữ
-  chỗ `{{settings_edit_walls}}` trong mẫu ở lại: một bản cũ còn có thể là gốc của một lượt nâng, và chỗ
-  giữ chỗ lạ làm lượt ấy dừng.
+- Mẫu `settings.json.tmpl` bỏ chỗ giữ chỗ `{{settings_edit_walls}}`. Biến ấy ở lại trong
+  `scripts/apply_plan.py` với giá trị cũ (hai dòng ở `starter`, rỗng ở `team`): các bản từ 0.10.5 đến
+  0.11.0 có chỗ giữ chỗ này, và lượt nâng dựng lại mẫu của bản cũ bằng biến của bản đang chạy để tìm
+  thứ plugin đã viết lần trước.
+- **Sửa ngày 2026-12-01, khi dựng bước này.** Bản đầu của mục này đề nghị làm ngược lại: giữ chỗ giữ
+  chỗ, cho biến rỗng ở cả hai bậc. Đo trên một kho `starter` do bản có chỗ giữ chỗ dựng, đã tự thêm
+  một dòng deny: cách ấy không tìm lại được gốc («no matching base») và đánh dấu xung đột cả tệp, 75
+  dòng; cách ở trên tìm được gốc và chỉ đánh dấu quanh danh sách deny.
 - Các dòng deny đọc `.env`, `secrets/**` và `*.pem` giữ nguyên: khoá là thứ người tự nhập.
 - Thay đổi này không đổi luật nào. Hàng luật 3 trong bảng «Luật nằm ở đâu trong mã» chỉ bỏ chữ «ở bậc
   `team`».
