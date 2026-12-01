@@ -171,12 +171,11 @@ Two groups, with different strength:
   commands may run is left to Claude Code's own permission mode: the settings ask nothing and
   block no Bash command by pattern.
 
-`governance/autonomy.yaml` sorts changes by who decides the merge: `low` needs no approval once
-the required checks pass (with `github-agents`, auto-merge merges it), `medium` is merged by a
-person because nothing proves it yet, `high` changes the rules and needs a code owner. Product
-code starts at `medium`. Name the status check that proves a change (`proof.check`, for example
-the evidence re-check of a feature loop) and it can be `low`: the check becomes required and the
-person leaves.
+`governance/autonomy.yaml` sorts changes by who decides the merge: `low` needs no approval and
+auto-merge merges it once the required checks pass, `medium` is merged by a person, `high`
+changes the rules and needs a code owner. Product code starts at `low`: no person checks by
+default. A team that wants a person there sets `default: medium`; a stronger check than the
+setup's own goes under `proof.check` or `required_checks`.
 
 The risk gate, the job `autonomy` of `.github/workflows/autonomy-gate.yml` at team level, reads
 its rules from the base branch. A session turns auto-merge on for the pull requests it opens, and

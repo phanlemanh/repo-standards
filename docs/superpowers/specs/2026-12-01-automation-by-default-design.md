@@ -361,7 +361,16 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
      tự gộp bằng `GITHUB_TOKEN` (cách B), nên ở kho có `github-agents`, gộp do nó bật không chạy
      workflow của nhánh chính (mục 2.6). Bỏ nó thì phán xét của agent soát mất chỗ giữ: việc ấy đi
      cùng khoá `review: agent` ở bước 4.
-4. **Đổi mặc định** (4.3, 4.6, mục 5), cùng việc viết lại luật 2 và bảng người. Cần bước 3.
+4. **Đổi mặc định** (4.3, 4.6, mục 5), cùng việc viết lại luật 2 và bảng người. Cần bước 3. Tách đôi
+   khi dựng:
+   - **4a, dựng ngày 2026-12-01:** `default: low`, thư viện `minor: low` và `major: medium`, luật 2 và
+     bảng người, dòng báo khi nâng bản, bảng của kỹ năng `autonomy-change` theo chiều siết, lớp
+     `governance` của `/repo-setup:new`. Hai chỗ khác mục 4.3: `owners.medium` vẫn nêu chủ kho, để
+     một lần đặt `default: medium` có ngay người gộp (khi `default: low` thì dòng `*` không xuất hiện
+     nên tên ấy không gọi ai); và một proof là check của chính setup vẫn bị từ chối, vì nó không
+     chứng minh thêm gì.
+   - **4b, chưa:** khoá `auto_merge: false` và `review: agent`, thẻ tự chủ in cả công tắc gọi người,
+     và bỏ job `automerge` của `pr-pipeline.yml` (agent soát thành một check bắt buộc).
 5. **Thu `high`** (4.4). Cần bước 3; làm song song với bước 4 được.
 6. **Tầng nặng** (4.5): không có bước nào trong plugin (mục 9 điều 8).
 7. **Đếm hai số đối trọng**, về sau: tỉ lệ đỏ trên nhánh chính sau gộp và tỉ lệ revert (mục 9 điều 1).

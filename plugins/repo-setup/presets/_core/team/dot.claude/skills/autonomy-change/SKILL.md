@@ -11,23 +11,24 @@ A change to `governance/autonomy.yaml` changes the rules of the game: it is `hig
 
 ## 1. Find the one key
 
-| The user says                                        | The key in `governance/autonomy.yaml`                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| X merges on its own once the checks pass             | add the path of X to `low`                                                                  |
-| X waits for a person again                           | take the path of X out of `low`                                                             |
-| product code merges on its own                       | `default: low`, which needs `proof.check`                                                   |
-| check C proves that a change does what it should     | `proof.check: "C"`                                                                          |
-| check C must pass before anything merges             | add C to `required_checks`                                                                  |
-| who decides a change to the rules, or the rest       | `owners.high` (the rules), `owners.medium` (the rest); "make Lan a decider" is usually both |
-| dependency updates of one semver level               | `rules.dependency_updates`                                                                  |
-| one commit per pull request, or the branch's commits | `merge_method`                                                                              |
+| The user says                                        | The key in `governance/autonomy.yaml`                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| product code waits for a person again                | `default: medium`, with who under `owners.medium`                                                 |
+| product code merges on its own again                 | `default: low` (what a repository is born with)                                                   |
+| X waits for a person                                 | `default: medium`, and list under `low` what may still merge on its own (one path alone: not yet) |
+| X merges on its own once the checks pass             | add the path of X to `low`                                                                        |
+| check C must pass before anything merges             | add C to `required_checks`                                                                        |
+| check C proves that a change does what it should     | `proof.check: "C"`: required, and the reviewer agent is not run again                             |
+| who decides a change to the rules, or the rest       | `owners.high` (the rules), `owners.medium` (the rest); "make Lan a decider" is usually both       |
+| dependency updates of one semver level               | `rules.dependency_updates`                                                                        |
+| one commit per pull request, or the branch's commits | `merge_method`                                                                                    |
 
 - One request is one change: one key, or both lists of `owners` for a new decider. When the words
   fit more than one change, or none, name the keys they could mean and what each would do, and let
   the user say which: the intent is theirs.
-- `high` is for the rules of the game only (policy, CI, agent config, quality gates). A product
-  path that should wait for a person is `medium` already, the default: do not put it in `high`
-  because its name sounds risky.
+- `high` is for the rules of the game only (policy, CI, agent config, quality gates). Do not put
+  a product path in `high` because its name sounds risky: a product path that should wait for
+  a person is `medium`.
 - `tests/**` and the test patterns in `low` stay: the gate raises a deleted or weakened test on its
   own (`rules`).
 
@@ -55,10 +56,10 @@ make codeowners
 make governance
 ```
 
-`make governance` refuses a policy that loosens a wall without a machine proof: `default: low`
-without `proof.check`, a proof that is one of the setup's own checks, a check name that is not a
-name. When it refuses, show its words to the user and open no pull request: a person leaves only
-when a machine proof takes the place. Then drop the draft, from the user's checkout:
+`make governance` refuses a policy it cannot use: a proof that is one of the setup's own
+checks, a check name that is not a
+name. When it refuses, show its words to the user and open no pull request. Then drop the draft,
+from the user's checkout:
 
 ```bash
 cd -

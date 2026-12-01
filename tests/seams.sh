@@ -28,7 +28,6 @@ sm_ok "$sm" || miss "seams: without agent workflows, a check named gate is refus
 dry "$sm" | grep 'ruleset on' | grep ', gate$' >/dev/null || miss "seams: without agent workflows, github_setup does not require the gate the policy names: $(dry "$sm" | grep 'ruleset on')"
 sm_fresh "$gs" "$sm"
 sm_set "$sm" '^  check: ""$' '  check: gate'
-sm_set "$sm" '^default: medium$' 'default: low'
 sm_ok "$sm" || miss "seams: without agent workflows, a proof named gate is refused ($(cat "$sm.err"))"
 [ "$(cd "$sm" && python3 -B tools/autonomy.py --files README.md 2>/dev/null | json 'd["proof"]')" = gate ] \
   || miss "seams: without agent workflows, a proof named gate is not handed on as the proof"

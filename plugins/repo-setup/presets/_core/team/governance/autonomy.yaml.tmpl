@@ -3,7 +3,7 @@
 #
 #   low     needs no approval: auto-merge merges it once the required checks are green (the
 #           session that opens a pull request turns auto-merge on; the gate turns it off above low)
-#   medium  nothing proves this change yet, or a guard was loosened: a person merges it
+#   medium  a guard was loosened, or the owner wants a person here: a person merges it
 #   high    changes the rules of the game: a code owner decides
 #
 # A tier says who decides the merge. It is never a reason to stop and ask before working.
@@ -12,23 +12,23 @@
 # Changing this file is itself "high": the machine drafts the change in a pull request of its own
 # (.claude/skills/autonomy-change), and a code owner decides it.
 version: 1
-default: medium
+# No person checks by default: product code merges once the required checks pass. To have a person
+# merge it, set `default: medium` (and name who under owners.medium).
+default: low
 
-# The machine proof that takes the person's place. Name the required status check that proves a
-# change does what it should, for example the evidence re-check of the feature loop you use. It
-# must run and report on every pull request: one that never reports blocks the pull request, and
-# on GitHub a skipped job counts as passed. Then:
+# A stronger proof than the setup's own checks, when you have one. Name the required status check
+# that proves a change does what it should, for example the evidence re-check of the feature loop
+# you use. It must run and report on every pull request: one that never reports blocks the pull
+# request, and on GitHub a skipped job counts as passed. Then:
 #   - `python3 tools/github_setup.py --apply` requires that check on the default branch;
-#   - `default` above may become `low`, and only the rules of the game keep an owner
-#     (`make codeowners`);
 #   - with agent workflows, the PR pipeline stops running its own reviewer agent: one verdict,
 #     paid for once.
-# `default: low` without a proof is refused: a person leaves only when a machine takes the place.
+# One of the setup's own checks (`check`, `autonomy`, `secret-scan`) is not a proof, and is refused.
 proof:
   check: ""
 
 # Status checks of this repository's own that the default branch must require, besides the setup's
-# (`check`, `secret-scan`, and `gate` with agent workflows) and the proof above: for example a
+# (`check`, `autonomy`, `secret-scan`) and the proof above: for example a
 # browser suite. `python3 tools/github_setup.py --apply` requires them. A required check must run
 # and report on every pull request; on GitHub a skipped job counts as passed.
 required_checks: []
@@ -88,5 +88,5 @@ rules:
   # Dependabot updates by semver level.
   dependency_updates:
     patch: low
-    minor: medium
-    major: high
+    minor: low
+    major: medium

@@ -67,7 +67,9 @@ A layer with only one sensible answer gets one line, no question. Keep the bluep
 
 1. Get an independent critique using `references/critic.md`.
 2. Show a summary by layer, the critique, and `apply.py --from-blueprint setup-blueprint.yaml
-   --dry-run`, including any `manual` items and `conflict` files.
+   --dry-run`, including any `manual` items and `conflict` files. At level `team`, add one line:
+   product code merges once the required checks pass, and `make autonomy` shows how to have a
+   person merge it instead.
 3. On approval, set `status: approved`.
 
 ## 6. Build without stopping

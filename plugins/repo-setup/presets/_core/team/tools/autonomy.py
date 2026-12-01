@@ -158,11 +158,6 @@ def policy_problems(policy: dict[str, Any], own: tuple[str, ...] = OWN_CHECKS) -
             f"proof.check: {named} is this repository's own check. Name the check that proves "
             "the work, reported by the tool that does the proving."
         )
-    elif default == "low" and not named:
-        problems.append(
-            "default: low lets code merge with no person, so a machine must prove it: "
-            "set proof.check, or keep default: medium."
-        )
     listed = policy.get("required_checks") or []
     if not isinstance(listed, list):
         problems.append("required_checks: must be a list of status check names")
@@ -337,12 +332,10 @@ def card_row(
         if problems:
             # Refused for a reason of its own: name the file, not a switch that may be set already.
             why, switch = problems[0], f"fix {POLICY_FILE}"
-        elif proof_check(policy, own):
-            why, switch = f"default: {tier}", "default: low"
         else:
-            why = "no machine proof yet"
-            switch = "name a proof check (proof.check), then default: low"
-        keys += " default, proof.check"
+            # The owner chose a person here: the policy says so, and the switch is that line.
+            why, switch = f"default: {tier}", "default: low"
+        keys += " default"
     elif reason == REASON_TESTS:
         when, why = "A change removes, rewrites or disables test code", "a guard was loosened"
         keys += " rules.test_deletions_raise_to"
@@ -422,8 +415,8 @@ def render_codeowners(policy: dict[str, Any], own: tuple[str, ...] = OWN_CHECKS)
         "# Do not edit this block by hand: change governance/autonomy.yaml, run `make codeowners`.",
         "# Last matching pattern wins. A path with no owner needs no person: the checks decide.",
     ]
-    # With a machine proof as the default, only the rules of the game keep an owner.
-    if default_tier(policy, own) != "low":
+    # With default low, only the rules of the game keep an owner.
+    if default_tier(policy, own) != "low" and medium:
         lines.append(f"*  {medium}".rstrip())
     lines += ["", "# low"]
     lines += [
