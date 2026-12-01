@@ -135,9 +135,11 @@ Thêm một hàng vào bảng «Người xuất hiện ở đâu» là đổi ng
   không tự gộp, nhưng ai có quyền ghi, kể cả một agent chạy `gh pr merge`, vẫn gộp được khi các
   check xanh. Thứ giữ lại chỉ là câu «đừng tự gộp» trong `AGENTS.md`. Muốn đóng cần một check bắt
   buộc đỏ cho tới khi có người duyệt; chưa xây vì chưa thử được trên GitHub thật.
-- **Quyền của bước tắt tự gộp chưa được thử.** Job `gate` cầm `contents: write` để tắt tự gộp cho
-  pull request không còn low. Nếu GitHub vẫn từ chối, job đỏ và pull request đứng lại, không gộp
-  sai.
+- **Quyền của bước tắt tự gộp: đã thử, đủ.** Job `gate` cầm `contents: write` và `pull-requests: write`
+  để tắt tự gộp cho pull request không còn low. Thử ngày 2026-12-01 ở `design-ci-probe` với đúng hai quyền
+  ấy: lệnh tắt thoát 0 và tự gộp tắt thật ([thiết kế tự động là mặc định](superpowers/specs/2026-12-01-automation-by-default-design.md),
+  mục 2.6). Cùng lượt ấy: tự gộp do `GITHUB_TOKEN` bật thì lần gộp không khởi động workflow nào trên
+  nhánh đích.
 - **`conftest.py` và các tệp cấu hình kiểm tra** vẫn ở hạng high. Tính năng Python chạm
   `conftest.py` khá thường. Chưa có máy phân biệt thêm fixture với tắt bài test.
 - **Lớp agent trên GitHub chưa chạy với một phiên Claude thật.**

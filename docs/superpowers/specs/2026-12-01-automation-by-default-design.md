@@ -99,7 +99,7 @@ Tức là đổi mẫu thì kho đang có cũng đổi theo ở lần nâng kế
 
 ### 2.5. Ba sự thật về GitHub, và mức chắc chắn
 
-Đọc từ docs.github.com ngày 2026-12-01. Không điều nào đã được thử trên một kho thật.
+Đọc từ docs.github.com ngày 2026-12-01. Lượt thử ở mục 2.6 đã trả lời điều thứ nhất và một phần điều thứ ba.
 
 - **Sự kiện do `GITHUB_TOKEN` gây ra không khởi động workflow mới** (trừ `workflow_dispatch` và
   `repository_dispatch`). Tài liệu nêu luật chung này, không nói riêng về tự gộp. Suy ra, chưa chắc:
@@ -110,6 +110,33 @@ Tức là đổi mẫu thì kho đang có cũng đổi theo ở lần nâng kế
 - **Luật nhánh trên kho riêng tư của tài khoản cá nhân gói Free:** tài liệu không nói rõ. Trang các gói
   liệt «Protected branches» trong kho riêng tư là thứ gói Pro thêm vào. Suy ra, chưa chắc: ở kho như
   vậy không có luật nhánh, nên cũng không có tự gộp.
+
+### 2.6. Lượt thử ở `design-ci-probe`, ngày 2026-12-01
+
+Bước 2 của mục 7, với sự cho phép của chủ kho. Kho riêng tư của tài khoản cá nhân, dựng bằng 0.10.3. Trong
+lúc thử: bật «Allow auto-merge», thêm một ruleset tạm cho nhánh `trial/base` đòi một check `trial-check`
+(xanh sau 150 giây), và ba pull request vào nhánh ấy, mỗi cái thêm một tệp trong `docs/`. Hai workflow thử
+nằm trên `trial/base`: một chạy khi có lần đẩy vào nhánh ấy, một mang `trial-check` và hai job dùng
+`GITHUB_TOKEN` với quyền `contents: write`, `pull-requests: write`, như job `gate`.
+
+| Pull request | Ai bật tự gộp | Kết quả |
+| --- | --- | --- |
+| A (#26) | Phiên, bằng danh tính chủ kho | Bật được; PR chờ `trial-check`, gộp lúc nó xanh, «merged by» chủ kho. Lần đẩy vào `trial/base` chạy workflow đẩy (1 lượt) |
+| B (#28) | Một job, bằng `GITHUB_TOKEN` | Bật được («enabled by» `app/github-actions`); gộp lúc `trial-check` xanh, «merged by» `app/github-actions`. Lần đẩy vào `trial/base` **không chạy workflow nào** (0 lượt). Nhánh của PR không tự xoá, dù kho bật `delete_branch_on_merge` |
+| G (#27) | Phiên bật, rồi một job tắt bằng `GITHUB_TOKEN` | Trước: bật; lệnh tắt thoát 0; sau: tắt. PR không gộp; đóng tay khi xong |
+
+Trả lời ba câu:
+
+1. **Tự gộp bật được**, bằng danh tính người dùng và bằng `GITHUB_TOKEN`. Ruleset có hiệu lực trên kho
+   riêng tư này: PR chờ check bắt buộc, không gộp ngay. Phiên không biết kho thuộc gói nào, nên điều này
+   chưa nói gì về một kho riêng tư gói Free.
+2. **Job `gate` tắt được tự gộp** với đúng quyền nó đang cầm.
+3. **Gộp do `GITHUB_TOKEN` bật không khởi động workflow nào trên nhánh đích.** Với nhánh chính, đó là
+   `ci.yml` (lần chạy trên `main` sau gộp), `release.yml` và `deploy.yml`. Cách B của mục 4.2 bị loại.
+
+Sau lượt thử, kho trở lại như trước: ruleset tạm đã xoá, «Allow auto-merge» tắt lại, bốn nhánh `trial/*`
+đã xoá, `main` vẫn ở `a4458ed3`, năm pull request đang mở vẫn là năm cái cũ. Ba pull request thử (#26,
+#27, #28) còn trong lịch sử của kho: GitHub không xoá được pull request.
 
 ## 3. Nguyên tắc sau khi đổi
 
@@ -184,11 +211,13 @@ Tách phần không tốn token ra khỏi `github-agents`:
 | Cách làm | Sau `gh pr create`, phiên chạy `gh pr merge --auto` với cách gộp của kho; `AGENTS.md` dặn điều này | Job `automerge` của `pr-pipeline.yml` chuyển vào lõi |
 | Danh tính gộp | Người dùng | `GITHUB_TOKEN` |
 | Pull request không do phiên mở (Dependabot, mở trên web) | Không được bật, chờ người | Được bật |
-| Rủi ro | Giữ bằng lời; phiên quên thì pull request chờ, không gộp sai | Theo 2.5, lần đẩy vào nhánh chính có thể không khởi động `ci.yml`, `release.yml`, `deploy.yml`. Chưa thử |
+| Rủi ro | Giữ bằng lời; phiên quên thì pull request chờ, không gộp sai | Đo ở 2.6: lần đẩy vào nhánh chính không khởi động workflow nào, nên `ci.yml`, `release.yml`, `deploy.yml` không chạy sau gộp; nhánh của PR không tự xoá |
 
 Ở cả hai cách, tường vẫn là job `gate`: phiên hay job chỉ **xin** tự gộp, `gate` nạp luật từ nhánh gốc
-và tắt nó khi thay đổi không còn `low`. Cách B được thêm khi lượt thử trên GitHub thật (mục 7, bước 2)
-cho thấy workflow của nhánh chính vẫn chạy sau khi gộp.
+và tắt nó khi thay đổi không còn `low`. Lượt thử ở mục 2.6 cho thấy cách B làm nhánh chính không chạy
+workflow nào sau gộp: cách B bị loại. Pull request không do phiên mở (Dependabot, mở trên web) vẫn chờ
+một người bật tự gộp. Một đường cho chúng cần một danh tính khác `GITHUB_TOKEN` (một GitHub App, hay
+một khoá của người), tức là thêm một khoá người phải tạo: để sau, chủ kho quyết.
 
 Câu «Do not merge a pull request yourself» trong `AGENTS.md` đổi thành: bật tự gộp cho pull request
 mình mở; không tự gộp một pull request mà `gate` đã giữ lại.
@@ -322,7 +351,7 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
    hạn trong ba câu hỏi: tự gộp có bật được không; job `gate` có tắt được tự gộp không (câu đang nằm
    trong «Chỗ còn hở» của nguyên tắc); và workflow của nhánh chính có chạy sau một lần gộp do
    `GITHUB_TOKEN` bật không. Mọi thứ làm trên nhánh và pull request tạm, xoá sau khi đo. Câu thứ ba
-   quyết cách B của mục 4.2.
+   quyết cách B của mục 4.2. **Xong** ngày 2026-12-01: kết quả ở mục 2.6; cách B bị loại.
 3. **Tự gộp trong lõi** (4.2, cách A), với `default` vẫn là `medium`. Sau bước này chín mẫu đã là `low`
    tự gộp được; mã sản phẩm chưa đổi.
 4. **Đổi mặc định** (4.3, 4.6, mục 5), cùng việc viết lại luật 2 và bảng người. Cần bước 3.
