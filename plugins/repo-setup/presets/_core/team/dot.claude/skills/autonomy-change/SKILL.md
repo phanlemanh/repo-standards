@@ -22,6 +22,8 @@ A change to `governance/autonomy.yaml` changes the rules of the game: it is `hig
 | who decides a change to the rules, or the rest       | `owners.high` (the rules), `owners.medium` (the rest); "make Lan a decider" is usually both       |
 | dependency updates of one semver level               | `rules.dependency_updates`                                                                        |
 | one commit per pull request, or the branch's commits | `merge_method`                                                                                    |
+| nothing merges by itself; a person presses merge     | `auto_merge: false`                                                                               |
+| an agent reviews every pull request                  | `review: agent` (needs github-agents; not next to `proof.check`)                                  |
 
 - One request is one change: one key, or both lists of `owners` for a new decider. When the words
   fit more than one change, or none, name the keys they could mean and what each would do, and let

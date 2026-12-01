@@ -32,5 +32,6 @@ for when to stop.
 
 ### Review (independent reviewer agent)
 
-Follow `.claude/skills/review-change/SKILL.md`. Post findings as comments; label
-`agent-review:approved` only when nothing blocks.
+Only where `governance/autonomy.yaml` says `review: agent`: the job `agent-review` of the PR
+pipeline runs you, and stays red until you approve. Follow `.claude/skills/review-change/SKILL.md`.
+Post findings as comments; label `agent-review:approved` only when nothing blocks.

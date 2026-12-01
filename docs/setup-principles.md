@@ -83,8 +83,8 @@ Ngoài bảng này, mỗi lần người bị gọi là một lỗi của setup.
 | 3 | `settings.json.tmpl` không có `ask`; không bậc nào chặn sửa `.github/workflows/` hay `governance/`: ở bậc `team` máy soạn thành PR riêng, code owner quyết; ở bậc `starter` không có ai đứng sau người dùng, nên không có lớp chặn; `+AGENTS.md/55-autonomy.md` | 43g, 53a |
 | 4 | `autonomy-gate.yml` (mọi kho bậc `team`): luật nạp từ nhánh gốc; job `autonomy` không checkout, đỏ khi không biết hạng; settings không có deny dạng `Bash(` | mục 30, 43f, 43g, 64 |
 | 5 | `governance/autonomy.yaml.tmpl`: danh sách `high`; hai luật `*_raise_to`, so từng action với chính nó | 43a, 43d |
-| 6 | `pr-pipeline.yml`: việc `review` bỏ qua khi chính sách có `proof.check` | 43f |
-| 7 | Tự gộp theo hạng và check, không theo tên tác giả: phiên bật tự gộp cho PR nó mở, job `autonomy` tắt nó khi không còn `low`; chỉ tự gộp nhờ bằng chứng khi nhánh thật sự đòi check đó; pipeline không approve | 43f, 64 |
+| 6 | `pr-pipeline.yml`: job `agent-review` chỉ chạy khi chính sách nói `review: agent`; `tools/autonomy.py` từ chối `review: agent` đứng cạnh `proof.check` | 43f, 67 |
+| 7 | Tự gộp theo hạng và check, không theo tên tác giả: bên mở PR bật tự gộp, job `autonomy` tắt nó khi không còn `low` hay khi chính sách nói `auto_merge: false`; không job nào bật tự gộp; pipeline không approve | 43f, 64, 67 |
 | 8 | `ci.yml` của mỗi preset: job `quick`, `heavy`, `check`; `tools/ci_inputs.py` (khoá đầu vào của tầng nặng), `tools/ci_verdict.py` (ô tổng) | 49a, 49d, 49e, 49f |
 | 9 | `tools/ledgers.py` và `mk/derived.mk`: sổ thành mảnh, tệp vẽ ra không vào git; `.gitattributes`: `wiki/log.md merge=union` | 46a, 48c, 48f |
 | 10 | `plugins/repo-setup/rule-checks.toml` và `scripts/rule_kinds.py`: mỗi luật của `AGENTS.md` sinh ra nêu máy giữ nó hoặc ghi «giữ bằng lời» | 50m, 50n |

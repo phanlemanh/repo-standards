@@ -2,17 +2,15 @@ name: PR pipeline
 
 # The part of the agent workflows that needs a key, for every pull request. The tier and the
 # required check `autonomy` are in .github/workflows/autonomy-gate.yml, which every team repository
-# has.
-#   tier      -> the same classification as the gate's, step for step, for the jobs below
-#   review    -> an independent Claude reviewer (no edit rights) checks spec, tests, ontology;
-#                it reads the PR as data and runs none of its code, CI runs the checks.
-#                Skipped when the policy names a proof: that check is the verdict, paid for once
-#   automerge -> tier "low", whoever wrote it, once the proof or the reviewer has checked it;
-#                it merges when the required checks pass. The pipeline never merges medium or
-#                high and approves nothing: a person merges medium, a code owner decides high
-#                (CODEOWNERS + ruleset). Known gap: auto-merge turned on here, with GITHUB_TOKEN,
-#                merges without starting the workflows of the default branch (CI, release, deploy)
-#                afterwards; see the automation-by-default design of repo-standards, 2.6
+# has. Nothing here turns auto-merge on: the one who opens a pull request does (AGENTS.md); a merge
+# that GITHUB_TOKEN's auto-merge made would start no workflow on the default branch (CI, release,
+# deploy), as measured in the automation-by-default design of repo-standards, 2.6.
+#   tier          -> the same classification as the gate's, step for step, and the policy's review
+#   agent-review  -> only where governance/autonomy.yaml says review: agent: an independent Claude
+#                    reviewer (no edit rights) checks spec, tests, ontology; it reads the PR as data
+#                    and runs none of its code, CI runs the checks. The job is red until the reviewer
+#                    approves, so as a required check it holds the merge. The pipeline approves
+#                    nothing: a person merges medium, a code owner decides high (CODEOWNERS + ruleset)
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -39,6 +37,7 @@ jobs:
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
       proof: ${{ steps.tier.outputs.proof }}
+      review: ${{ steps.tier.outputs.review }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,10 +71,12 @@ jobs:
             echo "tier=high" >> "$GITHUB_OUTPUT"
           fi
 
-  review:
+  agent-review:
     needs: tier
+    # Skipped (and so green) without review: agent, on a draft, and for a dependency bot, whose
+    # updates the tier rules decide. The policy check refuses review: agent next to a proof.
     if: >-
-      needs.tier.outputs.proof == '' &&
+      needs.tier.outputs.review == 'agent' &&
       github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -120,53 +121,13 @@ jobs:
             --strict-mcp-config
             --settings '{"disableAllHooks": true}'
             --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue view:*),mcp__github_inline_comment__create_inline_comment"
-
-  automerge:
-    needs: [tier, review]
-    # Something must have checked the change: the proof (a required check, so auto-merge waits
-    # for it), the reviewer agent, or for a dependency bot the tier of its update.
-    if: >-
-      always() && needs.tier.result == 'success' && needs.tier.outputs.tier == 'low' &&
-      github.event.pull_request.draft == false &&
-      (needs.review.result == 'success' ||
-       (needs.review.result == 'skipped' &&
-        (needs.tier.outputs.proof != '' || github.event.pull_request.user.login == 'dependabot[bot]')))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - name: Require the reviewer agent's verdict when it ran
-        if: needs.review.result == 'success'
+      - name: The verdict holds the merge (red unless the reviewer approved)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx 'agent-review:approved' \
-            || { echo "Agent review has not approved."; echo "AUTO=0" >> "$GITHUB_ENV"; }
-      - name: Require that GitHub requires the proof (tools/github_setup.py --apply)
-        if: needs.tier.outputs.proof != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PROOF: ${{ needs.tier.outputs.proof }}
-          BASE: ${{ github.base_ref }}
-        # The reviewer agent was skipped on the strength of the proof. Auto-merge waits for the
-        # proof only if the branch requires it.
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BASE" \
-            --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' \
-            | grep -qxF "$PROOF" || {
-              echo "::error::The policy names the proof '$PROOF', but branch $BASE does not require it. Run: python3 tools/github_setup.py --apply"
-              exit 1
-            }
-      - name: Enable auto-merge (merges when the required checks pass)
-        if: env.AUTO != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Squash, unless the repository has squash merging turned off
-          # (tools/github_setup.py --merge-method merge): then a merge commit.
-          method=squash
-          if [ "$(gh repo view "$GITHUB_REPOSITORY" --json squashMergeAllowed --jq .squashMergeAllowed)" = "false" ]; then
-            method=merge
+          if gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx 'agent-review:approved'; then
+            echo "The reviewer agent approved." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The reviewer agent did not approve (agent-review:changes, or no verdict). Push a fix to run it again."
+            exit 1
           fi
-          gh pr merge "$PR" --auto "--$method"

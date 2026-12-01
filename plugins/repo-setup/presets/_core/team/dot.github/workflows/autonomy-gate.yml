@@ -38,6 +38,7 @@ jobs:
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
       proof: ${{ steps.tier.outputs.proof }}
+      auto_merge: ${{ steps.tier.outputs.auto_merge }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,8 +104,9 @@ jobs:
         run: |
           echo "::error::The tier of this pull request is unknown: the tier job did not succeed."
           exit 1
+      # Also every change where the policy says auto_merge: false: then a person presses merge.
       - name: Hold a change that is no longer low (an earlier push may have turned auto-merge on)
-        if: needs.tier.outputs.tier != 'low'
+        if: needs.tier.outputs.tier != 'low' || needs.tier.outputs.auto_merge == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         # Ends green only when auto-merge is known to be off.

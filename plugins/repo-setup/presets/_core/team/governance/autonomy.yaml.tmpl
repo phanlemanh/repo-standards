@@ -39,6 +39,16 @@ required_checks: []
 # does not set the repository back to squash.
 merge_method: {{merge_method}}
 
+# Whether a pull request merges by itself once its required checks pass. `true`: the session that
+# opens it turns auto-merge on, and the gate turns it off above low. `false`: nothing turns it on,
+# the gate keeps it off, and a person presses merge, for a low change too.
+auto_merge: true
+
+# With agent workflows (github-agents and its key), a reviewer agent on every pull request:
+# `agent` makes its verdict the required check `agent-review`, red until it approves. `none`: no
+# agent reviews; the checks decide. Not next to proof.check: one verdict, paid for once.
+review: none
+
 # Deciders by tier (rendered into .github/CODEOWNERS by `make codeowners`).
 # A path with no owner needs no person.
 owners:

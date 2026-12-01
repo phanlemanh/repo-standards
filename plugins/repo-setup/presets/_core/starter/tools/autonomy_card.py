@@ -88,9 +88,9 @@ def row(
     }
 
 
-def machine_item(what: str, keys: str) -> dict[str, str]:
-    """One thing the machine does alone."""
-    return {"what": what, "keys": keys}
+def machine_item(what: str, keys: str, switch: str = "-") -> dict[str, str]:
+    """One thing the machine does alone, and the switch that puts a person there ("-": none)."""
+    return {"what": what, "keys": keys, "switch": switch}
 
 
 def find_root(start: Path) -> Path:
@@ -334,6 +334,11 @@ def _machine_words(
     return f"a dependency update ({level}) {tail}"
 
 
+def _person_switch(key: str) -> str:
+    """The line of the policy that puts a person where `key` lets the machine merge alone."""
+    return f"{key}: medium"  # default: medium, rules.dependency_updates.<level>: medium
+
+
 def agent_pipeline(root: Path) -> bool | None:
     """Whether the repository has `github-agents` (the pipeline whose auto-merge merges a low pull
     request), from `.repo-setup.json`; None when the record cannot say."""
@@ -366,6 +371,8 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
         # The gate workflow is in the repository whatever the record says.
         gate = (root / getattr(autonomy, "GATE_WORKFLOW", "-")).exists()
         merges: bool | str = True if pipeline is True else ("session" if gate else False)
+        if not autonomy.auto_merge(policy):
+            merges = False  # auto_merge: false: nothing turns auto-merge on
         called: list[dict[str, Any]] = []
         machine: list[dict[str, str]] = []
         for tier, reason, key in pairs:
@@ -377,7 +384,7 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
                 called.append(found)
             elif reason != autonomy.REASON_PROTECTED:
                 words = _machine_words(reason, policy, autonomy, own, merges)
-                machine.append(machine_item(words, f"{POLICY}: {key}"))
+                machine.append(machine_item(words, f"{POLICY}: {key}", _person_switch(key)))
         low = policy.get("low")
         if isinstance(low, list) and low:
             machine.insert(
@@ -385,6 +392,7 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
                 machine_item(
                     "changes to " + ", ".join(map(str, low)) + " " + _merge_words(merges),
                     f"{POLICY}: low",
+                    "take the path out of low, with default: medium",
                 ),
             )
         if pipeline is None and not gate and machine:
@@ -580,6 +588,8 @@ def _list(items: list[dict[str, str]], keys: bool) -> list[str]:
                 subsequent_indent=INDENT + "  ",
             )
         )
+        if item.get("switch", "-") != "-":
+            lines.append(f"{INDENT}  To have a person here: {item['switch']}")
         if keys:
             lines.append(f"{INDENT}  keys: {item['keys']}")
     return lines

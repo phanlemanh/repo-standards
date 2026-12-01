@@ -15,7 +15,8 @@ needs a code owner.
 - When you open a pull request, turn auto-merge on for it with the method `merge_method` in
   `governance/autonomy.yaml` names: `gh pr merge <number> --auto --squash` or `--merge`. GitHub
   merges it once the required checks pass. For a change that is not `low`, the required check
-  `autonomy` turns it off and stays red until it is off. <!-- kept: autonomy-gate -->
+  `autonomy` turns it off and stays red until it is off. Where the policy says `auto_merge: false`,
+  turn nothing on: a person presses merge. <!-- kept: autonomy-gate -->
 - Do not merge a pull request yourself, and do not turn auto-merge on again for one the gate held
   back: a `medium` or `high` merge is a person's decision. <!-- kept: word -->
 - Never delete or weaken a test to get green, and never loosen an `agent:` setting in `ontology/`

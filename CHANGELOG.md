@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Two keys put a person back, and no job turns auto-merge on
+
+`governance/autonomy.yaml` has two new keys, the ways to tighten what a team repository now does by
+default. Step 4b of `docs/superpowers/specs/2026-12-01-automation-by-default-design.md`.
+
+- `auto_merge: true` (the default): the session that opens a pull request turns auto-merge on.
+  `auto_merge: false`: nothing turns it on, the required check `autonomy` keeps it off for every
+  tier, and `tools/github_setup.py` turns "Allow auto-merge" off. A person presses merge, also for a
+  `low` change.
+- `review: none` (the default): no agent reviews. `review: agent`, with `github-agents`: the
+  reviewer agent runs on each pull request, and its verdict is the required check `agent-review`,
+  red until it approves. The policy check refuses `review: agent` without the agent pipeline, and
+  next to `proof.check` (one verdict, paid for once).
+- The agent pipeline (`pr-pipeline.yml`) loses its `automerge` job. It turned auto-merge on with
+  `GITHUB_TOKEN`, and a merge made that way starts no workflow on the default branch (CI, release,
+  deploy). The owner decided on 2026-12-01 to drop it: an agent that opens a pull request turns
+  auto-merge on itself, as a session does.
+- `make autonomy` gives each thing the machine does alone the line that puts a person there: "To
+  have a person here: default: medium", and so on. The JSON items gain the key `switch`.
+- `agent-review` is one of the setup's own checks where the agent pipeline has the job: a policy
+  that names it under `required_checks` or as `proof.check` is refused.
+
+What breaks on upgrade:
+
+- **A team repository without `github-agents`:** the two keys are added at their open setting;
+  nothing changes in what merges.
+- **A team repository with `github-agents`:** the reviewer agent no longer runs by default, and
+  nothing in the pipeline turns auto-merge on. Set `review: agent` to keep the reviewer, then run
+  `python3 tools/github_setup.py --apply` so that `agent-review` is required. A pull request an
+  agent opens merges once its checks pass when the agent turns auto-merge on; otherwise a person
+  presses merge. Not tried on a real repository: which identity the agent opens pull requests with,
+  and whether its auto-merge starts the workflows of the default branch.
+- **The JSON of `make autonomy`:** every item under `machine` has a key `switch`.
+
 ### No person checks by default: product code starts at low
 
 A team repository is born with `default: low` in `governance/autonomy.yaml`: product code merges once

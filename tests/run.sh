@@ -733,7 +733,7 @@ echo "ok  setup only (or misses reported above)"
 g="$TMP/gate-repo"; mkdir -p "$g" && git -C "$g" init -q -b main
 python3 "$S/apply.py" --target "$g" --preset python --level team --with github-agents --var project_name=G --var description=x --var owner=a >/dev/null
 pipeline="$g/.github/workflows/pr-pipeline.yml"
-review=$(sed -n '/^  review:$/,/^  automerge:$/p' "$pipeline")
+review=$(sed -n '/^  agent-review:$/,$p' "$pipeline")
 grep -q 'allowed_bots: "claude\[bot\]"' <<<"$review" || miss "review rejects PRs opened by claude[bot]"
 if grep -q "allowed_bots: *['\"]\*" "$pipeline"; then miss "pipeline allows every bot"; fi
 if grep -q 'setup-project' <<<"$review"; then miss "review installs the PR's dependencies"; fi
@@ -1637,27 +1637,9 @@ grep -q "invalid choice: 'rebase'" <<<"$out" || miss "merge method: an unknown m
 dry "$gsm" --merge-method merge --reviewer @b | grep 'human approval by @b' >/dev/null || miss "merge method: --reviewer is lost next to --merge-method"
 [ ! -s "$TMP/gs-calls" ] || miss "merge method: a dry run called gh to change something: $(cat "$TMP/gs-calls")"
 python3 "$gs/tools/github_setup.py" --help | grep -- '--merge-method' >/dev/null || miss "merge method: --help does not show the option"
-# agents merge low-tier PRs with the method the repository allows, and squash when it cannot tell
+# the agent pipeline turns auto-merge on with no method: the one who opens a pull request does (67)
 pipeline="$gsa/.github/workflows/pr-pipeline.yml"
-if grep -q -- '--auto --squash' "$pipeline"; then miss "merge method: the PR pipeline always squashes"; fi
-mkdir -p "$TMP/pmbin"
-cat > "$TMP/pmbin/gh" <<'SH'
-#!/bin/sh
-case "$1 $2" in
-  "repo view") # answers only the question the pipeline must ask, for this repository
-    [ "$*" = "repo view acme/sample --json squashMergeAllowed --jq .squashMergeAllowed" ] || exit 1
-    [ "$SQUASH_ALLOWED" = unknown ] && exit 1; echo "$SQUASH_ALLOWED" ;;
-  *) echo "$*" >> "$GH_CALLS" ;;
-esac
-SH
-chmod +x "$TMP/pmbin/gh"
-merged_with() { rm -f "$TMP/pm-calls"
-  ( PATH="$TMP/pmbin:$PATH" GH_CALLS="$TMP/pm-calls" SQUASH_ALLOWED="$1" PR=7 GITHUB_REPOSITORY=acme/sample \
-    bash -e -c "$(steps_of 'Enable auto-merge')" ) >/dev/null 2>&1 || true
-  grep '^pr merge' "$TMP/pm-calls" 2>/dev/null || true; }
-[ "$(merged_with true)" = "pr merge 7 --auto --squash" ] || miss "merge method: the pipeline does not squash where squash is allowed: $(merged_with true)"
-[ "$(merged_with false)" = "pr merge 7 --auto --merge" ] || miss "merge method: the pipeline does not use a merge commit where squash is off: $(merged_with false)"
-[ "$(merged_with unknown)" = "pr merge 7 --auto --squash" ] || miss "merge method: the pipeline does not fall back to squash: $(merged_with unknown)"
+if grep -qE 'gh pr merge|--auto' "$pipeline"; then miss "merge method: the agent pipeline still turns auto-merge on"; fi
 grep -q -- '--merge-method merge' "$ROOT/plugins/repo-setup/skills/github/SKILL.md" || miss "merge method: the github skill does not name the option"
 # 42b. the choice is stored in governance/autonomy.yaml (merge_method), so a run without the option
 #      does not set a repository back to squash. Found on a repository whose feature loop needs merge
@@ -1852,14 +1834,14 @@ mkdir -p "$TMP/runner"; rm -f "$TMP/pd-gate.out"
   || miss "people decide: the gate failed on a proven change"
 grep -q '^tier=low$' "$TMP/pd-gate.out" 2>/dev/null || miss "people decide: the gate does not judge a proven change as low"
 grep -q '^proof=evidence$' "$TMP/pd-gate.out" 2>/dev/null || miss "people decide: the gate does not tell the pipeline about the proof"
-# 43f. the pipeline: no second reviewer on proven changes, merge by proof and not by author, no approvals
-review=$(sed -n '/^  review:$/,/^  automerge:$/p' "$pipeline")
-automerge=$(sed -n '/^  automerge:$/,$p' "$pipeline")
-grep -q "needs.tier.outputs.proof == ''" <<<"$review" || miss "people decide: the reviewer agent runs again on a change the proof covers"
-grep -q "needs.tier.outputs.proof != ''" <<<"$automerge" || miss "people decide: a proven change does not merge itself without the reviewer agent"
-grep -q 'draft == false' <<<"$automerge" || miss "people decide: auto-merge may fire on a draft"
-if grep -q 'AGENT_AUTHORS' "$pipeline"; then miss "people decide: auto-merge depends on who the author is"; fi
+# 43f. the pipeline: the reviewer agent only where the policy asks for it (review: agent, refused next
+#      to a proof: one verdict, paid for once), its verdict a required check; nothing merges, nothing approves
+review=$(sed -n '/^  agent-review:$/,$p' "$pipeline")
+grep -q "needs.tier.outputs.review == 'agent'" <<<"$review" || miss "people decide: the reviewer agent runs where the policy did not ask for it"
+grep -q 'draft == false' <<<"$review" || miss "people decide: the reviewer agent runs on a draft"
+if grep -q 'AGENT_AUTHORS' "$pipeline"; then miss "people decide: the pipeline depends on who the author is"; fi
 if grep -qE 'gh pr review|--approve' "$pipeline"; then miss "people decide: the pipeline approves pull requests"; fi
+if grep -qE 'gh pr merge|^  automerge:' "$pipeline"; then miss "people decide: the pipeline still turns auto-merge on"; fi
 # a change that stops being low does not keep the auto-merge an earlier push turned on: the job that
 # holds the tier is in the gate workflow every team repository has (64), as `autonomy`
 pipeline="$pd/.github/workflows/autonomy-gate.yml"
@@ -1888,17 +1870,6 @@ hold off yes && [ ! -e "$TMP/hold-calls" ] || miss "people decide: the gate touc
 hold on yes && grep -q '^pr merge 7 --disable-auto$' "$TMP/hold-calls" 2>/dev/null || miss "people decide: a change that stopped being low keeps its auto-merge"
 if hold on no; then miss "people decide: the gate passes while auto-merge stays on for a change above low"; fi
 if hold "" no; then miss "people decide: the gate passes without knowing whether auto-merge is on"; fi
-# auto-merge on the strength of a proof only when GitHub itself requires that proof (the agent pipeline)
-pipeline="$pd/.github/workflows/pr-pipeline.yml"
-mkdir -p "$TMP/prbin"
-printf '#!/bin/sh\n[ "$1" = api ] || exit 1\n[ -f "$REQUIRED" ] || exit 1\ncat "$REQUIRED"\n' > "$TMP/prbin/gh"; chmod +x "$TMP/prbin/gh"
-proof_required() { ( PATH="$TMP/prbin:$PATH" REQUIRED="$1" PROOF=evidence BASE=main GITHUB_REPOSITORY=acme/sample \
-    bash -e -o pipefail -c "$(steps_of 'Require that GitHub requires the proof')" ) >/dev/null 2>&1; }
-printf 'check\ngate\nevidence\n' > "$TMP/required-yes"; printf 'check\ngate\nevidence-old\n' > "$TMP/required-no"
-proof_required "$TMP/required-yes" || miss "people decide: a required proof is not recognised"
-if proof_required "$TMP/required-no"; then miss "people decide: auto-merge trusts a proof the branch does not require"; fi
-if proof_required "$TMP/required-missing"; then miss "people decide: auto-merge trusts a proof when the rules cannot be read"; fi
-grep -q "needs.tier.result == 'success'" <<<"$automerge" || miss "people decide: auto-merge may run although the tier is unknown"
 # 43g. generated instructions add no stop of their own; settings ask nothing and keep the silent walls
 for phrase in 'get approval before you start' 'ask in the issue and stop' 'need human review' 'need a human reviewer' 'one approval is required' '(high tier)'; do
   if grep -qiF "$phrase" "$pd/AGENTS.md" "$pd/CONTRIBUTING.md" "$pd/.github/pull_request_template.md" "$pd/ontology/README.md" "$ROOT/plugins/repo-setup/archetypes/service-api/starter/+AGENTS.md/40-service-api.md" "$ROOT/plugins/repo-setup/archetypes/service-api/starter/tools/api_compat.py"; then miss "people decide: generated text stops for a person: $phrase"; fi
@@ -4017,6 +3988,9 @@ echo "ok  derived (or misses reported above)"
 
 # shellcheck source=tests/counterweights.sh
 . "$ROOT/tests/counterweights.sh"
+
+# shellcheck source=tests/tighten_keys.sh
+. "$ROOT/tests/tighten_keys.sh"
 
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."

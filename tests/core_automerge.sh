@@ -76,9 +76,11 @@ p, c = jobs(pipe), jobs(core)
 bad = []
 if "gate" in p or "autonomy" in p:
     bad.append("the agent pipeline still has the job that holds the tier")
-for name in ("review", "automerge", "tier"):
+for name in ("agent-review", "tier"):
     if name not in p:
         bad.append(f"the agent pipeline lost its {name} job")
+if "automerge" in p:
+    bad.append("the agent pipeline still has the automerge job (67)")
 if "needs.gate" in pipe:
     bad.append("the agent pipeline still reads needs.gate")
 if "--add-label \"risk:" in pipe:
