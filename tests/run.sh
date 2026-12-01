@@ -384,7 +384,8 @@ expect_tier "describe.skip added" medium
 start c5; printf '@pytest.mark.skip\ndef test_y(): ...\n' >> "$r/tests/a/test_x.py"; commit c5
 expect_tier "pytest skip marker added" medium
 start c6; echo 'collect_ignore_glob = ["*"]' > "$r/tests/conftest.py"; commit c6
-expect_tier "conftest.py added" high
+# conftest.py follows the default tier now (68); one that turns the tests off is still a loosened guard
+expect_tier "conftest.py added" medium
 start c7; mkdir -p "$r/docs"; echo x > "$r/docs/CLAUDE.md"; commit c7
 expect_tier "nested CLAUDE.md" high
 start c8; echo '{}' > "$r/tests/.mcp.json"; commit c8
@@ -1735,7 +1736,7 @@ python3 "$S/apply.py" --target "$pd" --preset python --level team --with github-
 tier_of() { ( cd "$pd" && python3 tools/autonomy.py --files "$@" | json 'd["tier"]' ); }
 # 43a. high is the rules of the game and nothing else: no product path is high because of its name
 # rule-check: autonomy-gate
-for f in governance/autonomy.yaml .github/workflows/ci.yml .claude/settings.json tools/autonomy.py Makefile AGENTS.md; do
+for f in governance/autonomy.yaml .github/workflows/autonomy-gate.yml .claude/settings.json tools/autonomy.py tools/github_setup.py AGENTS.md; do
   [ "$(tier_of "$f")" = high ] || miss "people decide: a rule file is not high: $f is $(tier_of "$f")"
 done
 for f in ontology/actions.yaml src/auth/login.py src/author.py db/migrations/001.sql infra/main.tf deploy/app.yaml Dockerfile compose.yaml; do
@@ -3991,6 +3992,9 @@ echo "ok  derived (or misses reported above)"
 
 # shellcheck source=tests/tighten_keys.sh
 . "$ROOT/tests/tighten_keys.sh"
+
+# shellcheck source=tests/narrow_high.sh
+. "$ROOT/tests/narrow_high.sh"
 
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."

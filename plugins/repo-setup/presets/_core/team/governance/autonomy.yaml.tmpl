@@ -66,24 +66,28 @@ low:
   - "README.md"
   - "CHANGELOG.md"
 
-# Only the rules of the game: policy, CI, agent config, quality gates. Do not add product paths
-# here because their name sounds risky (auth, migrations, infra): that puts a person in as a
+# Only the rules of the game: the policy, the machine's permissions and instructions, the files that
+# hold the tier or set the GitHub rules, and the files that are only gates. Do not add product
+# paths here because their name sounds risky (auth, migrations, infra): that puts a person in as a
 # checker. What is hard to undo is decided where the work is planned, and at the `production`
-# environment.
+# environment. CI, tools/, mk/ and the Makefile follow the default; a change that takes something
+# away from what the checks run is raised by rules.ci_guard_removals_raise_to below.
 high:
   - "governance/**"
-  - ".github/**"
   - "**/.claude/**"
   - "**/.mcp.json"
-  - "tools/**"
-  - "mk/**"
-  - "Makefile"
   - "**/AGENTS.md"
   - "**/CLAUDE.md"
-  - "**/conftest.py"
-  - "eslint.config.*"
-  - "tsconfig*.json"
-  - "vitest.config.*"
+  - ".github/CODEOWNERS"
+  - ".github/workflows/autonomy-gate.yml"
+  - ".github/workflows/pr-pipeline.yml" # with agent workflows
+  - "tools/autonomy.py"
+  - "tools/repo_ontology.py"
+  - "tools/ci_verdict.py"
+  - "tools/ci_inputs.py"
+  - "tools/github_setup.py"
+  - "tools/github_check.py"
+  - "tools/outside.py"
   - ".coveragerc"
   - ".pre-commit-config.yaml"
   - ".gitleaks*"
@@ -95,6 +99,12 @@ rules:
   # An action in ontology/ that is less guarded than before (`agent: forbidden` or `confirm`
   # loosened or removed) widens what agents may do. Each action is compared with itself.
   agent_guard_removals_raise_to: high
+  # A change to CI or to `make check` that takes something away from what the checks run: a
+  # workflow, a job, a command, a need, a trigger, a line of a workflow's settings, a target of
+  # check, check-quick, check-heavy, CHECK_TARGETS or HEAVY_TARGETS; or that adds `if:` or
+  # `continue-on-error` to a job. Adding a job, a step or a target, or a new action version, is
+  # not. The rule reads text: a recipe emptied in place is not seen.
+  ci_guard_removals_raise_to: high
   # Dependabot updates by semver level.
   dependency_updates:
     patch: low

@@ -377,7 +377,12 @@ Mỗi bước một pull request, bước sau không cần bước trước tr�
      mỗi việc máy tự làm một dòng «To have a person here», là công tắc để có người ở đó. Chưa đo:
      agent trên GitHub mở PR bằng danh tính nào, và tự gộp nó bật có khởi động workflow của nhánh
      chính không.
-5. **Thu `high`** (4.4). Cần bước 3; làm song song với bước 4 được.
+5. **Thu `high`** (4.4). Cần bước 3; làm song song với bước 4 được. **Dựng** ngày 2026-12-02, với
+   ba chỗ khác mục 4.4: `.github/CODEOWNERS`, `pr-pipeline.yml` và `autonomy-gate.yml` giữ `high`
+   theo tên (chúng là luật chơi); ba công cụ chạm luật GitHub (`github_setup.py`, `github_check.py`,
+   `outside.py`) cũng giữ `high`, vì `--apply` chạy bản trong cây làm việc; và luật phát hiện xét mọi
+   workflow, không chỉ ba tệp có job bắt buộc: một dòng của job bị bỏ hay đổi đều tính, trừ phiên
+   bản của một action.
 6. **Tầng nặng** (4.5): không có bước nào trong plugin (mục 9 điều 8).
 7. **Đếm hai số đối trọng**, về sau: tỉ lệ đỏ trên nhánh chính sau gộp và tỉ lệ revert (mục 9 điều 1).
    Không bước nào ở trên cần nó. **Dựng** ngày 2026-12-01, trong `tools/sdlc_counterweights.py`, in ở
