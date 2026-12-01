@@ -28,7 +28,8 @@ A change to `governance/autonomy.yaml` changes the rules of the game: it is `hig
 - One request is one change: one key, or both lists of `owners` for a new decider. When the words
   fit more than one change, or none, name the keys they could mean and what each would do, and let
   the user say which: the intent is theirs.
-- `high` is for the rules of the game only (policy, CI, agent config, quality gates). Do not put
+- `high` is for the rules of the game only (the policy, the machine's settings and instructions, the
+  tools that hold the tier, the files that are only gates). Do not put
   a product path in `high` because its name sounds risky: a product path that should wait for
   a person is `medium`.
 - `tests/**` and the test patterns in `low` stay: the gate raises a deleted or weakened test on its

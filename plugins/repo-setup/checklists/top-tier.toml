@@ -402,7 +402,7 @@ weight = 3
 title = "Autonomy policy: who decides that a change may merge (low/medium/high)"
 why = "People decide and machines check, by rule and not by habit; the PR pipeline enforces it."
 fix = "Add governance/autonomy.yaml and tools/autonomy.py (team level), then `make codeowners`."
-any = [{ paths = ["governance/autonomy.yaml"], pattern = '(?ms)^high:(?=.*governance/\*\*)(?=.*\.github/\*\*)' }]
+any = [{ paths = ["governance/autonomy.yaml"], pattern = '(?ms)^high:(?=.*governance/\*\*)(?=.*\.github/(\*\*|workflows/autonomy-gate\.yml))' }]
 
 [[check]]
 id = "autonomy_codeowners"

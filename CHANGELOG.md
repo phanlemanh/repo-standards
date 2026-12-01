@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### High is the rules of the game, and a weakened CI is found by the machine
+
+`governance/autonomy.yaml` no longer makes CI, `tools/`, `mk/`, the Makefile and the quality-gate
+configs `high` by their path. They follow the default tier, and a new rule raises a change to `high`
+when it takes something away from what the checks run. Step 5 of
+`docs/superpowers/specs/2026-12-01-automation-by-default-design.md`.
+
+- `high` keeps: the policy (`governance/**`), the machine's settings and instructions
+  (`**/.claude/**`, `**/.mcp.json`, `**/AGENTS.md`, `**/CLAUDE.md`), `.github/CODEOWNERS`, the two
+  workflows that hold the tier (`autonomy-gate.yml`, `pr-pipeline.yml`), the tools that hold the tier
+  or set the GitHub rules (`tools/autonomy.py`, `repo_ontology.py`, `ci_verdict.py`, `ci_inputs.py`,
+  `github_setup.py`, `github_check.py`, `outside.py`), and the files that are only gates
+  (`.coveragerc`, `.pre-commit-config.yaml`, `.gitleaks*`).
+- `conftest.py`, `tsconfig*.json`, `eslint.config.*`, `vitest.config.*`, the rest of `tools/` and
+  `.github/`, `mk/` and the Makefile follow the default tier.
+- `rules.ci_guard_removals_raise_to: high`: a workflow deleted; a job gone; a line of a job or of a
+  workflow's settings taken away or changed (a new action version is not); a filter added to a
+  trigger; `if:` or `continue-on-error` added; a target gone from `CHECK_TARGETS`, `HEAVY_TARGETS`,
+  `check`, `check-quick` or `check-heavy`. Adding a workflow, a job, a step or a target is not a
+  reason. The rule reads text: a recipe emptied in place is not seen, and that stays kept by word.
+- `make autonomy` has a row for it: "A change weakens what CI or make check runs".
+- The `doctor` check of the policy accepts the narrowed list (`.github/**` or
+  `.github/workflows/autonomy-gate.yml`).
+
+What breaks on upgrade:
+
+- **A team repository that left `governance/autonomy.yaml` and `.github/CODEOWNERS` as written:**
+  both are updated. A change to CI that only adds, to a tool that is not in the list, or to a
+  quality-gate config, merges by itself once the checks pass; one that takes away from CI waits
+  for the owner.
+- **A team repository that edited its `high` list:** the file is marked around the list. Keep your
+  own entries; `.github/**` there keeps every workflow `high`.
+
 ### Two keys put a person back, and no job turns auto-merge on
 
 `governance/autonomy.yaml` has two new keys, the ways to tighten what a team repository now does by

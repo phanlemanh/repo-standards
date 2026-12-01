@@ -289,6 +289,13 @@ def _policy_pairs(policy: dict[str, Any], autonomy: Any, own: tuple[str, ...], r
             autonomy.REASON_AGENTS,
             "rules.agent_guard_removals_raise_to",
         ),
+        (
+            str(
+                rules.get("ci_guard_removals_raise_to", getattr(autonomy, "CI_RAISE_TIER", "high"))
+            ),
+            getattr(autonomy, "REASON_CI", "weakens what CI or make check runs"),
+            "rules.ci_guard_removals_raise_to",
+        ),
     ]
     updates = rules.get("dependency_updates")
     if (root / DEPENDABOT).is_file() and isinstance(updates, dict):

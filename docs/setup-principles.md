@@ -82,7 +82,7 @@ Ngoài bảng này, mỗi lần người bị gọi là một lỗi của setup.
 | 2 | `governance/autonomy.yaml.tmpl`: `default: low`; `tools/autonomy.py` nhận `default: low` không cần `proof.check`, và chỉ từ chối một proof là check của chính setup; lượt nâng nói riêng một dòng khi chính sách chuyển từ medium sang low | 43c, 65 |
 | 3 | `settings.json.tmpl` không có `ask`; không bậc nào chặn sửa `.github/workflows/` hay `governance/`: ở bậc `team` máy soạn thành PR riêng, code owner quyết; ở bậc `starter` không có ai đứng sau người dùng, nên không có lớp chặn; `+AGENTS.md/55-autonomy.md` | 43g, 53a |
 | 4 | `autonomy-gate.yml` (mọi kho bậc `team`): luật nạp từ nhánh gốc; job `autonomy` không checkout, đỏ khi không biết hạng; settings không có deny dạng `Bash(` | mục 30, 43f, 43g, 64 |
-| 5 | `governance/autonomy.yaml.tmpl`: danh sách `high`; hai luật `*_raise_to`, so từng action với chính nó | 43a, 43d |
+| 5 | `governance/autonomy.yaml.tmpl`: danh sách `high` chỉ còn chính sách, quyền và lời dặn của máy, các công cụ giữ hạng hay luật GitHub, và các tệp chỉ để làm cổng; ba luật `*_raise_to`: test, `agent:` (so từng action với chính nó), và CI hay `make check` bị bớt (`tools/autonomy.py`, `loosens_workflow`, `loosens_make`) | 43a, 43d, 68 |
 | 6 | `pr-pipeline.yml`: job `agent-review` chỉ chạy khi chính sách nói `review: agent`; `tools/autonomy.py` từ chối `review: agent` đứng cạnh `proof.check` | 43f, 67 |
 | 7 | Tự gộp theo hạng và check, không theo tên tác giả: bên mở PR bật tự gộp, job `autonomy` tắt nó khi không còn `low` hay khi chính sách nói `auto_merge: false`; không job nào bật tự gộp; pipeline không approve | 43f, 64, 67 |
 | 8 | `ci.yml` của mỗi preset: job `quick`, `heavy`, `check`; `tools/ci_inputs.py` (khoá đầu vào của tầng nặng), `tools/ci_verdict.py` (ô tổng) | 49a, 49d, 49e, 49f |
@@ -150,15 +150,19 @@ Thêm một hàng vào bảng «Người xuất hiện ở đâu» là đổi ng
   ấy: lệnh tắt thoát 0 và tự gộp tắt thật ([thiết kế tự động là mặc định](superpowers/specs/2026-12-01-automation-by-default-design.md),
   mục 2.6). Cùng lượt ấy: tự gộp do `GITHUB_TOKEN` bật thì lần gộp không khởi động workflow nào trên
   nhánh đích.
-- **`conftest.py` và các tệp cấu hình kiểm tra** vẫn ở hạng high. Tính năng Python chạm
-  `conftest.py` khá thường. Chưa có máy phân biệt thêm fixture với tắt bài test.
+- **Luật phát hiện CI bị bớt chỉ đọc chữ, không đọc nghĩa** (từ ngày 2026-12-02). Nó thấy một job,
+  một lệnh, một `needs`, một trigger, một target của `make check` bị bỏ hay đổi, và một `if:` hay
+  `continue-on-error` được thêm. Nó không thấy công thức của một target bị làm rỗng tại chỗ, hay
+  một dòng trong `eslint.config.*` tắt một luật: phần ấy giữ bằng lời (`AGENTS.md`: không làm yếu
+  một phép kiểm để được xanh). `conftest.py` theo hạng mặc định; một `conftest.py` tắt bài test
+  vẫn bị luật test nâng lên.
 - **Lớp agent trên GitHub chưa chạy với một phiên Claude thật.**
 - **Luật 11 nạp dữ liệu từ nhánh gốc, còn mã thì chạy từ cây làm việc.** `tools/outside.py`,
   `tools/github_setup.py` và `tools/github_check.py` chạy bản trong cây làm việc, và hai công cụ sau
   đọc `governance/autonomy.yaml` của cây làm việc. Một nhánh sửa các tệp đó có thể đổi điều gì được
   tính là «đã đủ», và phiên chạy chúng không hiện hộp xin quyền (`Bash(python3 tools/:*)`). Hạng
-  high của `tools/**` và `governance/**` giữ việc gộp, không giữ việc chạy trên nhánh: phần này giữ
-  bằng lời.
+  high của ba công cụ ấy và của `governance/**` giữ việc gộp, không giữ việc chạy trên nhánh: phần
+  này giữ bằng lời.
 
 ## Nguồn
 

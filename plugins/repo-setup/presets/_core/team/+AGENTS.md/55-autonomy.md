@@ -7,8 +7,10 @@ needs a code owner.
 - A tier is never a reason to stop and ask before you work: when to stop is decided by the
   workflow that drives you. Do the work, open the pull request, and say in it what a person has to
   decide. `python3 tools/autonomy.py --base origin/main` shows the tier and the file behind it. <!-- kept: word -->
-- A change to `.github/workflows/` or `governance/` changes the rules of the game: it is `high`,
-  and a code owner decides it. <!-- kept: autonomy-gate -->
+- A change to `governance/`, to the machine's settings and instructions, or to the tools that hold
+  the tier changes the rules of the game: it is `high`, and a code owner decides it. So is a change
+  to CI or `make check` that takes something away from what the checks run; adding a job, a step
+  or a target is not. <!-- kept: autonomy-gate -->
 - When the work needs such a change, draft it in a pull request of its own, with nothing else in
   it, and never merge it yourself. To change who decides a merge (`governance/autonomy.yaml`),
   follow `.claude/skills/autonomy-change/SKILL.md`. <!-- kept: word -->
