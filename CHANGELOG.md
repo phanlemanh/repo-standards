@@ -37,6 +37,31 @@ What breaks on upgrade:
 - **`.github/CODEOWNERS`:** updated with the policy: the line `*` goes. Where you edited it, it is
   marked; `make codeowners` writes it again from the policy.
 - **A policy with `default: low` and no `proof.check`:** accepted, where it was refused.
+### The two counterweights of rule 2 are counted
+
+No person checks a change by default; the price of that is now a number, not an assumption.
+`tools/sdlc_metrics.py` (team level) prints a section "Counterweights" with, of the merges into the
+default branch in the window: how many were red on their merge commit (the summary job `check` of
+the `CI` workflow, or a check the rules of the default branch require, any attempt), how many had
+no finished run there, and how many were reverted later (`Reverts owner/repo#N`, `This reverts commit
+<merge commit>`, or a title `Revert "<title>"`). Both have a line in "Thresholds", starting at more
+than 1 in 20, and say "too few to tell" below 20 merges. A part that cannot be read says so; it is
+never a zero. Run `python3 tools/sdlc_metrics.py --days 14` (`--write` for the wiki page, `--json`
+for the numbers). Step 7 of `docs/superpowers/specs/2026-12-01-automation-by-default-design.md`.
+
+- The new file `tools/sdlc_counterweights.py` holds the counting; `sdlc_metrics.py` asks GitHub for
+  two more fields of a merged pull request (`mergeCommit`, `body`) and for the commits of the default
+  branch since the window started (one more paginated call).
+- A merge with no finished run on its merge commit is listed apart, not counted green: auto-merge
+  turned on by `GITHUB_TOKEN` starts no workflow on the default branch (design, 2.6), and a run still
+  going has not said yet.
+- When the rules of the default branch cannot be read, red after a merge counts `check` of CI only,
+  and says so.
+
+What breaks on upgrade:
+
+- Nothing stops working. The report has one more section and two more threshold lines. A token that
+  cannot read the commits of the default branch makes "Merges later reverted" say `not read`.
 
 ### A team repository turns auto-merge on, and its gate is a workflow of its own
 

@@ -18,12 +18,19 @@ LATE_RED_MAX = 0.20
 DEFAULT_RED_MAX = 1 / 20
 # One file in the conflicting merges of the default branch into a pull request branch.
 ONE_FILE_MAX = 0.5
+# The counterweights of rule 2, per merge into the default branch: red on its merge commit, and
+# reverted later. Suggested by the machine on 2026-12-01, like the others; when one is over, add a
+# check, do not call a person back.
+AFTER_MERGE_RED_MAX = 1 / 20
+REVERTED_MAX = 1 / 20
 # Below this many cases a share says too little: 1 in 20 cannot be told from fewer than 20.
 MIN_SAMPLE = 20
 
 LATE_RED = "late red"
 DEFAULT_RED = "default branch red"
 ONE_FILE = "one file in the conflicting merges"
+AFTER_MERGE_RED = "red after a merge"
+REVERTED = "reverted"
 OVER, WITHIN, TOO_FEW, NOT_READ = "over", "within", "too few to tell", "not read"
 
 
@@ -66,12 +73,35 @@ def thresholds(m: dict[str, Any]) -> list[dict[str, Any]]:
         # the file in conflict most often comes first
         name, count = next(iter(merges["files"].items()))
         lines.append(row(ONE_FILE, count, merges["conflicting"], ONE_FILE_MAX, name))
+    return lines + counterweights(m)
+
+
+def counterweights(m: dict[str, Any]) -> list[dict[str, Any]]:
+    """Red after a merge (of the merges a watched job ran on) and reverted (of every merge).
+
+    A metrics dict from before these were counted has neither, and gets no line."""
+    lines: list[dict[str, Any]] = []
+    red, back = m.get("after_merge"), m.get("reverted")
+    if red is not None:
+        if "unread" in red:
+            lines.append(unread(AFTER_MERGE_RED, red["unread"]))
+        else:
+            lines.append(
+                row(AFTER_MERGE_RED, len(red["red"]), red["with_run"], AFTER_MERGE_RED_MAX)
+            )
+    if back is not None:
+        if "unread" in back:
+            lines.append(unread(REVERTED, back["unread"]))
+        else:
+            lines.append(row(REVERTED, len(back["pulls"]), back["merges"], REVERTED_MAX))
     return lines
 
 
 def limit_text(measure: str) -> str:
     if measure == LATE_RED:
         return f"more than {round(LATE_RED_MAX * 100)}%"
-    if measure == DEFAULT_RED:
-        return f"more than 1 in {round(1 / DEFAULT_RED_MAX)}"
+    one_in = {DEFAULT_RED: DEFAULT_RED_MAX, AFTER_MERGE_RED: AFTER_MERGE_RED_MAX}
+    one_in[REVERTED] = REVERTED_MAX
+    if measure in one_in:
+        return f"more than 1 in {round(1 / one_in[measure])}"
     return "more than half" if ONE_FILE_MAX == 0.5 else f"more than {round(ONE_FILE_MAX * 100)}%"

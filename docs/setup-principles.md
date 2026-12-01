@@ -110,14 +110,19 @@ Thêm một hàng vào bảng «Người xuất hiện ở đâu» là đổi ng
 - Số hộp xin quyền mỗi đợt. Đích: 0.
 - Token CI mỗi pull request.
 - Đối trọng, để giữ chữ «vẫn tin được»: tỉ lệ đỏ khi kiểm chéo sau gộp, và tỉ lệ revert. Hai số
-  này tăng thì sửa máy kiểm, không gọi người quay lại.
+  này tăng thì sửa máy kiểm, không gọi người quay lại. Từ ngày 2026-12-01 kho bậc `team` đếm cả hai
+  bằng `python3 tools/sdlc_metrics.py --days 14`, mục «Counterweights» và hai dòng ngưỡng: trong các
+  lần gộp vào nhánh chính của cửa sổ, bao nhiêu lần đỏ trên commit gộp (job `check` của `CI` hay một
+  check bắt buộc, lần chạy nào cũng tính), bao nhiêu lần chưa có lượt chạy nào xong trên commit ấy,
+  và bao nhiêu lần về sau bị revert. Ngưỡng khởi đầu là quá 1 trên 20; dưới 20 lần gộp thì báo «quá
+  ít để nói». Bài kiểm: `tests/run.sh`, mục 66.
 
 ## Chỗ còn hở
 
 - **`check` yếu hơn một bằng chứng của vòng làm việc.** Từ ngày 2026-12-01 mã sản phẩm tự gộp khi
   các check bắt buộc xanh. `check` cho biết thay đổi không làm vỡ thứ đang có, không cho biết nó
   đúng ý. Câu ấy là của vòng làm việc, ở máy, trước khi mở pull request. Đối trọng là hai số ở mục
-  «Số đo»; chưa công cụ nào đếm chúng.
+  «Số đo»; `tools/sdlc_metrics.py` đếm chúng.
 - **Check bằng chứng phải chạy và báo trên mọi pull request**, kể cả pull request của bot nâng
   thư viện. Không báo thì pull request đó treo. Job bị bỏ qua thì GitHub tính là qua, nên check
   đó không được tự bỏ qua. Bên giữ check là vòng làm việc, theo luật «phép kiểm nối hai sổ đặt ở
