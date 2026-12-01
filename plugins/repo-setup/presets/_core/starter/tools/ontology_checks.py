@@ -137,19 +137,28 @@ def _is_one_of(value: Any, allowed: Any) -> bool:
 
 
 def _lint_lists(root: Path, error: Any) -> bool:
-    """actions.yaml, roles.yaml and relations.yaml each hold one list under their own key.
-    False when one is not YAML."""
+    """actions.yaml, roles.yaml and relations.yaml each hold one list under their own key, and
+    each item of it is a mapping. The loaders pass over an item that is not one, so it is said
+    here: actions written as a list of names would be read as no actions, and every check that
+    waits for an action would say nothing. False when a file is not YAML."""
     readable = True
     for key in ("actions", "roles", "relations"):
+        path = f"ontology/{key}.yaml"
         try:
             data = load_yaml_file(root / "ontology" / f"{key}.yaml")
         except YamlError as exc:
-            error(f"ontology/{key}.yaml", f"invalid YAML: {exc}")
+            error(path, f"invalid YAML: {exc}")
             readable = False
             continue
-        if data is None or (isinstance(data, dict) and isinstance(data.get(key) or [], list)):
+        items = (data.get(key) or []) if isinstance(data, dict) else None
+        if data is not None and not isinstance(items, list):
+            error(path, f"{key} must be a list: {key}: [...]")
             continue
-        error(f"ontology/{key}.yaml", f"{key} must be a list: {key}: [...]")
+        if key == "relations":  # tools/wiki_lint.py says "each relation must be a mapping"
+            continue
+        for item in items or []:
+            if not isinstance(item, dict):
+                error(path, f"each {key[:-1]} must be a mapping, not '{str(item)[:60]}'")
     return readable
 
 

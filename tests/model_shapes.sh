@@ -183,4 +183,23 @@ ms_out=$(ms_gen "$ms.fault" ts)
 ms_has "a fault in the generator is hidden on a model the check accepts" "$ms_out" "RuntimeError: a fault in the generator"
 ms_lacks "a fault in the generator reads as a fault of the model" "$ms_out" "ontology/ has errors"
 
+# 62e. an item that is not a mapping is not dropped in silence. A table of actions written as a
+#      list of names was read as no actions at all, which turned off every check that waits for one
+#      (the four answers of an entity, the relations, the properties, the states) and left the
+#      model green; roles written as a list of names were read as no roles, so no role an action
+#      names was checked.
+ms_file roles-words roles.yaml $'roles:\n  - staff\n'
+ms_shape "roles written as a list of names" "$ms.roles-words" "each role must be a mapping, not 'staff'"
+ms_file actions-words actions.yaml $'actions:\n  - listItems\n  - createItem\n'
+ms_shape "actions written as a list of names" "$ms.actions-words" "each action must be a mapping, not 'listItems'"
+ms_has "the second name among the actions is not refused" "$(mk_errs "$ms.actions-words" || true)" "each action must be a mapping, not 'createItem'"
+# One name among the actions: it is refused, and the actions beside it are still read.
+ms_act word-among $'    kind: command\n    roles: [nobody]\n  - loose\n'
+ms_shape "a name among the actions" "$ms.word-among" "each action must be a mapping, not 'loose'"
+ms_has "the actions beside a name are not read" "$(mk_errs "$ms.word-among" || true)" "action 'tagItem': role 'nobody' is not in ontology/roles.yaml"
+ms_file relations-words relations.yaml $'relations:\n  - keeps\n'
+ms_shape "relations written as a list of names" "$ms.relations-words" "each relation must be a mapping"
+# The sample model, where every item is a mapping, is said nothing new.
+ms_lacks "a model whose items are mappings is told they are not" "$(mk_errs "$ps_base" || true)" "must be a mapping"
+
 echo "ok  a model in an unexpected shape gets a message (or misses reported above)"

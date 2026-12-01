@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### A list of names where a list of mappings belongs is refused, not read as empty
+
+`ontology/actions.yaml` written as a list of names (`actions: [listItems, createItem]`) was read as
+no actions at all. Every check that waits for an action (the four answers of an entity, the
+relations, the properties, the states) then said nothing, and the model was green. Roles written
+the same way (`roles: [staff]` in `ontology/roles.yaml`) were read as no roles: no role an action
+names was checked, and the generated code had `Role = string`. The loaders pass over an item that
+is not a mapping; the check now says so for each one: "each action must be a mapping, not
+'listItems'", "each role must be a mapping, not 'staff'". The items beside it are still read.
+Relations already had this message.
+
+What breaks on upgrade:
+
+- **A model whose actions and roles are mappings:** nothing.
+- **A model with a name, a number or an empty item among its actions or its roles:** red, one
+  message per item. Until now that item was dropped in silence. Where every item was a name, the
+  model passed with its checks off: making it pass again means writing the actions, and then
+  answering what the checks ask.
+
 ### The glossary of the ledgers has a file of its own
 
 `tools/ledgers.py` had 794 lines, six short of the 800 lines a file that every repository is given
