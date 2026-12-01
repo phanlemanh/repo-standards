@@ -1,0 +1,346 @@
+# Tự động là mặc định, người vào bằng cấu hình
+
+Ngày 2026-12-01. Trạng thái: bản nháp của phiên, chờ chủ kho duyệt. Hướng đi do chủ kho nêu cùng ngày, ở
+ba câu trích trong mục 1. Mọi điểm khác trong trang này là đề xuất của người viết. Chưa có gì được dựng.
+
+Trang này đề nghị viết lại luật 2 của [nguyên tắc setup](../../setup-principles.md) và bảng «Người xuất
+hiện ở đâu» của nó. Theo chính trang ấy, đó là đổi nguyên tắc: chủ kho quyết.
+
+## 1. Ý định
+
+Chủ kho dùng kit trên kho của mình và nêu ba điều khó chịu: phải gộp bằng tay, Claude không được sửa
+workflow, và e2e chạy trên CI. Rồi nêu hướng, ở ba lượt nói (lời chủ kho, chỉ sửa lỗi gõ; chữ trong
+ngoặc vuông là của người viết):
+
+- «Điều này một phần đến từ autonomy.yaml không để mặc định là low, dẫn đến một người dùng cá nhân sự
+  hiện diện của họ lại rất nhiều trái ngược hoàn toàn với kit? Hãy phân tích và đề xuất chế độ mặc
+  định nên là tự động hoá cao nhất.»
+- «Người dùng cá nhân thông thường starter là người trông đợi vào claude để hỗ trợ, chặn đường hỗ trợ
+  từ claude là họ không thể tiếp tục.»
+- «Và tôi nghĩ người dùng chuyên nghiệp mặc [định] cũng cần sự tự động hoá cao, đối với người chuyên
+  nghiệp cho phép họ cấu hình mới là hướng tôi nghĩ tiếp cận đúng.»
+
+Ngày 2026-11-22 chủ kho đã nói cùng ý: kit phải tự đặt mức ít gọi người nhất, và khi người dùng muốn đổi
+thì đổi được dễ và nhìn thấy được
+([thiết kế việc ngoài kho](2026-11-22-outside-work-and-autonomy-card-design.md), mục 1). Bản ấy dựng thẻ
+tự chủ và kỹ năng đổi mức tự chủ, nhưng giữ `default: medium`.
+
+Xong là:
+
+- một kho vừa dựng, ở bậc nào cũng vậy, không có lớp nào chặn Claude làm việc người dùng nhờ, trừ việc
+  đọc khoá bí mật;
+- ở bậc `team`, một pull request không đổi luật chơi và không nới rào nào thì tự gộp khi các check xanh,
+  không cần lớp `github-agents`, không cần khoá API;
+- người chỉ được gọi ở các hàng của bảng trong mục 3, và mỗi hàng khác là một dòng cấu hình mà chủ kho
+  tự thêm;
+- lúc dựng kho, người dùng được nói một lần, bằng lời thường, rằng mã tự gộp khi check xanh và cách
+  siết lại.
+
+## 2. Hiện trạng, đọc trên `main` tại `edee1cc` (0.11.1.dev0)
+
+Đường dẫn tính từ `plugins/repo-setup/`.
+
+### 2.1. Vì sao phải gộp bằng tay
+
+Bốn lớp chồng nhau. Gỡ một lớp thì ba lớp còn lại vẫn giữ người ở đó.
+
+| # | Lớp | Nơi giữ |
+| --- | --- | --- |
+| 1 | `default: medium` | `presets/_core/team/governance/autonomy.yaml.tmpl` |
+| 2 | `default: low` bị từ chối khi `proof.check` rỗng; ô `check` của setup không được tính là bằng chứng | `presets/_core/team/tools/autonomy.py`, hàm `policy_problems`; bài kiểm 43c |
+| 3 | Tự gộp chỉ có trong lớp `github-agents`: job `automerge` của `pr-pipeline.yml`. `allow_auto_merge` chỉ được bật khi có lớp ấy | `capabilities/github-agents/team/dot.github/workflows/pr-pipeline.yml`; `tools/github_setup.py` |
+| 4 | «Do not merge a pull request yourself» | `presets/_core/team/+AGENTS.md/55-autonomy.md` |
+
+Lớp 3 là chỗ ít ai thấy. Việc tự gộp theo hạng (job `tier`, `gate`, `automerge`) không tốn token nào,
+nhưng nằm chung tệp với job `review`, job duy nhất cần khoá API. Lớp `github-agents` tắt mặc định, và
+`skills/github/SKILL.md` ghi rằng nó chưa chạy với một phiên Claude thật. Vì vậy một kho `team` thông
+thường không có đường tự gộp nào, kể cả cho chín mẫu đường dẫn đã là `low` (`docs/**`, `tests/**`,
+`wiki/**`…).
+
+### 2.2. Vì sao Claude không sửa được workflow
+
+- **Bậc `starter`:** `.claude/settings.json` có hai dòng deny, `Edit(./.github/workflows/**)` và
+  `Edit(./governance/**)` (`scripts/apply_plan.py`, hằng `EDIT_WALLS`). Bản 0.10.5 gỡ hai dòng này ở
+  `team` và giữ ở `starter`, với lý do: kho `starter` không có luật nhánh và code owner, nên không có
+  lượt duyệt nào mang được quyết định.
+- **Một kho `starter` có gì sau hai dòng ấy:** đúng một workflow, `ci.yml`, và không có thư mục
+  `governance/` (thư mục ấy chỉ sinh ra ở `team`). Ở bậc này cũng không có luật nhánh, nên không gì
+  buộc `ci.yml` phải xanh mới gộp được.
+- **Bậc `team`:** không có deny, nhưng `.github/**` là hạng `high`: pull request riêng, máy không tự
+  gộp.
+- **Danh sách `high` có 16 mẫu.** Ngoài chính sách và cấu hình của máy, nó gồm `tools/**`, `mk/**`,
+  `Makefile`, `tsconfig*.json`, `eslint.config.*`, `vitest.config.*`, `**/conftest.py`. Thêm một target
+  vào `Makefile` hay một bí danh đường dẫn vào `tsconfig.json` cũng thành `high`.
+
+### 2.3. E2E trên CI
+
+Trong kho được dựng, tầng nặng của `ci.yml` chỉ có nội dung khi kho bật lớp `design`:
+`capabilities/design/starter/mk/design.mk` thêm `ui-floor` (Playwright) vào `HEAVY_TARGETS`; ở các preset
+khác biến ấy rỗng. `make check` ở máy chạy cả hai tầng, rồi CI chạy lại tầng nặng khi pull request rời
+bản nháp.
+
+Phiên chưa rõ chủ kho nói về `ui-floor` của kho được dựng hay về job `e2e` của chính kho
+repo-standards (nửa giờ mỗi pull request). Xem mục 4.5 và mục 9.
+
+### 2.4. Lượt nâng bản xử lý khoá `default` thế nào
+
+Đo ngày 2026-12-01 trên ba kho dựng thử (`python`, `team`), với một bản plugin chỉ đổi mẫu từ
+`default: medium` sang `default: low`:
+
+| Kho | Kho đã làm gì với `governance/autonomy.yaml` | Kết quả của lượt nâng | `default` sau đó |
+| --- | --- | --- | --- |
+| A | để nguyên | `updated`, thoát 0 | `low` |
+| B | sửa một khoá khác (`required_checks`) | `merged`, thoát 0 | `low` |
+| C | tự sửa chính dòng `default` (thành `high`) | `marked`, thoát 1, có dấu xung đột | chờ người chọn |
+
+Tức là đổi mẫu thì kho đang có cũng đổi theo ở lần nâng kế tiếp, trừ kho đã tự sửa chính dòng ấy.
+
+### 2.5. Ba sự thật về GitHub, và mức chắc chắn
+
+Đọc từ docs.github.com ngày 2026-12-01. Không điều nào đã được thử trên một kho thật.
+
+- **Sự kiện do `GITHUB_TOKEN` gây ra không khởi động workflow mới** (trừ `workflow_dispatch` và
+  `repository_dispatch`). Tài liệu nêu luật chung này, không nói riêng về tự gộp. Suy ra, chưa chắc:
+  nếu một job bật tự gộp bằng `GITHUB_TOKEN`, lần đẩy vào nhánh chính sau khi gộp có thể không chạy
+  `ci.yml`, `release.yml`, `deploy.yml`.
+- **Tự gộp chỉ bật được trên pull request chưa gộp ngay được**, ví dụ khi luật nhánh đòi một check
+  chưa xong, và kho phải bật «Allow auto-merge».
+- **Luật nhánh trên kho riêng tư của tài khoản cá nhân gói Free:** tài liệu không nói rõ. Trang các gói
+  liệt «Protected branches» trong kho riêng tư là thứ gói Pro thêm vào. Suy ra, chưa chắc: ở kho như
+  vậy không có luật nhánh, nên cũng không có tự gộp.
+
+## 3. Nguyên tắc sau khi đổi
+
+Phép thử của nguyên tắc giữ nguyên: người ở đó **quyết** hay **kiểm**. Điều đổi là chiều mặc định.
+
+**Luật 2, hiện nay:** «Người rời đi khi có bằng chứng máy thế chỗ, không rời trước. Muốn mã sản phẩm tự
+gộp thì phải nêu tên check chứng minh nó.»
+
+**Luật 2, đề xuất:** «Mặc định không có người kiểm. Một thay đổi vào nhánh chính khi các check bắt buộc
+xanh. Người vào ở ba chỗ: chỗ có điều phải quyết, chỗ máy thấy rào bị nới, và chỗ chủ kho đã tự thêm
+bằng cấu hình. Muốn tin hơn thì thêm check, không thêm người.»
+
+Lý do đổi, theo chính phép thử:
+
+- **Ở kho một chủ, lần bấm gộp không phải tường.** Mục «Chỗ còn hở» của nguyên tắc đã ghi: GitHub không
+  phân biệt chủ kho với agent dùng chung danh tính, nên câu «máy không tự gộp» chỉ giữ bằng lời.
+- **Nó cũng không phải kiểm.** Chủ kho không đọc lại diff. Nguồn của nguyên tắc ghi: 12 trên 22 hồ sơ
+  có chữ ký người vẫn đỏ khi kiểm chéo sau gộp.
+- **Chỗ hở «tạm» đã thành mặc định.** Luật 2 hiện nay chờ một check bằng chứng từ vòng làm việc
+  (RS5b). Check ấy chưa có, nên người đứng thay vô thời hạn.
+
+**Bảng «Người xuất hiện ở đâu», đề xuất:**
+
+| Khi nào | Người làm gì | Vai |
+| --- | --- | --- |
+| Pull request đổi `governance/` hay quyền của máy | Chủ kho gộp; kho nhiều người quyết: code owner duyệt | Quyết |
+| Đưa ra production | Người duyệt môi trường `production` | Quyết |
+| Đặt secret, cài GitHub App | Tự làm một lần | Quyết |
+| Máy thấy rào bị nới: test bị bỏ, `agent:` nới ra, thứ `check` chạy bị bớt đi | Gộp hoặc từ chối | Quyết |
+| Chủ kho đã cấu hình thêm (mục 4.6) | Theo cấu hình | Do chủ kho chọn |
+
+Hàng «Chưa có bằng chứng máy (hạng medium mặc định)» bị bỏ.
+
+**Thêm một câu vào phép thử, cho bậc `starter`:** trước khi giữ hay thêm một lớp chặn máy, hỏi người
+dùng này có tự làm được việc ấy khi không có Claude không. Ở `starter` không có ai đứng sau người dùng,
+nên một lớp chặn ở đó không chuyển quyết định cho người khác; nó là ngõ cụt.
+
+## 4. Thiết kế
+
+### 4.1. Gỡ hai dòng chặn ở `starter`
+
+- `level_variables` trong `scripts/apply_plan.py` trả `settings_edit_walls` rỗng ở cả hai bậc. Chỗ giữ
+  chỗ `{{settings_edit_walls}}` trong mẫu ở lại: một bản cũ còn có thể là gốc của một lượt nâng, và chỗ
+  giữ chỗ lạ làm lượt ấy dừng.
+- Các dòng deny đọc `.env`, `secrets/**` và `*.pem` giữ nguyên: khoá là thứ người tự nhập.
+- Thay đổi này không đổi luật nào. Hàng luật 3 trong bảng «Luật nằm ở đâu trong mã» chỉ bỏ chữ «ở bậc
+  `team`».
+- Điều mất đi: không gì. Hai dòng ấy canh một workflow mà ở `starter` không ai bị buộc phải qua, và một
+  thư mục không tồn tại.
+
+### 4.2. Tự gộp nằm trong lõi của bậc `team`
+
+Tách phần không tốn token ra khỏi `github-agents`:
+
+- **Một workflow mới trong `presets/_core/team/`** mang job `tier` và job `gate` như đang viết trong
+  `pr-pipeline.yml`: luật nạp từ nhánh gốc, `gate` không checkout, đỏ khi không biết hạng, và tắt tự
+  gộp khi pull request không còn `low`. `gate` thành check bắt buộc của mọi kho `team`.
+- **`tools/github_setup.py` bật `allow_auto_merge` ở mọi kho `team`**, không chỉ khi có agent.
+- **`github-agents` còn lại phần cần khoá:** agent nhận issue, và job `review`. Job `review` chỉ chạy
+  khi chủ kho cấu hình (mục 4.6): theo luật 6, một thay đổi đã có `check` làm bằng chứng thì không trả
+  token cho một phán xét thứ hai.
+
+**Ai bật tự gộp cho một pull request.** Hai cách, phiên đề xuất cách A trước:
+
+| | A. Phiên Claude bật | B. Một job bật |
+| --- | --- | --- |
+| Cách làm | Sau `gh pr create`, phiên chạy `gh pr merge --auto` với cách gộp của kho; `AGENTS.md` dặn điều này | Job `automerge` của `pr-pipeline.yml` chuyển vào lõi |
+| Danh tính gộp | Người dùng | `GITHUB_TOKEN` |
+| Pull request không do phiên mở (Dependabot, mở trên web) | Không được bật, chờ người | Được bật |
+| Rủi ro | Giữ bằng lời; phiên quên thì pull request chờ, không gộp sai | Theo 2.5, lần đẩy vào nhánh chính có thể không khởi động `ci.yml`, `release.yml`, `deploy.yml`. Chưa thử |
+
+Ở cả hai cách, tường vẫn là job `gate`: phiên hay job chỉ **xin** tự gộp, `gate` nạp luật từ nhánh gốc
+và tắt nó khi thay đổi không còn `low`. Cách B được thêm khi lượt thử trên GitHub thật (mục 7, bước 2)
+cho thấy workflow của nhánh chính vẫn chạy sau khi gộp.
+
+Câu «Do not merge a pull request yourself» trong `AGENTS.md` đổi thành: bật tự gộp cho pull request
+mình mở; không tự gộp một pull request mà `gate` đã giữ lại.
+
+### 4.3. `default: low`, và `check` là bằng chứng mặc định
+
+- **Mẫu `governance/autonomy.yaml`:** `default: low`; `owners.medium` rỗng; `owners.high` vẫn là chủ kho.
+- **`policy_problems` bỏ hai luật:** «`default: low` cần `proof.check`» và «`proof.check` không được là
+  check của chính setup». `proof.check` còn một nghĩa: tên một check mạnh hơn mà chủ kho muốn buộc thêm.
+- **`render_codeowners`:** dòng `*` chỉ xuất hiện khi chủ kho đặt `default: medium` và nêu tên
+  `owners.medium`.
+- **Điều phải nói thẳng:** `check` chứng minh thay đổi không làm vỡ thứ đang có. Nó không chứng minh
+  thay đổi đúng ý. Câu «hàng có đúng hợp đồng của nó không» thuộc về vòng làm việc, ở máy, trước khi mở
+  pull request (luật 8). Đối trọng là hai số đã có trong nguyên tắc: tỉ lệ đỏ sau gộp và tỉ lệ revert.
+  Hai số ấy tăng thì thêm check, không gọi người quay lại.
+- **Cập nhật thư viện:** `rules.dependency_updates` đề xuất `patch: low`, `minor: low`, `major: medium`.
+  Hiện nay là `low`, `medium`, `high`.
+
+### 4.4. Thu `high` về đúng luật chơi
+
+Chia 16 mẫu thành ba nhóm:
+
+| Nhóm | Mẫu | Đề xuất |
+| --- | --- | --- |
+| G1. Chính sách và quyền của máy | `governance/**`, `**/.claude/**`, `**/.mcp.json`, `**/AGENTS.md`, `**/CLAUDE.md` | Giữ `high` |
+| G2. CI và thứ `check` chạy | `.github/**`, `tools/**`, `mk/**`, `Makefile` | Theo hạng mặc định; lên `high` khi máy thấy bị nới |
+| G3. Cấu hình cổng chất lượng | `**/conftest.py`, `eslint.config.*`, `tsconfig*.json`, `vitest.config.*`, `.coveragerc`, `.pre-commit-config.yaml`, `.gitleaks*` | Chủ kho chọn; xem mục 9 |
+
+**Máy phát hiện việc nới ở nhóm G2.** Một luật mới cạnh hai luật đang có (`test_deletions_raise_to`,
+`agent_guard_removals_raise_to`), cùng cách làm: so từng thứ với chính nó ở nhánh gốc, chỉ việc **bớt**
+mới nâng hạng.
+
+- Trong các workflow có job bắt buộc (`ci.yml`, và ở `team` là `security.yml`, `pr-title.yml`): một lệnh
+  `run:` bị bỏ hay đổi, một `needs` của job `check` bị bỏ, một trigger bị thu hẹp, một `if:` hay
+  `continue-on-error` được thêm vào job ấy.
+- Trong `Makefile`: một target bị bỏ khỏi `CHECK_TARGETS` hay `HEAVY_TARGETS`.
+- Bốn tệp mà cổng nạp từ nhánh gốc, hoặc quyết ô tổng và khoá của tầng nặng, luôn là `high`: `tools/autonomy.py`,
+  `tools/repo_ontology.py`, `tools/ci_verdict.py`, `tools/ci_inputs.py`.
+- Mọi thay đổi khác ở nhóm G2 theo hạng mặc định: một workflow mới, một job mới, một target mới, một
+  công cụ mới.
+
+**Giới hạn, nói trước.** Luật này xét cấu trúc, không xét nội dung: sửa công thức của một target đang
+có thành rỗng thì nó không thấy. Phần ấy giữ bằng lời (`AGENTS.md`: không làm yếu một phép kiểm để được
+xanh) và bằng hai số đối trọng. Theo luật 10, phải ghi rõ là giữ bằng lời.
+
+Một job bắt buộc bị xoá hẳn thì không cần luật: check ấy không bao giờ báo, nên GitHub giữ pull request
+lại.
+
+### 4.5. Tầng nặng trên CI: chưa thiết kế
+
+Phiên chưa biết điều khó chịu nằm ở đâu (thời gian chờ, hay chạy hai lần, hay ở kho nào), nên chưa đề
+xuất. Hai hướng để chủ kho chọn khi đã nói rõ:
+
+- **Giữ như hiện nay.** Tầng nặng chạy khi pull request rời bản nháp, dùng lại lượt xanh có cùng đầu
+  vào, và chỉ chạy các màn mà thay đổi chạm tới.
+- **Pull request chỉ chạy tầng nhẹ.** `ui-floor` chạy ở máy trước khi mở pull request và chạy lại trên
+  nhánh chính sau gộp; đỏ thì máy mở pull request sửa. Nhánh chính có thể đỏ trong vài phút. Đây là
+  đổi luật 8.
+
+### 4.6. Cấu hình: cách người chuyên nghiệp siết lại
+
+Không thêm cơ chế. `governance/autonomy.yaml` và kỹ năng `.claude/skills/autonomy-change` đã nhận lời
+nói thường và đổi đúng một khoá, trong một pull request riêng mà chủ kho quyết. Bảng của kỹ năng ấy
+được viết lại theo chiều siết:
+
+| Người dùng nói | Khoá |
+| --- | --- |
+| Mã sản phẩm phải chờ một người gộp | `default: medium` |
+| X phải chờ một người | bỏ X khỏi `low`, hoặc thêm X vào `high` |
+| Lan duyệt mã sản phẩm | `owners.medium` |
+| Check C phải qua mới gộp được | `required_checks`, hoặc `proof.check` |
+| Không tự gộp; một người bấm gộp khi check xanh | khoá mới `auto_merge: false` |
+| Một agent soát mỗi pull request | khoá mới `review: agent` (cần `github-agents`) |
+| Cập nhật thư viện phải chờ người | `rules.dependency_updates` |
+
+Ba chỗ còn lại phải đổi để mặc định mới nhìn thấy được:
+
+- **Lúc dựng kho.** `skills/new/references/layers/governance.md` hiện khuyến nghị «Local Claude Code
+  only», mô tả bằng câu «Edits ask a person». Lựa chọn khuyến nghị thành: mã tự gộp khi check xanh; các
+  lựa chọn còn lại là các cách siết ở bảng trên. Bước duyệt cuối của `/repo-setup:new` nói một dòng: mã
+  tự gộp khi check xanh, và `make autonomy` cho thấy cách siết.
+- **Thẻ tự chủ.** `make autonomy` hiện in «công tắc để bị gọi ít hơn» cho mỗi hàng. Nó in thêm một
+  phần: những chỗ không có người, và công tắc để có người ở đó.
+- **`make governance`.** Vẫn từ chối một chính sách không đọc được hay nêu một tên check không phải là
+  tên. Không còn từ chối `default: low`.
+
+Siết hay nới đều là đổi `governance/`, nên vẫn là một pull request riêng do chủ kho quyết. Cấu hình
+của người chuyên nghiệp vì thế không bị máy tự gỡ.
+
+## 5. Khi nâng bản
+
+- **Bậc `starter`:** `.claude/settings.json` mất hai dòng deny. Kho đã tự sửa tệp ấy được gộp ba
+  chiều.
+- **Bậc `team`:** theo phép đo ở 2.4, kho chưa sửa dòng `default` sẽ thành `default: low` ở lượt nâng.
+  Phiên đề xuất để việc ấy xảy ra, vì hai lý do: pull request nâng bản đổi `governance/`, tức là hạng
+  `high`, nên chủ kho gộp nó là quyết; và giữ hai mặc định song song làm kho cũ mãi ở chiều cũ.
+- **Lượt nâng phải nói ra.** `apply.py` in một dòng riêng, không lẫn trong danh sách tệp: chính sách
+  gộp đổi từ «người gộp mã sản phẩm» sang «tự gộp khi check xanh», và dòng cần sửa để giữ như cũ.
+- **Kho có `github-agents`:** `pr-pipeline.yml` mất job `tier` và `gate` sang workflow mới, và mất cả
+  `automerge` khi cách B của mục 4.2 được chọn. Tên check `gate` giữ nguyên, nên luật nhánh không đổi.
+- Mỗi pull request ở mục 7 ghi «What breaks on upgrade» của riêng nó vào `CHANGELOG.md`.
+
+## 6. Bài kiểm phải đổi
+
+Các mục đang khẳng định chiều cũ. Mỗi mục được viết lại thành bài đỏ trước khi sửa mã.
+
+| Mục | Hiện khẳng định | Sau khi đổi |
+| --- | --- | --- |
+| 43a | `high` chỉ là luật chơi | giữ; thêm: nhóm G2 không còn `high` theo đường dẫn |
+| 43c | `default: low` cần `proof.check` | `default: low` là mặc định; `check` là bằng chứng mặc định |
+| 43f | pipeline: không reviewer thứ hai, gộp theo bằng chứng | chuyển sang workflow của lõi; `review` chỉ chạy khi được cấu hình |
+| 43g | settings không hỏi, giữ tường im lặng | giữ; áp cho cả `starter` |
+| 43k | mỗi luật có một hàng trong bảng | giữ; bảng đổi theo luật 2 mới |
+| 53a | một mẫu, hai kết quả: `starter` giữ hai dòng deny | một kết quả: không bậc nào có hai dòng ấy |
+| 53e | lượt nâng của kho `team` mất đúng hai dòng | thêm ca cho kho `starter` |
+| mới | | luật phát hiện nới ở nhóm G2: mỗi tín hiệu một ca, và một ca «chỉ thêm thì không nâng hạng» |
+| mới | | lượt nâng: ba ca A, B, C của mục 2.4, và dòng báo đổi chính sách |
+
+## 7. Thứ tự làm
+
+Mỗi bước một pull request, bước sau không cần bước trước trừ khi ghi rõ.
+
+1. **Gỡ chặn ở `starter`** (4.1). Không đổi luật nào.
+2. **Thử trên GitHub thật**, ở `design-ci-probe`, để trả lời ba câu của mục 2.5 và câu «job `gate` có
+   tắt được tự gộp không» đang nằm trong «Chỗ còn hở». Cần chủ kho cho phép ghi vào kho ấy.
+3. **Tự gộp trong lõi** (4.2), với `default` vẫn là `medium`. Sau bước này chín mẫu đã là `low` tự gộp
+   được; mã sản phẩm chưa đổi.
+4. **Đổi mặc định** (4.3, 4.6, mục 5), cùng việc viết lại luật 2 và bảng người. Cần bước 3.
+5. **Thu `high`** (4.4). Cần bước 3.
+6. **Tầng nặng** (4.5): chờ chủ kho nói rõ.
+
+## 8. Chỗ còn hở sau thiết kế này
+
+- **`check` yếu hơn một bằng chứng của vòng làm việc.** Xem 4.3.
+- **Luật phát hiện nới chỉ xét cấu trúc.** Xem 4.4.
+- **Kho một chủ:** máy vẫn gộp được một pull request `high` bằng `gh pr merge` khi check xanh. Chỗ hở
+  này có từ trước và thiết kế này không đóng nó.
+- **Kho riêng tư gói Free:** nếu không có luật nhánh thì không có tự gộp, và không có tường nào. Chưa
+  biết `tools/github_setup.py` báo gì ở kho như vậy.
+- **Không gì trong setup đo hai số đối trọng.** Nhánh chính đỏ sau gộp thì thấy ở `ci.yml`, nhưng không
+  công cụ nào đếm.
+
+## 9. Điều chủ kho cần quyết
+
+1. Viết lại luật 2 và bảng «Người xuất hiện ở đâu» như mục 3.
+2. Kho đang có đổi sang `default: low` khi nâng bản (mục 5), hay chỉ kho mới.
+3. Ai bật tự gộp: phiên trước rồi job sau (đề xuất), hay job ngay.
+4. Nhóm G3 của mục 4.4. Đề xuất: `conftest.py`, `tsconfig*.json`, `eslint.config.*`, `vitest.config.*`
+   theo hạng mặc định; `.coveragerc`, `.pre-commit-config.yaml`, `.gitleaks*` giữ `high`.
+5. `AGENTS.md` và `CLAUDE.md` giữ `high` (đề xuất), hay theo hạng mặc định.
+6. Cập nhật thư viện mức `minor` tự gộp.
+7. Agent soát pull request thành một cách siết, không còn chạy mặc định khi bật `github-agents`.
+8. E2E: điều khó chịu nằm ở `ui-floor` của kho được dựng, hay ở job `e2e` của kho repo-standards.
+9. Cho phép lượt thử ở `design-ci-probe` (mục 7, bước 2).
+
+## 10. Không làm
+
+- Không thêm luật `ask`, hook chặn, hay deny theo mẫu lệnh Bash.
+- Không dựng hai mặc định theo loại người dùng hay theo số người quyết: một mặc định, cấu hình để siết.
+- Không đụng tới cổng của vòng làm việc (delivery-loop): khi nào cần người trong lúc làm vẫn do vòng ấy
+  quyết.
+- Không đổi việc duyệt môi trường `production` và việc nhập khoá.
