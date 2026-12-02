@@ -9,6 +9,11 @@ the repository (`../x`, `/etc/hosts`), or reaches design-assembly's own tool thr
 holds nothing. A test names the decision as a whole word (`nodecision:<id>` does not count), and
 `kind: Judgment` holds nothing whatever its case.
 
+`design_assembly_declared` tells apart a question not answered from one answered on the plugin's
+waiting list (`design/waiting/repo-declares.json`) where `/design-assembly:init` has not run again:
+it no longer sends the owner back to answer. Where the installed version of design-assembly was not
+given, the notice says the tool stamp cannot be compared.
+
 What breaks on upgrade:
 
 - **Nothing.** The notice is not scored.

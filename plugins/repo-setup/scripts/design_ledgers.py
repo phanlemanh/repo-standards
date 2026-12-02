@@ -199,6 +199,10 @@ def lines(found: dict) -> list[str]:
     if found["behind"]:
         out.append(f"tool stamp {found['stamp']} is behind the installed plugin "
                    f"{found['installed']}: {UPGRADE}")
+    if found["stamp"] and not found["installed"]:
+        out.append(f"tool stamp {found['stamp']}; the installed version of design-assembly was not "
+                   "given (--design-assembly-version, from `claude plugin list --json`), so "
+                   "whether the stamp is behind is not known")
     return out
 
 
@@ -322,6 +326,16 @@ def declared(root: Path) -> tuple[bool, str]:
         ledger = ""
     if re.search(rf"^\s*-?\s*id:\s*[\"']?{re.escape(DECLARES_ROW)}[\"']?\s*$", ledger, re.M):
         return True, ""
+    # The owner may have answered on the plugin's waiting list, and init not run again since: the
+    # answer is then in the question's file, and only that run writes the row and the entry.
+    question = _json(root / f"design/waiting/{DECLARES_ROW}.json")
+    answer = question.get("answer")
+    if isinstance(answer, str) and answer.strip():
+        when = question.get("on")
+        return False, (f"{DECLARES_ROW} was answered ({answer.strip()}"
+                       f"{', on ' + str(when) if when else ''}) but {INIT} has not run since, so "
+                       f"neither the row nor the entry is written: run {INIT} again; do not answer "
+                       "the question again")
     return False, (f"{PLUGIN_KEY} is not declared and {DECLARES_ROW} is not answered: run {INIT}, "
                    "answer it on /design-assembly:decide, then run it again: that run writes the "
                    "answer")

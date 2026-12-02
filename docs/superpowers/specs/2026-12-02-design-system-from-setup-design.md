@@ -182,6 +182,13 @@ trong `design/theme.json` hay `components.json`, lớp `design`) luôn bị ch�
   mặt trong kho; `test:<tệp>` với bất kỳ tệp nào nêu `decision:<id>` (đây là luật của chính plugin).
   Đường dẫn được giải trước khi so: ra ngoài kho, hay trỏ tới công cụ của plugin qua `./` hoặc `..`, thì
   không tính. Lời báo vẫn không tính điểm.
+- **Nhãn `.dev0` không phân biệt hai bản khác nội dung.** Đo trên Inventory (phiên DA-INV, 2026-12-02):
+  bản cài trên máy và `main` cùng nhãn `0.11.1.dev0` mà chấm 96 và 95 trên cùng một cây, nên không biết
+  bản nào đang chạy qua số phiên bản. Cách rẻ để phân biệt, chưa làm: `doctor` in thêm mã commit (hay
+  băm) của thư mục plugin đang chạy bên cạnh số phiên bản. Cách đánh số bản không đổi ở đây.
+- **`doctor.py` gọi thẳng không biết bản design-assembly đã cài.** Kỹ năng `/repo-setup:doctor` truyền
+  `--design-assembly-version` từ `claude plugin list --json`; gọi thẳng script thì không, và `doctor` nay
+  nói một dòng rằng không so được dấu bản, thay vì im lặng.
 - **Hai phép hẹn giờ của `tests/outside.sh`** (hạn 1 giây) trượt khi máy tải cao, do thiết kế của bài; một
   lần chạy lại trên máy rảnh thì qua.
 
