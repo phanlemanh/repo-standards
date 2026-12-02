@@ -134,4 +134,31 @@ case "$out" in *"To have a person here: default: medium"*) ;; *) miss "tighten: 
 tk_sk="$tk_t/.claude/skills/autonomy-change/SKILL.md"
 grep -q '`auto_merge: false`' "$tk_sk" && grep -q '`review: agent`' "$tk_sk" || miss "tighten: the autonomy-change skill does not name auto_merge: false and review: agent"
 
+# 67i. an upgrade brings the two keys into a policy that set its own merge_method or required_checks,
+#      without a conflict (found by the readiness check of 0.12.0 on design-ci-probe: the keys sat
+#      right under merge_method, and a repository that had changed that line was marked)
+out=$(python3 - "$ROOT/plugins/repo-setup/presets/_core/team/governance/autonomy.yaml.tmpl" <<'PY2' 2>&1
+import pathlib, re, subprocess, sys, tempfile
+tmpl = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").replace("{{owner_handle}}", "acme")
+keys = re.search(r"(?ms)^# Whether a pull request merges by itself.*?^review: none\n\n", tmpl)
+assert keys, "the two keys and their comments are not one block"
+before = tmpl.replace(keys.group(0), "")          # the policy of a release before the keys
+bad = []
+for what, edit in (("merge_method", ("merge_method: squash", "merge_method: merge")),
+                   ("required_checks", ("required_checks: []", "required_checks: [browser]"))):
+    base = before.replace("{{merge_method}}", "squash")
+    ours = base.replace(*edit)
+    theirs = tmpl.replace("{{merge_method}}", "merge" if what == "merge_method" else "squash")
+    with tempfile.TemporaryDirectory() as d:
+        o, b, t = (pathlib.Path(d) / n for n in ("ours", "base", "theirs"))
+        o.write_text(ours); b.write_text(base); t.write_text(theirs)
+        rc = subprocess.run(["git", "merge-file", "-p", str(o), str(b), str(t)], capture_output=True, text=True)
+    if rc.returncode != 0:
+        bad.append(f"a policy that set its own {what} gets a conflict")
+    elif edit[1] not in rc.stdout or "auto_merge: true" not in rc.stdout:
+        bad.append(f"the merge lost {edit[1]} or the new keys")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY2
+) || miss "tighten: the upgrade of an edited policy: $out"
+
 echo "ok  ways to tighten: auto_merge and review (or misses reported above)"
