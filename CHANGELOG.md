@@ -14,6 +14,19 @@ What breaks on upgrade:
 
 - **Nothing.** The keys move within the template; a policy that already has them keeps them where
   they are.
+### doctor no longer calls a design ledger missing when the plugin keeps it in another form
+
+The `design_ledgers` notice of `doctor` named every birth ledger not on disk. A repository that lets
+design-assembly keep a ledger out of git (`design/component-registry.json`, a copy of
+`design/screens.yaml`), or keeps its screens as the folder `design/screens/`, was told on a clean
+checkout that these were missing. Now a ledger is not missing when the plugin's tool data
+(`design/theme.json`) lists it under a check of kind `untracked`, or when `design/screens/_shared.yaml`
+exists. Tool data that cannot be read changes nothing. The notice is still not scored.
+
+What breaks on upgrade:
+
+- **Nothing.** A repository that keeps those ledgers out of git or as a folder sees fewer lines in the
+  notice; the score does not change.
 ### The seam with design-assembly read again at 0.110.0
 
 The three fixtures in `tests/fixtures/design-assembly/` were read at 0.59.0 (Makefile strings and the
