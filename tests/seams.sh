@@ -216,6 +216,11 @@ da_birth=$(python3 -c "import json,sys; sys.path.insert(0, '$S'); import design_
 [ "$da_birth" = "$(da_fx 'json.dumps(d["birth_ledgers"]), d["tool_stamp"]["file"]')" ] \
   || miss "seams: the birth ledgers or the tool stamp of design_ledgers.py differ from the fixture: $da_birth"
 [ "$(da_fx 'len(d["birth_ledgers"])')" = 7 ] || miss "seams: the fixture does not name seven birth ledgers"
+# The call the plugin asks a setup tool to make (init --starter) and the question it puts to the owner
+# are named on the page, with the open question of who writes the plugin's entry in the settings.
+for word in "$(da_fx 'd["init_starter"]["script"]')" "$(da_fx 'd["init_starter"]["question"]')"; do
+  case "$da_page" in *"$word"*) ;; *) miss "seams: docs/seam-contracts.md does not name what the plugin asks of a setup tool: $word" ;; esac
+done
 for ledger in $(da_fx '" ".join(d["birth_ledgers"])'); do
   case "$da_page" in *"\`$ledger\`"*) ;; *) miss "seams: docs/seam-contracts.md does not name the birth ledger $ledger" ;; esac
 done
@@ -253,6 +258,8 @@ def reaches(word, start="check"):
 def defined_before(var, name="design-assembly.mk"):
     return any(re.search(rf"^{var}\s*\+?=", text, re.M) for f, text in mk_text.items() if f < name)
 GATE = "mk/design-assembly.mk"   # the plugin's own gate step: this setup writes nothing there
+include_mk = next((r["text"] for r in strings["reads"] if r["id"] == "include-mk"), None)
+joins_mk = lambda: bool(include_mk and re.search(include_mk, make, re.M))
 ours_tools = [t["path"] for t in strings["known_tools"]["tools"] if not t["path"].startswith("tools/design-assembly/")]
 answer = {
     "include-mk": lambda r: re.search(r["text"], make, re.M),
@@ -267,6 +274,11 @@ answer = {
     "test-in-check-targets": lambda r: defined_before("DERIVED_TARGETS"),
     "derived-targets-defined": lambda r: defined_before("DERIVED_TARGETS") and re.search(r"^derived:.*\$\$\(DERIVED_TARGETS\)", "\n".join(mk_text.values()), re.M),
     "derived-files": lambda r: defined_before("DERIVED_FILES") and re.search(r"untracked \$\(DERIVED_FILES\)", "\n".join(mk_text.values())),
+    # A repository with no Makefile has its gate as a package script (the plugin's gateHost). The
+    # setup always lays a Makefile that includes mk/*.mk, so the plugin takes the make route and
+    # neither reads nor writes that script here.
+    "check-script": lambda r: joins_mk(),
+    "script-runs-check": lambda r: joins_mk(),
 }
 if not strings.get("workflows", "").startswith("None"):
     print("the plugin reads a workflow now: " + strings.get("workflows", ""))
@@ -278,6 +290,9 @@ for r in strings["reads"]:
 for w in strings["writes"]:
     if w["file"] != GATE:
         print(f"the plugin writes {w['file']}, outside its gate step")
+for w in strings.get("script_writes", []):
+    if not joins_mk():
+        print(f"the plugin would write {w['file']}: this setup's Makefile does not take the gate")
 PY
 }
 da_out=$(da_host "$da" "$DAF/host-strings.json" 2>&1)
@@ -285,6 +300,7 @@ da_out=$(da_host "$da" "$DAF/host-strings.json" 2>&1)
 # the red direction: a Makefile that reads no mk/ file, a read this side does not know
 cp -R "$da" "$TMP/da-red"; subst '/^-include mk\/\*\.mk/d' "$TMP/da-red/Makefile"
 case "$(da_host "$TMP/da-red" "$DAF/host-strings.json")" in *include-mk*) ;; *) miss "seams: a Makefile that reads no mk/ file goes unseen" ;; esac
+case "$(da_host "$TMP/da-red" "$DAF/host-strings.json")" in *check-script*) ;; *) miss "seams: a Makefile that reads no mk/ file does not send the plugin to the package script" ;; esac
 python3 -c "import json,sys; d=json.load(open(sys.argv[1])); d['reads'].append({'id':'new-read','text':'X','why':'x'}); json.dump(d, open(sys.argv[2],'w'))" "$DAF/host-strings.json" "$TMP/da-strings.json"
 case "$(da_host "$da" "$TMP/da-strings.json")" in *new-read*) ;; *) miss "seams: a string the plugin starts reading goes unseen" ;; esac
 # The plugin's gate step, built from the lines it writes, joins the gate where docs/seam-contracts.md says.
@@ -445,7 +461,7 @@ case "$mk_page" in *"design-assembly ${mk_ver:-?}"*) ;; *) miss "seams: docs/sea
 mk_rows() { # <fixture> <page>: nothing, or each key the page does not carry as the fixture has it
   python3 - "$1" "$2" <<'PY'
 import json, pathlib, re, sys
-WORD = {"defined": "có", "unread": "không đọc"}
+WORD = {"defined": "có", "unread": "không đọc", "refused": "từ chối"}
 try:
     fixture = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
     reads, offers = fixture["reads"], fixture["offers"]
@@ -471,7 +487,7 @@ for key, word in want.items():
 for key in sorted(have.keys() - want.keys()):
     print(f"{key[0]} {key[1]} is on the page and not in the fixture")
 if {r["here"] for r in reads} != set(WORD):
-    print("the fixture does not carry both defined and unread, or carries another word")
+    print("the fixture does not carry defined, unread and refused, or carries another word")
 PY
 }
 mk_out=$(mk_rows "$MKF" "$ROOT/docs/seam-contracts.md")
@@ -607,6 +623,7 @@ cat >> "$mk/ontology/actions.yaml" <<'EOF'
     entity: Task
     kind: command
     states: [open]
+    inputs: { note: { type: string } }
     roles: [staff]
 EOF
 # unread keys are not refused, and the query that answers for Task is a planned one: it answers
@@ -650,6 +667,11 @@ mk_red "a scope that names a role the model does not have" "scope names role 'no
 mk_red "an action of an unknown status" "status must be one of" actions.yaml 'status: planned' 'status: someday'
 mk_red "a first state that is not a value of the state property" "states.initial: 'new' is not a value of phase" entities/Task.yaml 'initial: open' 'initial: new'
 mk_red "a move made by an action the model does not have" "'shutTask' is not an action" entities/Task.yaml 'by: closeTask' 'by: shutTask'
+# refused forms: the plugin reads them, the model check here calls them red, so no repository of
+# this setup carries one.
+mk_red "a lifecycle cell written as the name of an action" "lifecycle.update: give either later" entities/Task.yaml 'update: { later: Roadmap row 2 }' 'update: closeTask'
+mk_red "lifecycle.attach on an entity" "lifecycle.attach: unknown key" entities/Task.yaml 'update: { later: Roadmap row 2 }' $'update: { later: Roadmap row 2 }\n  attach: createTask'
+mk_red "lifecycle.command on an entity" "lifecycle.command: unknown key" entities/Task.yaml 'update: { later: Roadmap row 2 }' $'update: { later: Roadmap row 2 }\n  command: [closeTask]'
 mk_red "an action that runs in a state the entity does not have" "states names 'gone', which is not a value of Task.phase" actions.yaml 'states: [open]' 'states: [gone]'
 
 echo "ok  seams with other tools (or misses reported above)"
