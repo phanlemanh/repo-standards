@@ -322,9 +322,10 @@ for f in $(da_fx '" ".join(d["birth_ledgers"] + [d["tool_stamp"]["file"]] + d["a
   [ ! -e "$da/$f" ] || miss "seams: the setup writes $f, which is design-assembly's"
 done
 
-# 51h. every clone of a repository with the design floor has the plugin: .claude/settings.json knows
-#      its marketplace and enables it, beside the optional repo-standards entry; without the floor,
-#      nothing of it.
+# 51h. one writer for design-assembly's entry in .claude/settings.json: the plugin's own init, once
+#      the owner answered its question repo-declares (owner's answer of 2026-12-02). A repository set
+#      up from this release on gets nothing of the plugin from the setup, floor or not, and records
+#      that the entry is the plugin's (design_assembly_entry=plugin).
 da_settings() { # <repo>: the marketplaces and the plugins its settings name, or why they cannot be read
   python3 - "$1/.claude/settings.json" <<'PY'
 import json, sys
@@ -338,20 +339,27 @@ print(" ".join(f"{k}={v['source'].get('repo', v['source'].get('url'))}" for k, v
 PY
 }
 da_m=$(da_fx 'd["marketplace"]')
-[ "$(da_settings "$da")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ] \
-  || miss "seams: a repository with the design floor does not enable design-assembly: $(da_settings "$da")"
+[ "$(da_settings "$da")" = " | " ] \
+  || miss "seams: the setup writes design-assembly's entry, which is the plugin's init's: $(da_settings "$da")"
+[ "$(json 'd["vars"].get("design_assembly_entry")' < "$da/.repo-setup.json")" = plugin ] \
+  || miss "seams: a new repository does not record that design-assembly's entry is the plugin's"
 da2="$TMP/da-floor-market"; mkdir -p "$da2" && git -C "$da2" init -q -b main
 python3 "$S/apply.py" --target "$da2" --preset react-vite --with design --var marketplace=phanlemanh/repo-standards --var project_name=D --var description=x --var owner=acme >/dev/null
-[ "$(da_settings "$da2")" = "design-assembly=$da_m repo-standards=phanlemanh/repo-standards | design-assembly@design-assembly=True repo-setup@repo-standards=True" ] \
-  || miss "seams: with a marketplace too, the settings do not name both plugins: $(da_settings "$da2")"
+[ "$(da_settings "$da2")" = "repo-standards=phanlemanh/repo-standards | repo-setup@repo-standards=True" ] \
+  || miss "seams: with a marketplace, the settings name more than repo-standards: $(da_settings "$da2")"
 da3="$TMP/da-nofloor"; mkdir -p "$da3" && git -C "$da3" init -q -b main
 python3 "$S/apply.py" --target "$da3" --preset react-vite --var marketplace=phanlemanh/repo-standards --var project_name=D --var description=x --var owner=acme >/dev/null
 [ "$(da_settings "$da3")" = "repo-standards=phanlemanh/repo-standards | repo-setup@repo-standards=True" ] \
   || miss "seams: without the design floor the settings changed: $(da_settings "$da3")"
 
-# 51i. an upgrade from a release that did not enable the plugin: an untouched settings.json takes the
-#      new lines, an edited one is merged three ways and keeps the edit. The variable the earlier
-#      template used still renders what that release wrote, or no base is found.
+# 51i. upgrades never take design-assembly's entry away. A repository set up before this release
+#      (no design_assembly_entry in its record) is read as one whose entry the setup writes: from a
+#      release that did not enable the plugin, an untouched settings.json takes the new lines and an
+#      edited one is merged three ways and keeps the edit; the variable the earlier template used
+#      still renders what that release wrote, or no base is found. A repository set up from this
+#      release on keeps the entry the plugin's init wrote.
+# A record from before this release has no design_assembly_entry.
+da_legacy() { python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['vars'].pop('design_assembly_entry', None); json.dump(d, open(p, 'w'), indent=2)" "$1/.repo-setup.json"; }
 da_arch="$TMP/da-arch"; da_old="$da_arch/repo-setup-v0.0.1"; mkdir -p "$da_arch"
 cp -R "$ROOT/plugins/repo-setup" "$da_old"; find "$da_old" -name __pycache__ -prune -exec rm -rf {} +
 subst 's/"version": "[^"]*"/"version": "0.0.1"/' "$da_old/.claude-plugin/plugin.json"
@@ -360,6 +368,7 @@ grep -q '{{plugin_settings}}' "$da_old/presets/_core/starter/dot.claude/settings
 for kind in untouched edited; do
   r="$TMP/da-up-$kind"; mkdir -p "$r" && git -C "$r" init -q -b main
   python3 "$da_old/scripts/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
+  da_legacy "$r"
   case "$(da_settings "$r")" in *design-assembly*) miss "seams: the stand-in release already enables design-assembly ($kind)" ;; esac
   [ "$kind" = untouched ] || python3 -c "import pathlib,sys; p=pathlib.Path(sys.argv[1]); t=p.read_text(); o='      \"Bash(make:*)\",\n'; assert o in t; p.write_text(t.replace(o, o + '      \"Bash(npm test:*)\",\n', 1))" "$r/.claude/settings.json"
   [ "$kind" = untouched ] || grep 'npm test' "$r/.claude/settings.json" >/dev/null || miss "seams: the edit of settings.json was not made"
@@ -370,20 +379,55 @@ for kind in untouched edited; do
   [ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ] || miss "seams: after upgrading a $kind settings.json: $(da_settings "$r")"
   [ "$kind" = untouched ] || grep '"Bash(npm test:\*)"' "$r/.claude/settings.json" >/dev/null || miss "seams: the upgrade lost the repository's edit of settings.json"
 done
+# A repository set up by a release that wrote the entry (0.10.5 to 0.11.x: today's template, and
+# no design_assembly_entry in its record; the stand-in is this release without the line that
+# records it) keeps it: its base is found, and the entry stays.
+da_kept="$da_arch/repo-setup-v0.0.2"; cp -R "$ROOT/plugins/repo-setup" "$da_kept"; find "$da_kept" -name __pycache__ -prune -exec rm -rf {} +
+subst 's/"version": "[^"]*"/"version": "0.0.2"/' "$da_kept/.claude-plugin/plugin.json"
+python3 - "$da_kept/scripts/apply.py" <<'EOF'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1]); t = p.read_text()
+line = '        raw_vars.setdefault(DESIGN_ASSEMBLY_ENTRY, "plugin")' + chr(10)
+assert line in t
+p.write_text(t.replace(line, "        pass" + chr(10)))
+EOF
+r="$TMP/da-up-kept"; mkdir -p "$r" && git -C "$r" init -q -b main
+python3 "$da_kept/scripts/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
+[ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ]   || miss "seams: the stand-in of a 0.11.x release does not write design-assembly's entry: $(da_settings "$r")"
+rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>/dev/null) || rc=$?
+[ "$rc" = 0 ] || miss "seams: upgrading a repository whose settings the setup wrote ends with $rc"
+printf '%s' "$out" | json "'.claude/settings.json' in d['unchanged']" | grep True >/dev/null   || miss "seams: an upgrade changes a settings.json whose entry the setup wrote: ${out:0:300}"
+[ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ]   || miss "seams: an upgrade takes away design-assembly's entry the setup wrote: $(da_settings "$r")"
+# A repository set up from this release on, whose entry the plugin's init then wrote: an upgrade
+# keeps what init wrote.
+r="$TMP/da-up-init"; mkdir -p "$r" && git -C "$r" init -q -b main
+python3 "$S/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
+python3 - "$r/.claude/settings.json" "$da_m" <<'EOF'
+import json, sys
+p, market = sys.argv[1], sys.argv[2]
+s = json.load(open(p))
+s.setdefault("extraKnownMarketplaces", {})["design-assembly"] = {"source": {"source": "github", "repo": market}}
+s.setdefault("enabledPlugins", {})["design-assembly@design-assembly"] = True
+open(p, "w").write(json.dumps(s, indent=2) + "\n")
+EOF
+rc=0; out=$(python3 "$S/apply.py" --target "$r" --json 2>/dev/null) || rc=$?
+[ "$rc" = 0 ] || miss "seams: an upgrade after init wrote the entry ends with $rc"
+[ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ] \
+  || miss "seams: an upgrade takes away the entry design-assembly's init wrote: $(da_settings "$r") ${out:0:300}"
 
 # 51j. where the call sits in the skills: /repo-setup:new lays the birth ledgers through the plugin's
-#      adopt with --starter, after the install commands and the domain, before the verification;
+#      init with --starter, after the install commands and the domain, before the verification;
 #      handles each exit code as the fixture says; offers the guide once, at the finish; asks
 #      nothing for anyone.
 da_sk="$ROOT/plugins/repo-setup/skills"
 da_step=$(awk '/^## 6\./{f=1;next} /^## 7\./{f=0} f' "$da_sk/new/SKILL.md")
 da_line() { printf '%s\n' "$da_step" | grep -nF -- "$1" | head -1 | cut -d: -f1 || true; }
-da_install=$(da_line 'next_commands.install'); da_domain=$(da_line 'ontology-add'); da_call=$(da_line '/design-assembly:adopt'); da_verify=$(da_line 'next_commands.verify')
+da_install=$(da_line 'next_commands.install'); da_domain=$(da_line 'ontology-add'); da_call=$(da_line '/design-assembly:init'); da_verify=$(da_line 'next_commands.verify')
 if [ -z "$da_call" ] || [ -z "$da_install" ] || [ -z "$da_domain" ] || [ -z "$da_verify" ] \
   || [ "$da_call" -le "$da_install" ] || [ "$da_call" -le "$da_domain" ] || [ "$da_call" -ge "$da_verify" ]; then
-  miss "seams: /repo-setup:new does not call design-assembly's adopt after the install and the domain and before the verification (lines: install $da_install, domain $da_domain, call $da_call, verify $da_verify)"
+  miss "seams: /repo-setup:new does not call design-assembly's init after the install and the domain and before the verification (lines: install $da_install, domain $da_domain, call $da_call, verify $da_verify)"
 fi
-for word in --starter 'never answer' "$da_m" design-assembly@design-assembly; do
+for word in --starter 'never answer' "$da_m" design-assembly@design-assembly repo-declares 'never writes it'; do
   case "$da_step" in *"$word"*) ;; *) miss "seams: step 6 of /repo-setup:new lacks: $word" ;; esac
 done
 # Exit 2 is a wrong call or a repository the plugin cannot read. A brand colour is not a reason for it:
@@ -394,7 +438,7 @@ for word in 'brand colour' 'keeps those values'; do
 done
 # The step names exit 2 in the words the fixture read from the plugin, so a fixture read again at a
 # version that gives exit 2 another meaning turns this red until the step says it too.
-da_m2=$(da_fx "d['adopt_starter']['exit']['2']['means']")
+da_m2=$(da_fx "d['init_starter']['exit']['2']['means']")
 printf '%s\n' "$da_step" | grep -F '`2`' | grep -F -- "$da_m2" >/dev/null \
   || miss "seams: step 6 of /repo-setup:new does not say exit 2 means what the fixture read: $da_m2"
 # The one new place a person appears (spec 0013 of design-assembly, question 2): an offer, at the end.
@@ -407,7 +451,7 @@ for word in brand_primary /design-assembly:adopt /design-assembly:new 'now or la
 done
 case "$da_end" in *'next:'*) miss "seams: the finish of /repo-setup:new lets the plugin's next: line choose the step" ;; esac
 for code in 0 1 2; do
-  says=$(da_fx "d['adopt_starter']['exit']['$code']['the setup says']")
+  says=$(da_fx "d['init_starter']['exit']['$code']['the setup says']")
   printf '%s\n' "$da_step" | grep -F "\`$code\`" | grep -F "$says" >/dev/null || miss "seams: step 6 of /repo-setup:new does not treat exit $code as: $says"
 done
 for flag in $(da_fx '" ".join(d["adopt_starter"]["flags_that_speak_for_a_person"])'); do

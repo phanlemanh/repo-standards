@@ -101,6 +101,7 @@ from apply_plan import (  # noqa: E402, F401
     choices_from_manifest,
     CONDITION,
     derive_vars,
+    DESIGN_ASSEMBLY_ENTRY,
     layers_for,
     left_out_patterns,
     level_variables,
@@ -343,6 +344,10 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             ap.error(str(exc))
     raw_vars.setdefault("today", _dt.date.today().isoformat())
+    # A repository set up from this release on leaves design-assembly's entry in its settings to
+    # the plugin's own init; one set up before keeps the entry the setup wrote (apply_plan.py).
+    if not previous:
+        raw_vars.setdefault(DESIGN_ASSEMBLY_ENTRY, "plugin")
     try:
         variables = derive_vars(raw_vars)
     except ValueError as exc:

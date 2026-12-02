@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### design-assembly declares itself: the setup calls its init and no longer writes its entry
+
+The owner answered on 2026-12-02: only design-assembly declares itself for the team ("Chỉ
+design-assembly khai"). Its `init` skill writes its entry in `.claude/settings.json` once the owner
+answered its question `repo-declares`. Until now the setup wrote that entry in every repository with
+the `design` layer before anyone was asked, so refusing it had no effect.
+
+- `/repo-setup:new`, step 6: calls `/design-assembly:init` with `--starter` (the call the plugin asks
+  of a setup tool) instead of `/design-assembly:adopt --starter`. It lays the same birth ledgers and
+  puts `repo-declares` on the plugin's waiting list. Exit codes 0, 1 and 2 as the plugin's init says.
+- A repository set up from this release on gets nothing of design-assembly in `.claude/settings.json`
+  from the setup, and its `.repo-setup.json` records `design_assembly_entry: plugin`.
+- A repository set up before keeps the entry: with no `design_assembly_entry` in its record, the
+  template still renders it, so an upgrade neither removes nor conflicts on it. An entry the plugin's
+  init wrote later is kept too.
+
+What breaks on upgrade:
+
+- **Nothing in a repository set up before this release.** Its settings keep design-assembly's entry.
+- **A new repository with the `design` layer** does not offer the plugin to whoever clones it until
+  the owner answers `repo-declares` (`/design-assembly:decide`) and `/design-assembly:init` runs again.
+
 ### The seam with design-assembly read again at 0.110.0
 
 The three fixtures in `tests/fixtures/design-assembly/` were read at 0.59.0 (Makefile strings and the

@@ -89,18 +89,21 @@ A layer with only one sensible answer gets one line, no question. Keep the bluep
    it has from birth, and the verification below runs that plugin's gate too. It comes here because the components
    and browser checks the plugin reads arrive with the install commands.
    - When the plugin is available in this session (its `/design-assembly:` skills are listed), run
-     its adopt skill, `/design-assembly:adopt`, on this repository with `--starter`: the call for a
-     repository that has only just been given its floor. Pass no other flag. Every choice it leaves
-     open stays on its waiting list for a person: never answer its questions yourself. The exit
-     code of its script, as the plugin's adopt reports it:
+     its init skill, `/design-assembly:init`, on this repository in its form for no one there,
+     `--starter` (its script `init.mjs --target <repo> --starter`): the call the plugin asks of a
+     tool that has just laid the floor. It lays the ledgers from birth and puts every choice on the
+     plugin's waiting list, its question `repo-declares` included: whether the repository declares
+     the plugin for everyone who opens it. The plugin's init writes that entry of
+     `.claude/settings.json` once the owner answered; this setup never writes it. Pass no other
+     flag, and never answer its questions yourself. The exit code of its script, as the plugin's
+     init reports it:
      - `0`: done. The ledgers from birth are laid and nothing waits.
      - `1`: not a failure. The ledgers are laid and answers wait on a person; go on.
-     - `2`: a wrong call, or a repository the plugin cannot read. Say in one line what it printed
-       on its error stream, then go on.
+     - `2`: a wrong call, or a file it would merge into that cannot be read. Say in one line what
+       it printed on its error stream, then go on.
    - When it is not available, say in one line what is missing and how to get it:
      `/plugin marketplace add phanlemanh/design-assembly`, then
-     `/plugin install design-assembly@design-assembly`, or a new session in this repository, which
-     offers the plugins `.claude/settings.json` names. Then go on: `/repo-setup:doctor` names the
+     `/plugin install design-assembly@design-assembly`. Then go on: `/repo-setup:doctor` names the
      missing ledgers later.
 5. Run `next_commands.verify`. Formatting failures: `make format` and run again. Anything else: at
    most 2 fixes, then report exactly what fails.

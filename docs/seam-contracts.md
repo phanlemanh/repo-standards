@@ -98,14 +98,14 @@ dòng đó.
 
 ## 6. Lời gọi design-assembly
 
-**Bên định nghĩa:** design-assembly: cờ `--starter` của lối `adopt` (quyết định 0085 của nó), `audit`,
-`new`, `upgrade`. **Bên gọi:** ba kỹ năng của kho này. Plugin ghi bộ sổ thiết kế; kho này chỉ gọi. Mẫu dữ
+**Bên định nghĩa:** design-assembly: cờ `--starter` của lối `init` (đề bài 0019 của nó) và của lối
+`adopt` (quyết định 0085), `audit`, `new`, `upgrade`. **Bên gọi:** ba kỹ năng của kho này. Plugin ghi bộ sổ thiết kế; kho này chỉ gọi. Mẫu dữ
 liệu đọc ở design-assembly 0.110.0 (commit `d7fc6d5`), ngày 2026-12-02; lần đọc trước ở bản 0.59.0,
 ngày 2026-11-25: `tests/fixtures/design-assembly/seam.json`.
 
 | Chỗ gọi | Gọi gì | Khi nào |
 | --- | --- | --- |
-| `/repo-setup:new`, chặng 6, bước 4 | `/design-assembly:adopt` với `--starter` | Lớp `design` bật và phiên có plugin; sau các lệnh cài và bước viết miền, trước `next_commands.verify` |
+| `/repo-setup:new`, chặng 6, bước 4 | `/design-assembly:init` với `--starter` (từ ngày 2026-12-02; trước đó `/design-assembly:adopt` với `--starter`) | Lớp `design` bật và phiên có plugin; sau các lệnh cài và bước viết miền, trước `next_commands.verify` |
 | `/repo-setup:new`, chặng 8 | Mời một lần đi tiếp, ngay hay để sau: `/design-assembly:adopt` khi kho dựng với màu thương hiệu (câu trả lời `brand_primary`), `/design-assembly:new` ở các kho khác | Khi bước 4 đã đặt sổ |
 | `/repo-setup:adopt`, bước 4c | `/design-assembly:audit`, rồi `/design-assembly:adopt` không `--starter` | Kho có giao diện web, phiên có plugin, Makefile đã đọc `mk/*.mk` |
 | `/repo-setup:doctor` | Chỉ tới `/design-assembly:adopt` hay `/design-assembly:upgrade` | Mục 7 |
@@ -116,13 +116,15 @@ plugin. Không cờ nào khác được truyền (`--conformance-level`, `--prod
 `--replace` là lời của người): mọi lựa chọn chỉ người làm được nằm trên hàng chờ của plugin, và máy
 không trả lời câu hỏi của nó.
 
-Mã thoát của `adopt --starter`, như kỹ năng xử lý:
+Mã thoát của `init --starter`, như kỹ năng xử lý:
 
 | Mã | Plugin nói | Kỹ năng làm |
 | --- | --- | --- |
 | 0 | Đã đặt bộ sổ lúc ra đời, không gì chờ người | Đi tiếp |
-| 1 | Đã đặt, còn câu chờ người trên hàng chờ | Không phải lỗi; đi tiếp |
-| 2 | Gọi sai, hoặc kho plugin không đọc được | Nói một dòng điều plugin in ra; đi tiếp |
+| 1 | Đã đặt, còn câu chờ người trên hàng chờ (`repo-declares`, câu của bước «plugs», lối đi tiếp) | Không phải lỗi; đi tiếp |
+| 2 | Gọi sai, hoặc một tệp nó gộp vào không đọc được; không ghi gì | Nói một dòng điều plugin in ra; đi tiếp |
+
+`init --starter` chạy `adopt --starter` bên trong, nên mọi điều dưới đây về `adopt --starter` vẫn đúng.
 
 Màu thương hiệu không phải lý do của mã 2. Từ quyết định 0087 của design-assembly (bản 0.36.0, vào
 nhánh chính của plugin ngày 2026-11-22), `adopt --starter` đặt bộ sổ lúc ra đời cả ở kho mà vai màu chính có sắc riêng hay đã nhận giá trị
@@ -135,7 +137,7 @@ bộ hướng dẫn không dành cho nó, nên lời mời là `adopt`, nơi ng�
 
 Phiên không có plugin thì kỹ năng nói một dòng thiếu gì và cách cài, rồi đi tiếp; không dừng.
 
-**Điều plugin nay xin công cụ dựng kho, chưa có câu trả lời ở đây.** Từ bản 0.82.0 (đề bài 0019 của
+**Một bên ghi phần khai plugin: `init` của plugin.** Từ bản 0.82.0 (đề bài 0019 của
 plugin, ngày 2026-11-29), kỹ năng `init` của plugin viết: một công cụ dựng kho gọi
 `init.mjs --target <repo> --starter` ngay sau khi đặt sàn. Lời gọi ấy chạy `adopt.mjs --starter` như
 trên, rồi bước «plugs», và đặt lên hàng chờ câu `repo-declares`: kho khai cho cả đội những plugin và máy
@@ -144,18 +146,25 @@ chủ nào. Chỉ sau khi chủ kho trả lời câu ấy, `init` mới gộp ph
 ghi đè hay gỡ. Mã thoát vẫn 0, 1, 2 cùng nghĩa. Mục plugin khai cho chính nó trùng đúng mục setup ghi
 (`design-assembly@design-assembly`, chợ `design-assembly` từ `phanlemanh/design-assembly`).
 
-Kho này chưa đổi theo: kỹ năng `new` vẫn gọi `adopt --starter`, và setup vẫn tự ghi mục khai plugin
-trước khi chủ kho được hỏi. Hệ quả đo được: ở một kho setup dựng, chủ kho có từ chối `repo-declares` thì
-mục ấy vẫn còn, vì `init` không gỡ điều đã có. Ai ghi mục ấy là một câu hỏi còn mở, chờ chủ kho; trang này
-chưa trả lời.
+Chủ kho đã trả lời ngày 2026-12-02 («Chỉ design-assembly khai»,
+đề bài `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md` (PR 118), mục 6): `init` của plugin là
+bên duy nhất ghi mục ấy. Đến bản 0.11.x, setup tự ghi nó vào mọi kho có lớp `design` trước khi chủ kho
+được hỏi, nên ở kho setup dựng, lời từ chối `repo-declares` không có tác dụng.
 
-Mỗi bản sao của kho có lớp `design` có plugin: `.claude/settings.json` sinh ra biết chợ
-`phanlemanh/design-assembly` và bật `design-assembly@design-assembly`, bên cạnh mục repo-standards khi
-có `--var marketplace`. Kho không có lớp `design` không có gì của plugin. Mẫu dùng chỗ giữ chỗ mới
-`plugins_enabled`; chỗ cũ `plugin_settings` vẫn vẽ đúng điều các bản đến 0.10.4 đã ghi, để lượt nâng cấp
-tìm được bản gốc của một `settings.json` đã sửa tay và gộp ba bên.
+Từ bản này:
 
-Bài kiểm: 51h (settings), 51i (nâng cấp một `settings.json` để nguyên và một tệp đã sửa), 51j (chỗ của
+- Kho dựng mới không có gì của plugin trong `.claude/settings.json`, có lớp `design` hay không; chỉ mục
+  repo-standards khi có `--var marketplace`. Bản ghi `.repo-setup.json` của nó có
+  `design_assembly_entry: plugin`.
+- Kho dựng trước bản này (bản ghi không có khoá ấy) được đọc là kho mà setup ghi mục: lượt nâng bản giữ
+  mục như cũ, không gỡ. Mẫu vẫn dùng chỗ giữ chỗ `plugins_enabled`, và với kho ấy nó vẽ đúng điều bản cũ
+  đã ghi, nên lượt nâng tìm được bản gốc; chỗ cũ `plugin_settings` vẫn vẽ đúng điều các bản đến 0.10.4
+  đã ghi.
+- Mục `init` ghi sau đó là của kho với setup: lượt nâng bản không gỡ nó.
+
+Bài kiểm: 51h (kho mới không có mục của plugin, và ghi `design_assembly_entry`), 51i (nâng cấp một
+`settings.json` để nguyên và một tệp đã sửa của kho dựng trước; kho mà bản 0.11.x đã ghi mục giữ mục;
+mục `init` ghi không bị gỡ), 51j (chỗ của
 lời gọi trong ba kỹ năng, mã thoát, lời mời, không cờ nào nói thay người; câu về mã 2 của kỹ năng mang đúng
 nghĩa mẫu dữ liệu đọc từ plugin, nên đọc lại mẫu ở một bản đổi nghĩa ấy thì bài đỏ).
 
