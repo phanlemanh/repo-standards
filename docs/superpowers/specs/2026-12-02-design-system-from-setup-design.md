@@ -1,7 +1,7 @@
 # Hệ thiết kế có từ lúc dựng, ở mọi kho có màn hình
 
-Ngày 2026-12-02. Trạng thái: câu (b) và (a) chủ kho đã trả lời ngày 2026-12-02 (mục 6); câu (c) chờ chủ
-kho. Lát 1 đến 4 của mục 4 làm được; lát 5 chờ (c).
+Ngày 2026-12-02. Trạng thái: chủ kho đã trả lời cả ba câu ngày 2026-12-02 (mục 6). Lát 1 đến 4 của mục 4
+có PR (119 đến 122); lát 5 gác, theo câu (c).
 
 ## 1. Ý định
 
@@ -165,4 +165,7 @@ Từ đó: kỹ năng `init` của design-assembly là bên duy nhất ghi phầ
 - Ở phiên viết trang này, với câu «Mọi kho có màn hình (Next.js, kho vào bằng adopt) có nhận lời gọi init
   và phép chấm cổng không?»: «Theo khuyến nghị».
 
-Từ đó lát 2 (PR 121) và lát 4 (PR 122) đã làm. Lát 1 là PR 119, lát 3 là PR 120. Câu (c) chưa được trả lời: lát 5 gác.
+Từ đó lát 2 (PR 121) và lát 4 (PR 122) đã làm. Lát 1 là PR 119, lát 3 là PR 120. Câu (c) chủ kho trả lời cùng ngày, ở phiên viết trang này, với câu «Chưa chuyển sàn thiết kế sang
+design-assembly lúc này, như khuyến nghị?»: «Theo khuyến nghị». Sàn ở lại Repo Standards, chỉ cho
+`react-vite`; lát 5 gác, mở lại khi một trong các điều ở câu (c) xảy ra: plugin đặt được sàn cho một stack
+thứ hai, hay một kho cho thấy lỗi lọt mà sàn chặn được. Không còn câu nào của trang này chờ chủ kho.
