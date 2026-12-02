@@ -33,9 +33,10 @@ the `design` layer before anyone was asked, so refusing it had no effect.
   puts `repo-declares` on the plugin's waiting list. Exit codes 0, 1 and 2 as the plugin's init says.
 - A repository set up from this release on gets nothing of design-assembly in `.claude/settings.json`
   from the setup, and its `.repo-setup.json` records `design_assembly_entry: plugin`.
-- A repository set up before keeps the entry: with no `design_assembly_entry` in its record, the
-  template still renders it, so an upgrade neither removes nor conflicts on it. An entry the plugin's
-  init wrote later is kept too.
+- A repository set up before keeps the entry it has. Its first run of this release records who
+  writes it: `setup` where its record already had the `design` layer (the template still renders the
+  entry, so an upgrade neither removes nor conflicts on it), `plugin` otherwise, so a repository that
+  adds the layer later is not given the entry by the setup. An entry the plugin's init wrote is kept.
 
 What breaks on upgrade:
 

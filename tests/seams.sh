@@ -387,9 +387,9 @@ subst 's/"version": "[^"]*"/"version": "0.0.2"/' "$da_kept/.claude-plugin/plugin
 python3 - "$da_kept/scripts/apply.py" <<'EOF'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1]); t = p.read_text()
-line = '        raw_vars.setdefault(DESIGN_ASSEMBLY_ENTRY, "plugin")' + chr(10)
+line = '    if DESIGN_ASSEMBLY_ENTRY not in raw_vars:' + chr(10)
 assert line in t
-p.write_text(t.replace(line, "        pass" + chr(10)))
+p.write_text(t.replace(line, '    if False:' + chr(10)))
 EOF
 r="$TMP/da-up-kept"; mkdir -p "$r" && git -C "$r" init -q -b main
 python3 "$da_kept/scripts/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
@@ -398,6 +398,22 @@ rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>
 [ "$rc" = 0 ] || miss "seams: upgrading a repository whose settings the setup wrote ends with $rc"
 printf '%s' "$out" | json "'.claude/settings.json' in d['unchanged']" | grep True >/dev/null   || miss "seams: an upgrade changes a settings.json whose entry the setup wrote: ${out:0:300}"
 [ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ]   || miss "seams: an upgrade takes away design-assembly's entry the setup wrote: $(da_settings "$r")"
+# A repository set up before this release without the design layer, which gets the layer later:
+# the setup never wrote the entry there, so it does not start now. The record says plugin.
+r="$TMP/da-up-late"; mkdir -p "$r" && git -C "$r" init -q -b main
+python3 "$S/apply.py" --target "$r" --preset react-vite --var project_name=D --var description=x --var owner=acme >/dev/null
+da_legacy "$r"
+python3 "$S/apply.py" --target "$r" --with design >/dev/null 2>&1 || true
+[ "$(da_settings "$r")" = " | " ] \
+  || miss "seams: a repository that gets the design layer after this release is given design-assembly's entry by the setup: $(da_settings "$r")"
+[ "$(json 'd["vars"].get("design_assembly_entry")' < "$r/.repo-setup.json")" = plugin ] \
+  || miss "seams: a repository that gets the design layer late does not record that the entry is the plugin's"
+# and one whose record already had the layer records that the setup wrote it
+r="$TMP/da-up-had"; mkdir -p "$r" && git -C "$r" init -q -b main
+python3 "$da_kept/scripts/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
+python3 "$S/apply.py" --target "$r" --base-from "$da_arch" >/dev/null 2>&1 || true
+[ "$(json 'd["vars"].get("design_assembly_entry")' < "$r/.repo-setup.json")" = setup ] \
+  || miss "seams: a repository whose record had the design layer does not record that the setup wrote the entry"
 # A repository set up from this release on, whose entry the plugin's init then wrote: an upgrade
 # keeps what init wrote.
 r="$TMP/da-up-init"; mkdir -p "$r" && git -C "$r" init -q -b main
