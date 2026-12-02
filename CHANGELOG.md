@@ -44,6 +44,39 @@ What breaks on upgrade:
 - **A new repository with the `design` layer** does not offer the plugin to whoever clones it until
   the owner answers `repo-declares` (`/design-assembly:decide`) and `/design-assembly:init` runs again.
 
+### doctor asks every repository with screens for design-assembly's gate
+
+The owner answered on 2026-12-02 (question (a) of
+`docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`): every repository with screens
+gets design-assembly's part, whatever its stack and however it was set up. A repository with screens is
+one whose `package.json` declares `react`, `next`, `vue` or `svelte`, or that has the plugin's tool
+stamp, or was set up on `react-vite` or with the `design` layer.
+
+- New check `design_assembly_gate` (weight 3): `make -n check-quick` runs
+  `tools/design-assembly/check.mjs`.
+- New check `design_assembly_declared` (weight 1): `.claude/settings.json` enables
+  `design-assembly@design-assembly`, or `design/decisions.yaml` has the row `repo-declares` (the owner
+  answered the plugin's question; a refusal counts).
+- `design_actions` applies to every repository with screens, not only the `design` layer.
+- The gate and declaration checks are set aside as not applicable where design-assembly has no route
+  yet (no stylesheet it finds: the one `design/theme.json` or `components.json` names, or
+  `src/index.css`; no tool stamp; no `design` layer): its init lays nothing there. doctor says so in
+  a line that is not scored (JSON key `design_assembly_no_route`). `design_actions` is asked all the
+  same. Known limit: a plain Next.js repository (`app/globals.css`, no `components.json`) is outside
+  the plugin's route today. A repository with no Makefile that includes
+  `mk/*.mk` passes the gate check with the plugin's package script (`design:check` or
+  `design-assembly:check` running `node tools/design-assembly/check.mjs`).
+- The fix lines say to run `/design-assembly:init` again after answering `repo-declares`, and never to
+  write the plugin's part by hand; `/repo-setup:doctor` leaves those two checks to the plugin.
+- doctor runs nothing of the plugin: a dry run of make, and a few files read.
+
+What breaks on upgrade:
+
+- **A repository with screens and a stylesheet that has no design-assembly gate, or never answered
+  `repo-declares`, scores lower.** The fix line names `/design-assembly:init`.
+- **A repository with screens and a stylesheet that has no `ontology/actions.yaml` now fails
+  `design_actions` (weight 2)**; before, only the `design` layer was asked. `/ontology-add` writes it.
+- A repository without screens, or without a stylesheet the plugin builds on, scores as before.
 ### The two keys of the policy sit away from merge_method, so an upgrade merges
 
 `auto_merge` and `review` came right under `merge_method` in `governance/autonomy.yaml`. A

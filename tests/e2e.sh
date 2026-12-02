@@ -42,7 +42,33 @@ for spec in ${PRESETS:-$ALL $COMBOS}; do
   done <<<"$install"
   git add -A
   while IFS= read -r c; do [ -z "$c" ] || { echo "[$spec] \$ $c"; bash -c "$c" </dev/null; }; done <<<"$verify"
-  python3 "$S/doctor.py" --min-score 100
+  case ",$cap," in
+    *,design,*)
+      # 100 but for design-assembly's part: its gate step and its entry in the settings are laid by
+      # the plugin (/design-assembly:init, step 6 of /repo-setup:new), which no test here runs
+      # (docs/seam-contracts.md, section 5). Every other check must pass.
+      dj=$(python3 "$S/doctor.py" --json)
+      left=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(",".join(sorted(r["id"] for r in d["failed"] if r["id"] not in ("design_assembly_gate", "design_assembly_declared"))))' <<<"$dj")
+      [ -z "$left" ] || { echo "FAIL: doctor fails besides design-assembly's part: $left"; python3 "$S/doctor.py" || true; exit 1; }
+      python3 -c 'import json,sys; d=json.load(sys.stdin); assert any(r["id"] == "design_assembly_gate" for r in d["failed"]), "the gate check passed with no plugin run"' <<<"$dj" \
+        || { echo "FAIL: design_assembly_gate passed in a repository where the plugin never ran"; exit 1; }
+      # 100 is reachable: with what the plugin would lay (its gate step, as host-strings.json reads
+      # it, and the owner's answer to repo-declares), every check passes. Put back after.
+      cp .claude/settings.json "$TMP/settings.keep"; [ ! -f design/decisions.yaml ] || cp design/decisions.yaml "$TMP/decisions.keep"
+      python3 - "$ROOT/tests/fixtures/design-assembly/host-strings.json" mk/design-assembly.mk <<'PY'
+import json, sys
+lines = [w["text"].replace("<each file the tool data keeps out of git>", "design/drawn-by-the-tool.json")
+         for w in json.load(open(sys.argv[1]))["writes"]]
+recipes = ".PHONY: design-assembly design-derived\ndesign-assembly:\n\t@node tools/design-assembly/check.mjs\ndesign-derived:\n\t@true\n"
+open(sys.argv[2], "w").write("\n".join(lines) + "\n" + recipes)
+PY
+      printf 'version: 1\ndecisions:\n  - id: repo-declares\n    layer: context\n    kind: judgment\n    source: answered\n' >> design/decisions.yaml
+      python3 "$S/doctor.py" --min-score 100 || { echo "FAIL: a design repository does not reach 100 with design-assembly's part laid"; exit 1; }
+      rm mk/design-assembly.mk; cp "$TMP/settings.keep" .claude/settings.json
+      if [ -f "$TMP/decisions.keep" ]; then cp "$TMP/decisions.keep" design/decisions.yaml; rm "$TMP/decisions.keep"; else rm design/decisions.yaml; fi
+      ;;
+    *) python3 "$S/doctor.py" --min-score 100 ;;
+  esac
   # The autonomy card runs in a real install, with the real tools and no stand-in `gh`.
   make autonomy >"$TMP/autonomy.txt" 2>&1 || { echo "FAIL: make autonomy"; cat "$TMP/autonomy.txt"; exit 1; }
   grep -q "You are called when" "$TMP/autonomy.txt" || { echo "FAIL: make autonomy printed no card"; cat "$TMP/autonomy.txt"; exit 1; }
