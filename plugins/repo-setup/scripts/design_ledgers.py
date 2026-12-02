@@ -42,6 +42,14 @@ TOOL_DATA = "design/theme.json"
 UNTRACKED = "untracked"
 # A ledger kept as a folder: the folder holds this file (contract, the screens ledger).
 FOLDER_FORM = {"design/screens.yaml": "design/screens/_shared.yaml"}
+# A birth ledger that holds one decision of the plugin's (its apply.mjs proposes state-matrix with the
+# states ledger as its check; its adopt.mjs ties display-kind to the column types). A repository that
+# holds that decision with a check of its own, a row of design/decisions.yaml whose check is not the
+# plugin's tool, keeps the rule in one place: the ledger is not missing, and writing it would make a
+# second source (measured on onehub-inventory, 2026-12-02: no command of the plugin writes either).
+HELD_BY = {"design/states.json": "state-matrix", "design/column-types.json": "display-kind"}
+DECISIONS = "design/decisions.yaml"
+PLUGIN_TOOL = "tools/design-assembly/"
 LAY = "/design-assembly:adopt"
 UPGRADE = "/design-assembly:upgrade"
 
@@ -83,12 +91,79 @@ def kept_out_of_git(root: Path) -> set[str]:
     return found
 
 
+# The forms a check of the decision ledger is written in (the plugin's checks.md and ledger.mjs):
+# test:<path> or e2e:<path>, whose file names the decision with `decision:<id>`; tool:<path>, a tool
+# the gate runs; <lint>:<rule>, a rule of the repository's lint. A judgment has no check.
+CHECK_FORM = re.compile(r"^(test|e2e|tool|eslint):(\S+)$")
+
+
+def _scalar(value: str) -> str:
+    """A YAML scalar as written on one line: its comment and its quotes taken off."""
+    value = value.strip()
+    if value[:1] in ("'", '"'):
+        quote = value[0]
+        close = value.find(quote, 1)
+        return value[1:close] if close > 0 else ""
+    return re.split(r"\s+#", " " + value, maxsplit=1)[0].strip()
+
+
+def holds(root: Path, decision: str, kind: str, check: str) -> bool:
+    """Whether a row holds its decision with a proof of the repository's own: a check in one of the
+    plugin's forms, not the plugin's tool, whose file is there (and, for a test, names the
+    decision). A judgment, a check in no form, and a file that is not there hold nothing."""
+    if kind == "judgment":
+        return False
+    form = CHECK_FORM.match(check)
+    if not form:
+        return False
+    prefix, target = form.groups()
+    if prefix == "eslint":
+        return True
+    if target.startswith(PLUGIN_TOOL) or not (root / target).is_file():
+        return False
+    if prefix in ("test", "e2e"):
+        try:
+            text = (root / target).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return False
+        return re.search(rf"decision:{re.escape(decision)}(?![\w-])", text) is not None
+    return True
+
+
+def held_otherwise(root: Path) -> set[str]:
+    """The decisions of HELD_BY the decision ledger holds with a proof of the repository's own
+    (holds). Read as text, row by row (`- id:` opens a row): nothing when the ledger cannot be
+    read."""
+    try:
+        text = (root / DECISIONS).read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    held: set[str] = set()
+    row, kind, check = None, "", ""
+    for line in text.splitlines() + ["- id: <end>"]:
+        opened = re.match(r"^\s*-\s+id:\s*(.+)$", line)
+        if opened:
+            if row in HELD_BY.values() and holds(root, row, kind, check):
+                held.add(row)
+            row, kind, check = _scalar(opened.group(1)), "", ""
+            continue
+        found = re.match(r"^\s+(kind|check):(.*)$", line)
+        if found and row:
+            if found.group(1) == "kind":
+                kind = _scalar(found.group(2))
+            else:
+                check = _scalar(found.group(2))
+    return held
+
+
 def missing(root: Path) -> list[str]:
     """The birth ledgers the repository has in no form."""
     derived = kept_out_of_git(root)
+    held = held_otherwise(root)
     return [p for p in BIRTH_LEDGERS
             if not (root / p).exists() and p not in derived
-            and not (p in FOLDER_FORM and (root / FOLDER_FORM[p]).is_file())]
+            and not (p in FOLDER_FORM and (root / FOLDER_FORM[p]).is_file())
+            and HELD_BY.get(p) not in held]
 
 
 def report(root: Path, installed: str | None) -> dict:

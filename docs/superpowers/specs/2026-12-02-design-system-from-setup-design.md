@@ -170,6 +170,13 @@ trong `design/theme.json` hay `components.json`, lớp `design`) luôn bị ch�
   thoát diện chấm. Sửa ở plugin (mục 5), không ở đây.
 - **Lối script trong `package.json`** (kho không Makefile): `doctor` chỉ thấy script của plugin có mặt,
   không thấy CI có chạy nó. Chưa sửa.
+- **Hai sổ lúc ra đời không lệnh nào của plugin ghi được ở kho đã adopt** (đo trên onehub-inventory,
+  plugin 0.111.0, ngày 2026-12-02, phiên DA-INV). `design/states.json` chỉ được ghi khi có
+  `src/screens.ts`; Inventory giữ sổ màn dạng mảnh và ma trận trạng thái ở `design/states.md` cùng
+  `tests/behavior.test.tsx` (dòng `state-matrix`). `design/column-types.json` khởi đầu sáu kiểu, còn mô
+  hình của kho đặt bảy kiểu hiển thị riêng, giữ bằng `tools/design_codegen.py` (dòng `display-kind`), nên
+  plugin bỏ tệp. `doctor` nay không tính hai sổ ấy là thiếu khi kho giữ quyết định của chúng bằng phép soát
+  của mình; `status` của plugin vẫn tính là thiếu.
 
 ## 5. Đề nghị gửi design-assembly (không sửa ở đây)
 
@@ -182,6 +189,16 @@ trong `design/theme.json` hay `components.json`, lớp `design`) luôn bị ch�
   phải dặn điều ấy.
 - Một cách đọc máy được cho «plugin có sàn để xây ở kho này không» (hôm nay `doctor` chép luật của
   `missingFloor` và `findStylesheet`).
+- Hai sổ lúc ra đời ở kho đã adopt: plugin đếm `design/states.json` và `design/column-types.json` là thiếu
+  mà không lệnh nào ghi được (`status` nêu thiếu, `next:` không chỉ lệnh nào). Hoặc đọc được lối của kho,
+  hoặc không đếm là thiếu khi dòng `state-matrix`, `display-kind` đã được giữ bằng phép soát khác. Tài liệu
+  kỹ năng adopt («adopting writes none») và `adopt.mjs --help` (`--starter` hứa lát các sổ ấy) nói hai
+  điều.
+- Các chỗ hụt khác phiên DA-INV đo trên Inventory, gửi kèm: `status` và `init` nói tem là bản đã cài khi
+  hai bản trùng cây mã dù tem ghi bản cũ; thiếu `node_modules` thì bản xem trước của `upgrade` và cổng
+  khuyên chạy `make design-tokens` thay vì nói thiếu phụ thuộc; bản xem trước của `upgrade` không chạy
+  `design-derived` trước cổng; `init` khai chợ không ghim bản (`ref`); `init` in «next: nothing to run now»
+  ngay dưới dòng còn tệp sẽ ghi.
 - Lối cho Next.js nguyên bản: `findStylesheet` chỉ dò stylesheet `design/theme.json` nêu,
   `components.json` nêu, hay `src/index.css`; kho Next.js có `app/globals.css` hay `src/app/globals.css`
   mà không có `components.json` thì không có lối. Repo Standards dò đúng như plugin; plugin mở lối thì

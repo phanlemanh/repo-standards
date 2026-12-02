@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### doctor does not call a ledger missing whose decision the repository holds its own way
+
+`design/states.json` holds design-assembly's decision `state-matrix` and `design/column-types.json`
+holds `display-kind`. Where `design/decisions.yaml` holds that decision with a proof of the repository's
+own, the repository keeps the rule in one place, and the `design_ledgers` notice no longer names
+the ledger as missing. A proof is a check in one of the plugin's forms: `test:` or `e2e:` and a file
+that is there and names the decision (`decision:<id>`), `tool:` and a file that is there and is not
+the plugin's tool, or `eslint:` and a rule. A judgment row, a check in no form (`x`, `null`, a
+comment) and a file that is not there hold nothing. On onehub-inventory no command of the plugin (0.111.0) can write either
+ledger; the notice named both.
+
+What breaks on upgrade:
+
+- **Nothing.** The notice is not scored; a repository like that sees two lines fewer.
+
+### An upgrade writes design-assembly's entry nowhere it is not already
+
+A repository set up before this release had its record read as one whose entry the setup writes whenever it
+had the `design` layer. One set up with that layer at 0.10.4 or earlier, where the setup never wrote
+the entry, was given it on upgrade, against the owner's answer that only design-assembly declares
+itself. Now its first run records `design_assembly_entry: setup` only where `.claude/settings.json`
+enables `design-assembly@design-assembly` today; anywhere else it records `plugin`, and no entry is
+written.
+
+What breaks on upgrade:
+
+- **A repository with the `design` layer from 0.10.4 or earlier** gets no design-assembly entry from
+  the setup; `/design-assembly:init` declares it once the owner answered `repo-declares`.
+- **A repository that took the entry out by hand** keeps it out.
+
 ### Every repository with screens calls design-assembly's init, new or adopted
 
 The owner answered question (a) of `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`

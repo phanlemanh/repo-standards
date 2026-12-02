@@ -102,6 +102,7 @@ from apply_plan import (  # noqa: E402, F401
     CONDITION,
     derive_vars,
     DESIGN_ASSEMBLY_ENTRY,
+    DESIGN_ASSEMBLY_PLUGIN,
     layers_for,
     left_out_patterns,
     level_variables,
@@ -138,6 +139,16 @@ RECORD_FIX = (
     "Nothing was changed. Put back what the last run wrote there (git log -p -- "
     f"{MANIFEST_NAME}), or the name this release gives the same thing, and run again."
 )
+
+
+def entry_in_settings(target: Path) -> bool:
+    """Whether the repository's .claude/settings.json enables design-assembly today."""
+    try:
+        settings = json.loads((target / ".claude/settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    enabled = settings.get("enabledPlugins") if isinstance(settings, dict) else None
+    return isinstance(enabled, dict) and DESIGN_ASSEMBLY_PLUGIN in enabled
 
 
 def load_manifest(target: Path) -> dict:
@@ -344,13 +355,15 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             ap.error(str(exc))
     raw_vars.setdefault("today", _dt.date.today().isoformat())
-    # Who writes design-assembly's entry in the settings (apply_plan.py): the plugin's own init, for
-    # a repository set up from this release on, and for one set up before that never had the design
-    # layer, so the setup never wrote the entry there. Only a repository whose record already had
-    # the layer keeps the entry the setup wrote. Recorded once; a later run reads it.
+    # Who writes design-assembly's entry in the settings (apply_plan.py): the plugin's own init. A
+    # repository set up before this release keeps the entry the setup wrote, and only where it is
+    # there: its record had the design layer and its settings enable the plugin today (releases
+    # 0.10.5 to 0.11.x). Anywhere else, the releases up to 0.10.4 included, the entry is the
+    # plugin's, and an upgrade writes no new one. Recorded once; a later run reads it.
     if DESIGN_ASSEMBLY_ENTRY not in raw_vars:
         had_floor = "design" in (previous.get("capabilities") or [])
-        raw_vars[DESIGN_ASSEMBLY_ENTRY] = "setup" if had_floor else "plugin"
+        raw_vars[DESIGN_ASSEMBLY_ENTRY] = (
+            "setup" if had_floor and entry_in_settings(target) else "plugin")
     try:
         variables = derive_vars(raw_vars)
     except ValueError as exc:
