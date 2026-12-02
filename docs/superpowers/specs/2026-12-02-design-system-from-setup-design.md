@@ -1,7 +1,7 @@
 # Hệ thiết kế có từ lúc dựng, ở mọi kho có màn hình
 
-Ngày 2026-12-02. Trạng thái: câu (b) chủ kho đã trả lời ngày 2026-12-02 (mục 6); câu (a) và (c) chờ chủ
-kho. Lát 1 và lát 3 của mục 4 làm được; lát 2, 4 và 5 chờ.
+Ngày 2026-12-02. Trạng thái: câu (b) và (a) chủ kho đã trả lời ngày 2026-12-02 (mục 6); câu (c) chờ chủ
+kho. Lát 1 đến 4 của mục 4 làm được; lát 5 chờ (c).
 
 ## 1. Ý định
 
@@ -157,5 +157,6 @@ Chủ kho đã trả lời ngày 2026-12-02, hai lần cùng một ý:
   plugin?»: «Đồng ý khuyến nghị».
 
 Từ đó: kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin; setup gọi
-`init --starter` và thôi ghi mục ấy ở kho mới; kho đã dựng giữ mục của mình. Câu (a) và (c) chưa được
-trả lời: lát 2 và lát 4 (dựa vào (a)) chưa làm, lát 5 gác.
+`init --starter` và thôi ghi mục ấy ở kho mới; kho đã dựng giữ mục của mình. Câu (a) chủ kho trả lời cùng ngày, ở phiên viết trang này, với câu «Mọi kho có màn hình (Next.js, kho vào
+bằng adopt) có nhận lời gọi init và phép chấm cổng không?»: «Theo khuyến nghị». Từ đó lát 2 và lát 4 làm
+được. Câu (c) chưa được trả lời: lát 5 gác.
