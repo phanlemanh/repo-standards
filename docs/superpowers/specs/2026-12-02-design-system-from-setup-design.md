@@ -157,6 +157,12 @@ Chủ kho đã trả lời ngày 2026-12-02, hai lần cùng một ý:
   plugin?»: «Đồng ý khuyến nghị».
 
 Từ đó: kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin; setup gọi
-`init --starter` và thôi ghi mục ấy ở kho mới; kho đã dựng giữ mục của mình. Câu (a) chủ kho trả lời cùng ngày, ở phiên viết trang này, với câu «Mọi kho có màn hình (Next.js, kho vào
-bằng adopt) có nhận lời gọi init và phép chấm cổng không?»: «Theo khuyến nghị». Từ đó lát 2 và lát 4 làm
-được. Câu (c) chưa được trả lời: lát 5 gác.
+`init --starter` và thôi ghi mục ấy ở kho mới; kho đã dựng giữ mục của mình. Câu (a) chủ kho trả lời cùng ngày, cũng hai lần cùng một ý:
+
+- Ở phiên điều phối, với câu «Mọi kho có màn hình đều được nối design-assembly lúc dựng và được soát cổng
+  thiết kế?» (hai lối: «có, mọi kho có màn (khuyến nghị)» và «chỉ kho React + Vite»): «Có, mọi kho có
+  màn».
+- Ở phiên viết trang này, với câu «Mọi kho có màn hình (Next.js, kho vào bằng adopt) có nhận lời gọi init
+  và phép chấm cổng không?»: «Theo khuyến nghị».
+
+Từ đó lát 2 (PR 121) và lát 4 (PR 122) đã làm. Lát 1 là PR 119, lát 3 là PR 120. Câu (c) chưa được trả lời: lát 5 gác.
