@@ -1,6 +1,8 @@
 # Hệ thiết kế có từ lúc dựng, ở mọi kho có màn hình
 
-Ngày 2026-12-02. Trạng thái: đề xuất, chờ chủ kho. Chưa dòng mã nào đổi theo trang này.
+Ngày 2026-12-02. Trạng thái: chủ kho duyệt cùng ngày. Câu (b) chủ kho đáp «Đồng ý khuyến nghị»; câu (a)
+và (c) đi theo khuyến nghị như mục 6 đã nói, chủ kho không nói khác. Chưa dòng mã nào đổi theo trang
+này.
 
 ## 1. Ý định
 
@@ -147,3 +149,7 @@ do gấp nhất: kho không `react-vite` nhận cổng, phần khai và phép ch
 
 (b): để kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin, setup chỉ gọi nó. Hai
 câu kia đi theo khuyến nghị nếu chủ kho không nói khác; lát 1 ở mục 4 không chờ câu nào.
+
+Đã đáp ngày 2026-12-02: «Đồng ý khuyến nghị». Kỹ năng `init` của design-assembly là bên duy nhất ghi
+phần khai plugin; setup gọi `init --starter` và thôi ghi mục ấy ở kho mới, kho đã dựng giữ mục của mình.
+Câu (a) và (c) theo khuyến nghị. Các lát 1 đến 4 ở mục 4 làm được; lát 5 gác.
