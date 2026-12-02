@@ -504,6 +504,20 @@ case "$da_text" in *"0.34.0"*"0.35.0"*"/design-assembly:upgrade"*) ;; *) miss "s
 rm "$da/design/screens.yaml"
 da_text=$(python3 "$S/doctor.py" --target "$da" 2>&1 || true)
 case "$da_text" in *"design/screens.yaml"*"/design-assembly:adopt"*) ;; *) miss "seams: the doctor report does not name a missing birth ledger and what lays it" ;; esac
+# A ledger the plugin keeps in another form is not missing: the screens as a folder with
+# _shared.yaml, or a file its tool data (design/theme.json) keeps out of git. A clean checkout has
+# neither copy on disk. Anything else still is.
+DA_Q='d["design_ledgers"]["missing"]'
+mkdir -p "$da/design/screens" && echo 'version: 1' > "$da/design/screens/_shared.yaml"
+[ "$(da_doc "$da")" = "[]" ] || miss "seams: doctor calls the screens ledger kept as a folder missing: $(da_doc "$da")"
+rm -r "$da/design/screens" "$da/design/component-registry.json"
+printf '{"version": 1, "checks": {"component-manifest": [{"kind": "untracked", "file": "design/component-registry.json"}], "ledger-shapes": [{"kind": "untracked", "file": "design/screens.yaml"}]}}\n' > "$da/design/theme.json"
+[ "$(da_doc "$da")" = "[]" ] || miss "seams: doctor calls a ledger the plugin keeps out of git missing: $(da_doc "$da")"
+rm "$da/design/states.json"
+[ "$(da_doc "$da")" = "['design/states.json']" ] || miss "seams: doctor no longer names a birth ledger that is missing in every form: $(da_doc "$da")"
+printf '{"checks": [1]}\n' > "$da/design/theme.json"
+[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/states.json', 'design/screens.yaml']" ] || miss "seams: doctor guesses from tool data it cannot read: $(da_doc "$da")"
+DA_Q='d["design_ledgers"]'
 [ "$(da_doc "$smk")" = None ] || miss "seams: doctor speaks of design ledgers in a repository without the floor: $(da_doc "$smk")"
 
 # 51l. the domain model design-assembly reads (docs/seam-contracts.md, section 9). This setup
