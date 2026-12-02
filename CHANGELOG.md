@@ -13,6 +13,20 @@ ledger; the notice named both.
 What breaks on upgrade:
 
 - **Nothing.** The notice is not scored; a repository like that sees two lines fewer.
+### An upgrade writes design-assembly's entry nowhere it is not already
+
+A repository set up before this release had its record read as one whose entry the setup writes whenever it
+had the `design` layer. One set up with that layer at 0.10.4 or earlier, where the setup never wrote
+the entry, was given it on upgrade, against the owner's answer that only design-assembly declares
+itself. Now its first run records `design_assembly_entry: setup` only where `.claude/settings.json`
+enables `design-assembly@design-assembly` today; anywhere else it records `plugin`, and no entry is
+written.
+
+What breaks on upgrade:
+
+- **A repository with the `design` layer from 0.10.4 or earlier** gets no design-assembly entry from
+  the setup; `/design-assembly:init` declares it once the owner answered `repo-declares`.
+- **A repository that took the entry out by hand** keeps it out.
 
 ### Every repository with screens calls design-assembly's init, new or adopted
 

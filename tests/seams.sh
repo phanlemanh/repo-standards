@@ -352,12 +352,12 @@ python3 "$S/apply.py" --target "$da3" --preset react-vite --var marketplace=phan
 [ "$(da_settings "$da3")" = "repo-standards=phanlemanh/repo-standards | repo-setup@repo-standards=True" ] \
   || miss "seams: without the design floor the settings changed: $(da_settings "$da3")"
 
-# 51i. upgrades never take design-assembly's entry away. A repository set up before this release
-#      (no design_assembly_entry in its record) is read as one whose entry the setup writes: from a
-#      release that did not enable the plugin, an untouched settings.json takes the new lines and an
-#      edited one is merged three ways and keeps the edit; the variable the earlier template used
-#      still renders what that release wrote, or no base is found. A repository set up from this
-#      release on keeps the entry the plugin's init wrote.
+# 51i. upgrades never take design-assembly's entry away, and never write one that is not there. A
+#      repository set up before this release keeps the entry the setup wrote only where it is in its
+#      settings today: from a release that did not enable the plugin (up to 0.10.4), an untouched
+#      settings.json and an edited one get no entry, and the edit stays; the variable the earlier
+#      template used still renders what that release wrote, or no base is found. A repository set
+#      up from this release on keeps the entry the plugin's init wrote.
 # A record from before this release has no design_assembly_entry.
 da_legacy() { python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['vars'].pop('design_assembly_entry', None); json.dump(d, open(p, 'w'), indent=2)" "$1/.repo-setup.json"; }
 da_arch="$TMP/da-arch"; da_old="$da_arch/repo-setup-v0.0.1"; mkdir -p "$da_arch"
@@ -374,9 +374,10 @@ for kind in untouched edited; do
   [ "$kind" = untouched ] || grep 'npm test' "$r/.claude/settings.json" >/dev/null || miss "seams: the edit of settings.json was not made"
   rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>/dev/null) || rc=$?
   [ "$rc" = 0 ] || miss "seams: upgrading a $kind settings.json ends with $rc"
-  want=$([ "$kind" = untouched ] && echo updated || echo merged)
-  printf '%s' "$out" | json "'.claude/settings.json' in d['$want']" | grep True >/dev/null || miss "seams: an $kind settings.json is not $want: ${out:0:300}"
-  [ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ] || miss "seams: after upgrading a $kind settings.json: $(da_settings "$r")"
+  printf '%s' "$out" | json "'.claude/settings.json' in d['unchanged'] + d.get('edited', [])" | grep True >/dev/null || miss "seams: an upgrade changes an $kind settings.json the setup gave no entry: ${out:0:300}"
+  [ "$(da_settings "$r")" = " | " ] || miss "seams: an upgrade writes design-assembly's entry where the setup never wrote it ($kind): $(da_settings "$r")"
+  [ "$(json 'd["vars"].get("design_assembly_entry")' < "$r/.repo-setup.json")" = plugin ] \
+    || miss "seams: a repository from before 0.10.5 with the design layer does not record that the entry is the plugin's ($kind)"
   [ "$kind" = untouched ] || grep '"Bash(npm test:\*)"' "$r/.claude/settings.json" >/dev/null || miss "seams: the upgrade lost the repository's edit of settings.json"
 done
 # A repository set up by a release that wrote the entry (0.10.5 to 0.11.x: today's template, and
@@ -398,6 +399,24 @@ rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>
 [ "$rc" = 0 ] || miss "seams: upgrading a repository whose settings the setup wrote ends with $rc"
 printf '%s' "$out" | json "'.claude/settings.json' in d['unchanged']" | grep True >/dev/null   || miss "seams: an upgrade changes a settings.json whose entry the setup wrote: ${out:0:300}"
 [ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ]   || miss "seams: an upgrade takes away design-assembly's entry the setup wrote: $(da_settings "$r")"
+# The same release, where the entry was taken out of the settings by hand: the record says plugin,
+# and the entry stays out.
+r="$TMP/da-up-gone"; mkdir -p "$r" && git -C "$r" init -q -b main
+python3 "$da_kept/scripts/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
+python3 - "$r/.claude/settings.json" <<'EOF'
+import json, sys
+p = sys.argv[1]; s = json.load(open(p))
+s["enabledPlugins"].pop("design-assembly@design-assembly"); s["extraKnownMarketplaces"].pop("design-assembly")
+for k in ("enabledPlugins", "extraKnownMarketplaces"):
+    if not s[k]:
+        del s[k]
+open(p, "w").write(json.dumps(s, indent=2) + "\n")
+EOF
+rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>/dev/null) || rc=$?
+[ "$rc" = 0 ] || miss "seams: upgrading a settings.json whose entry was taken out ends with $rc"
+[ "$(da_settings "$r")" = " | " ] || miss "seams: an upgrade writes back design-assembly's entry the repository took out: $(da_settings "$r")"
+[ "$(json 'd["vars"].get("design_assembly_entry")' < "$r/.repo-setup.json")" = plugin ] \
+  || miss "seams: a repository that took the entry out does not record that it is the plugin's"
 # A repository set up before this release without the design layer, which gets the layer later:
 # the setup never wrote the entry there, so it does not start now. The record says plugin.
 r="$TMP/da-up-late"; mkdir -p "$r" && git -C "$r" init -q -b main

@@ -251,10 +251,11 @@ def derive_vars(raw: dict[str, str]) -> dict[str, str]:
 # design-assembly writes a repository's design ledgers; this setup only calls it
 # (docs/three-repo-boundaries.md). Its entry in .claude/settings.json is written by its own `init`,
 # once the owner answered its question `repo-declares` (owner's answer of 2026-12-02,
-# docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md). The releases up to 0.11.x
-# wrote it here for every repository with the design floor; `design_assembly_entry` says which a
-# repository is: `plugin` from this release on, recorded on its first run; absent (read as
-# `setup`) in a repository set up before, which keeps the entry it has.
+# docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md). The releases 0.10.5 to
+# 0.11.x wrote it here for every repository with the design floor; `design_assembly_entry` says
+# which a repository is, recorded on its first run of this release (apply.py): `setup` only where
+# the entry is there today, `plugin` everywhere else. Absent, in a record of an earlier release, it
+# reads as `setup`, so the base of an upgrade renders what that release wrote.
 DESIGN_ASSEMBLY_MARKETPLACE = "phanlemanh/design-assembly"
 DESIGN_ASSEMBLY_PLUGIN = "design-assembly@design-assembly"
 DESIGN_ASSEMBLY_ENTRY = "design_assembly_entry"
