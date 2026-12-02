@@ -2,14 +2,18 @@
   "about": "What this setup relies on in the design-assembly plugin, read from the plugin's own files at the version below. host-strings.json beside this file is a byte copy of the plugin's references/host-strings.json at that version. Tests in tests/seams.sh (51f to 51k) pin this side against these; nothing here runs the plugin. To read a newer version: copy the plugin's references/host-strings.json over the one here, read the contract's From birth column and the adopt skill again, and change version and read.",
   "plugin": "design-assembly",
   "marketplace": "phanlemanh/design-assembly",
-  "version": "0.59.0",
-  "read": "2026-11-25",
+  "version": "0.110.0",
+  "commit": "d7fc6d5",
+  "read": "2026-12-02",
   "from": [
     "plugins/design-assembly/references/host-strings.json",
     "plugins/design-assembly/references/contract.md, section From birth and the From birth column",
     "plugins/design-assembly/skills/adopt/SKILL.md, sections When a repository has only just been given its floor and 2. Preview",
-    "plugins/design-assembly/scripts/adopt.mjs, its usage and what --starter writes",
-    "plugins/design-assembly/scripts/stamp.mjs"
+    "plugins/design-assembly/scripts/adopt.mjs, its usage, what --starter writes and its exit codes",
+    "plugins/design-assembly/scripts/apply.mjs: floatingParts and RULES_PAGE",
+    "plugins/design-assembly/templates/tools/design-assembly/host-make.mjs: gateHost, the make route and the package-script route",
+    "plugins/design-assembly/scripts/stamp.mjs",
+    "plugins/design-assembly/skills/init/SKILL.md, section With no one there, and scripts/init.mjs with scripts/declare.mjs and references/own-plugin.json"
   ],
   "birth_ledgers": [
     "design/decisions.yaml",
@@ -22,7 +26,10 @@
   ],
   "tool_stamp": {
     "file": "design/tool-stamp.json",
-    "keys": ["version", "tree"]
+    "keys": [
+      "version",
+      "tree"
+    ]
   },
   "adopt_starter": {
     "skill": "/design-assembly:adopt",
@@ -42,7 +49,39 @@
       }
     },
     "own_values": "a repository with values of its own (a primary colour with a hue of its own, or values adopted before) gets the ledgers all the same and ends with 0 or 1; every value is recorded as the repository's, and the plugin's status says its guide is not for that repository",
-    "also_writes": ["tests/e2e/floating-parts.spec.ts"],
-    "flags_that_speak_for_a_person": ["--conformance-level", "--product-type", "--record", "--hold", "--replace"]
+    "also_writes": [
+      "tests/e2e/floating-parts.spec.ts",
+      ".claude/rules/design-assembly.md"
+    ],
+    "flags_that_speak_for_a_person": [
+      "--conformance-level",
+      "--product-type",
+      "--record",
+      "--hold",
+      "--replace"
+    ]
+  },
+  "init_starter": {
+    "skill": "/design-assembly:init",
+    "script": "init.mjs --target <repo> --starter",
+    "plugin says": "a tool that sets repositories up calls this right after it laid the floor (skills/init/SKILL.md, With no one there); it runs adopt.mjs --starter as well, then the plugs step, and asks nothing",
+    "exit": {
+      "0": "nothing waits",
+      "1": "something waits on a person: the question repo-declares, a question of the plugs, or the route to run",
+      "2": "a wrong call, or a file it would merge into that cannot be read; nothing is written"
+    },
+    "writes_after_the_owner_answers": [
+      ".claude/settings.json",
+      ".mcp.json"
+    ],
+    "question": "repo-declares",
+    "own_plugin": {
+      "enabledPlugins": "design-assembly@design-assembly",
+      "extraKnownMarketplaces": {
+        "design-assembly": "phanlemanh/design-assembly"
+      }
+    },
+    "merge": "an entry already in the file is kept byte for byte; one that says something else is reported as kept, never written over or taken out",
+    "the setup says": "not decided here: the setup still calls adopt --starter and writes the same entry itself (docs/seam-contracts.md, section 6, open questions)"
   }
 }
