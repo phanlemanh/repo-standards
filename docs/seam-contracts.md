@@ -204,10 +204,16 @@ trên `react-vite` hay có lớp `design`. Mọi preset, dựng bằng `new` hay
   không ghi mục ấy; `init` của plugin ghi.
 - `design_actions` (đã có): kho có bảng thao tác. Trước đây chỉ hỏi kho có lớp `design`.
 
-Kho có màn hình mà plugin không có sàn để xây (không có stylesheet nó tìm: tệp `design/theme.json`
-nêu, tệp `components.json` nêu, hay `src/index.css`; và chưa có dấu bản) thì ba phép được để riêng là
-«không áp dụng», không trừ điểm: `init` của plugin trả lối `nothing` và không đặt gì ở kho ấy, nên đòi
-cổng là ngõ cụt. Kho không có Makefile đọc `mk/*.mk`: cổng là script `design:check` hay
+Kho có màn hình mà plugin chưa có lối (không có stylesheet nó tìm: tệp `design/theme.json` nêu, tệp
+`components.json` nêu, hay `src/index.css`; chưa có dấu bản; không có lớp `design`) thì hai phép
+`design_assembly_*` được để riêng là «không áp dụng», không trừ điểm: `init` của plugin trả lối
+`nothing` và không đặt gì ở kho ấy, nên đòi cổng là ngõ cụt. `doctor` nói điều ấy thành một dòng không
+tính điểm (khoá JSON `design_assembly_no_route`), để việc không chấm không im lặng. `design_actions` vẫn
+được hỏi: bảng thao tác không dựa vào sàn của plugin. `doctor` dò stylesheet đúng như plugin dò, không
+thêm chỗ nào: hai bên nhìn cùng một chỗ. Giới hạn đã biết: kho Next.js nguyên bản (`app/globals.css`,
+không `components.json`) nằm ngoài lối của plugin hôm nay, và một kho chưa gắn với plugin đổi tên
+`src/index.css` thì thoát diện chấm; dấu bản, stylesheet nêu trong `design/theme.json` hay
+`components.json`, và lớp `design` đều giữ kho trong diện bị chấm. Kho không có Makefile đọc `mk/*.mk`: cổng là script `design:check` hay
 `design-assembly:check` trong `package.json` chạy đúng `node tools/design-assembly/check.mjs`, như plugin
 đặt (mục 8).
 
@@ -216,7 +222,9 @@ Kho không có màn hình không bị hỏi; điểm của nó không đổi. Ca
 `design_actions` qua, `design_assembly_declared` trượt, đúng điều kho ấy thiếu.
 
 Bài kiểm: 51m (kho không màn hình không bị hỏi, và điểm bằng điểm khi bỏ ba phép khỏi danh sách;
-kho có màn mà không có sàn của plugin: ba phép «không áp dụng», điểm không đổi; kho không Makefile qua
+kho có màn mà plugin chưa có lối: hai phép «không áp dụng», điểm không đổi, có dòng báo, `design_actions`
+vẫn hỏi; dấu bản, stylesheet nêu trong `theme.json` hay `components.json`, lớp `design` mỗi thứ giữ kho
+trong diện bị chấm; kho không Makefile qua
 bằng script của plugin, tên và lệnh ghim theo `host-strings.json`; dòng sửa nói chạy `init` lần nữa; kho Next.js thiếu cổng thì trượt, có bước cổng của plugin
 thì qua, cổng dời khỏi tầng nhẹ thì trượt; khai trong settings hay trả lời `repo-declares` thì qua; kho
 vào bằng `adopt` cũng bị hỏi; kho có sàn vẫn bị hỏi).

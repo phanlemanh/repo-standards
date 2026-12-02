@@ -584,10 +584,9 @@ id = "design_actions"
 level = "starter"
 weight = 2
 # Every repository with screens (react, next, vue or svelte in package.json, or design-assembly's
-# tool stamp), any preset, new or adopted; the design layer has react, so it is one. Set aside where
-# design-assembly has no floor (no stylesheet it builds on): its init lays nothing there.
+# tool stamp), any preset, new or adopted; the design layer has react, so it is one. A table of
+# actions does not need design-assembly's floor, so it is asked even where the plugin has no route.
 screens = true
-design_floor = true
 title = "A repository with screens has a table of actions (ontology/actions.yaml)"
 why = "A screen's buttons are actions of the model. Without the table nothing checks that each thing can be added, viewed, changed and removed, and design tools have nothing to join screens to."
 fix = "Add ontology/actions.yaml and ontology/roles.yaml with /ontology-add: an action for each thing a screen does. A new repository gets a sample for its reference screen."

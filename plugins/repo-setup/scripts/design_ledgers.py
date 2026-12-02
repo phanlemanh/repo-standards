@@ -142,8 +142,9 @@ def plugin_floor(root: Path) -> str | None:
     for sheet in (named, declared, DEFAULT_STYLESHEET):
         if isinstance(sheet, str) and sheet and (root / sheet).is_file():
             return None
-    return ("not applicable: no stylesheet design-assembly builds on (src/index.css, or the one "
-            "components.json names), so the plugin has no floor to lay its gate on here")
+    return ("a repository with screens that design-assembly has no route for yet: no stylesheet "
+            "it builds on (the one design/theme.json or components.json names, or src/index.css), "
+            "so its init lays nothing here")
 
 
 def _script_gate(root: Path) -> str | None:

@@ -16,9 +16,12 @@ stamp, or was set up on `react-vite` or with the `design` layer.
   `design-assembly@design-assembly`, or `design/decisions.yaml` has the row `repo-declares` (the owner
   answered the plugin's question; a refusal counts).
 - `design_actions` applies to every repository with screens, not only the `design` layer.
-- The three are set aside as not applicable where design-assembly has no floor to build on (no
-  stylesheet it finds: the one `design/theme.json` or `components.json` names, or `src/index.css`;
-  and no tool stamp): its init lays nothing there. A repository with no Makefile that includes
+- The gate and declaration checks are set aside as not applicable where design-assembly has no route
+  yet (no stylesheet it finds: the one `design/theme.json` or `components.json` names, or
+  `src/index.css`; no tool stamp; no `design` layer): its init lays nothing there. doctor says so in
+  a line that is not scored (JSON key `design_assembly_no_route`). `design_actions` is asked all the
+  same. Known limit: a plain Next.js repository (`app/globals.css`, no `components.json`) is outside
+  the plugin's route today. A repository with no Makefile that includes
   `mk/*.mk` passes the gate check with the plugin's package script (`design:check` or
   `design-assembly:check` running `node tools/design-assembly/check.mjs`).
 - The fix lines say to run `/design-assembly:init` again after answering `repo-declares`, and never to

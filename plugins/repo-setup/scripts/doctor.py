@@ -568,6 +568,8 @@ def main(argv: list[str] | None = None) -> int:
         return not ("deploy" in c and deploy not in c["deploy"])
 
     checks, set_aside = [], []
+    no_route = (design_ledgers.plugin_floor(root)
+                if screens and "design" not in caps else None)
     for c in checklist.get("check", []):
         if not applies(c):
             continue
@@ -614,6 +616,9 @@ def main(argv: list[str] | None = None) -> int:
         "skipped": [r for r in results if r["status"] == "skipped"],
         # Checks that do not fit this kind of repository: listed with the reason, never scored.
         "not_applicable": set_aside,
+        # A repository with screens that design-assembly has no route for yet: its checks are set
+        # aside, and this says so, so that not being scored is never silent.
+        "design_assembly_no_route": no_route,
         **blueprint_report(root, setup),
         # Ledgers still kept as one file: a notice with the command to split them, never scored.
         "ledgers_split": ledgers_split_report(root),
@@ -676,6 +681,9 @@ def main(argv: list[str] | None = None) -> int:
             print("\nDesign ledgers, written by design-assembly (not scored):")
             for line in design:
                 print(f"  - {line}")
+        if no_route:
+            print("\ndesign-assembly (not scored): " + no_route
+                  + ". Its checks are set aside; nothing here holds the design system.")
         if set_aside:
             print(f"\nNot applicable to a {preset} repository (not scored):")
             for item in set_aside:
