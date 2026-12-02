@@ -462,15 +462,46 @@ python3 "$S/apply.py" --target "$dm" --preset ts-node --var project_name=D --var
 for id in design_assembly_gate design_assembly_declared design_actions; do
   [ "$(dm_status "$dm" "$id")" = absent ] || miss "seams: doctor asks a repository without screens about $id"
 done
-dm_score0=$(python3 "$S/doctor.py" --target "$dm" --json 2>/dev/null | json 'd["score"]')
+# The three checks change no score where they do not apply: doctor with them and without them
+# gives the same score.
+dm_score() { # <repo> [checklist]
+  python3 "$S/doctor.py" --target "$1" ${2:+--checklist "$2"} --json 2>/dev/null | json 'd["score"]'
+}
+dm_list="$TMP/dm-checklist.toml"
+python3 - "$ROOT/plugins/repo-setup/checklists/top-tier.toml" "$dm_list" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+blocks = re.split(r"(?m)^(?=\[\[check\]\])", text)
+gone = ("design_assembly_gate", "design_assembly_declared", "design_actions")
+kept = [b for b in blocks if not any(f'id = "{g}"' in b for g in gone)]
+assert len(blocks) - len(kept) == 3, "the three checks are not each one block"
+open(sys.argv[2], "w").write("".join(kept))
+PY
+[ "$(dm_score "$dm")" = "$(dm_score "$dm" "$dm_list")" ] || miss "seams: the design-assembly checks change the score of a repository without screens"
 python3 - "$dm/package.json" <<'PY'
 import json, sys
 p = sys.argv[1]; d = json.load(open(p))
 d.setdefault("dependencies", {})["next"] = "16.0.0"
 open(p, "w").write(json.dumps(d, indent=2) + "\n")
 PY
+# screens and no stylesheet the plugin builds on (React Native, a mail renderer, a bare front end):
+# its init lays nothing there, so the three are set aside, and the score is the same
+dm_na() { python3 "$S/doctor.py" --target "$1" --json 2>/dev/null | json '",".join(sorted(x["id"] for x in d["not_applicable"] if x["id"].startswith("design_a")))'; }
+[ "$(dm_na "$dm")" = "design_actions,design_assembly_declared,design_assembly_gate" ] \
+  || miss "seams: a repository with screens and no design floor is asked for design-assembly's gate: $(dm_na "$dm")"
+[ "$(dm_score "$dm")" = "$(dm_score "$dm" "$dm_list")" ] || miss "seams: a repository the plugin cannot work in loses points to its checks"
+# a stylesheet the plugin builds on: now it is asked
+mkdir -p "$dm/src" && printf '@import "tailwindcss";\n' > "$dm/src/index.css"
 [ "$(dm_status "$dm" design_assembly_gate)" = fail ] || miss "seams: a Next.js repository without design-assembly's gate is not told: $(dm_status "$dm" design_assembly_gate)"
 [ "$(dm_status "$dm" design_assembly_declared)" = fail ] || miss "seams: a repository with screens that declares nothing and answered nothing is not told"
+# The fix lines send to the plugin and say init runs again after the answer: the answer is
+# written by that second run (the plugin's init.mjs). They never say to write the entry by hand.
+dm_fix=$(python3 "$S/doctor.py" --target "$dm" --json 2>/dev/null | json '"|".join(r["fix"] + " " + r.get("detail", "") for r in d["failed"] if r["id"].startswith("design_assembly"))')
+for word in /design-assembly:init again 'Never write'; do
+  case "$dm_fix" in *"$word"*) ;; *) miss "seams: the fix of design-assembly's checks lacks: $word" ;; esac
+done
+grep -qF 'never write the gate step, the plugin' "$ROOT/plugins/repo-setup/skills/doctor/SKILL.md" \
+  || miss "seams: /repo-setup:doctor may still fix design-assembly's checks by hand"
 # the plugin's gate step, as the plugin writes it (host-strings.json), joins make check-quick
 python3 - "$DAF/host-strings.json" "$dm/mk/design-assembly.mk" <<'PY'
 import json, sys
@@ -501,9 +532,34 @@ PY
 mkdir -p "$dm/design"
 printf 'version: 1\ndecisions:\n  - id: repo-declares\n    layer: context\n    kind: judgment\n    source: refused by the owner\n' > "$dm/design/decisions.yaml"
 [ "$(dm_status "$dm" design_assembly_declared)" = pass ] || miss "seams: an owner who refused repo-declares is still asked"
+# no Makefile that includes mk/*.mk: the plugin's gate is a package script (host-strings.json);
+# the names and the command doctor knows are the ones the plugin reads
+dm_np="$TMP/dm-nomake"; cp -R "$dm" "$dm_np"; rm -f "$dm_np/Makefile"
+[ "$(dm_status "$dm_np" design_assembly_gate)" = fail ] || miss "seams: a repository with no Makefile and no gate script reads as joined"
+python3 - "$dm_np/package.json" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d.setdefault("scripts", {})["design:check"] = "node tools/design-assembly/check.mjs"
+open(p, "w").write(json.dumps(d, indent=2) + "\n")
+PY
+[ "$(dm_status "$dm_np" design_assembly_gate)" = pass ] || miss "seams: doctor does not see the plugin's gate script in a repository with no Makefile"
+dm_pin=$(python3 - "$DAF/host-strings.json" "$S" <<'PY'
+import json, re, sys
+sys.path.insert(0, sys.argv[2]); import design_ledgers as d
+reads = {r["id"]: r for r in json.load(open(sys.argv[1]))["reads"]}
+out = []
+if tuple(reads["check-script"]["text"].split()) != d.GATE_SCRIPTS:
+    out.append(f"names {d.GATE_SCRIPTS} vs {reads['check-script']['text']}")
+if not re.search(reads["script-runs-check"]["text"], d.GATE_COMMAND):
+    out.append(f"command {d.GATE_COMMAND}")
+print("; ".join(out))
+PY
+)
+[ -z "$dm_pin" ] || miss "seams: the gate script doctor knows is not the one design-assembly reads: $dm_pin"
 # a repository that came in through adopt is asked the same
 da_adopt="$TMP/dm-adopt"; mkdir -p "$da_adopt" && git -C "$da_adopt" init -q -b main
 printf '{"name": "x", "private": true, "dependencies": {"react": "19.0.0"}}\n' > "$da_adopt/package.json"
+mkdir -p "$da_adopt/src" && printf '@import "tailwindcss";\n' > "$da_adopt/src/index.css"
 python3 "$S/apply.py" --target "$da_adopt" --adopt --preset ts-node --var project_name=D --var description=x --var owner=acme >/dev/null 2>&1 || true
 [ "$(dm_status "$da_adopt" design_assembly_gate)" = fail ] || miss "seams: a repository with screens that came in through adopt is not asked for design-assembly's gate: $(dm_status "$da_adopt" design_assembly_gate)"
 # the design floor counts as screens: its repository is asked too, and design_actions stays

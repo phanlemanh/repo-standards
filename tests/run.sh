@@ -132,9 +132,9 @@ PY
     git -C "$d" add -A
     expected=lockfile; [ "$preset" = claude-plugin ] && expected=""
     failed=$(python3 "$S/doctor.py" --target "$d" --level "$level" --json | json '",".join(sorted(r["id"] for r in d["failed"]))')
-    # a front end with no design layer is told what it lacks: the floor, and design-assembly's part,
-    # which every repository with screens gets (spec of 2026-12-02, question a)
-    [ "$preset" = react-vite ] && expected=design_actions,design_assembly_declared,design_assembly_gate,design_present,lockfile
+    # a front end with no design layer lacks the floor; design-assembly's part is set aside there,
+    # since the plugin has no stylesheet to build on (spec of 2026-12-02, question a)
+    [ "$preset" = react-vite ] && expected=design_present,lockfile
     [ "$failed" = "$expected" ] || fail "$preset/$level: unexpected doctor failures: $failed"
 
     # 6b. bytecode from the vendored Python tools never reaches a commit

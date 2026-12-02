@@ -108,7 +108,7 @@ ngày 2026-11-25: `tests/fixtures/design-assembly/seam.json`.
 | `/repo-setup:new`, chặng 6, bước 4 | `/design-assembly:adopt` với `--starter` | Lớp `design` bật và phiên có plugin; sau các lệnh cài và bước viết miền, trước `next_commands.verify` |
 | `/repo-setup:new`, chặng 8 | Mời một lần đi tiếp, ngay hay để sau: `/design-assembly:adopt` khi kho dựng với màu thương hiệu (câu trả lời `brand_primary`), `/design-assembly:new` ở các kho khác | Khi bước 4 đã đặt sổ |
 | `/repo-setup:adopt`, bước 4c | `/design-assembly:audit`, rồi `/design-assembly:adopt` không `--starter` | Kho có giao diện web, phiên có plugin, Makefile đã đọc `mk/*.mk` |
-| `/repo-setup:doctor` | Chỉ tới `/design-assembly:adopt` hay `/design-assembly:upgrade` | Mục 7 |
+| `/repo-setup:doctor` | Chỉ tới `/design-assembly:adopt` hay `/design-assembly:upgrade`; với hai phép `design_assembly_*`, tới `/design-assembly:init` (rồi `decide`, rồi `init` lần nữa). Không tự viết phần của plugin | Mục 7 |
 
 Lời gọi đứng sau lệnh cài vì linh kiện và `@axe-core/playwright`, hai thứ plugin đọc để đặt sổ linh kiện
 và bảng bề rộng màn, chỉ tới cùng lệnh cài; và đứng trước bước kiểm để bước kiểm chạy cả cổng của
@@ -204,11 +204,20 @@ trên `react-vite` hay có lớp `design`. Mọi preset, dựng bằng `new` hay
   không ghi mục ấy; `init` của plugin ghi.
 - `design_actions` (đã có): kho có bảng thao tác. Trước đây chỉ hỏi kho có lớp `design`.
 
+Kho có màn hình mà plugin không có sàn để xây (không có stylesheet nó tìm: tệp `design/theme.json`
+nêu, tệp `components.json` nêu, hay `src/index.css`; và chưa có dấu bản) thì ba phép được để riêng là
+«không áp dụng», không trừ điểm: `init` của plugin trả lối `nothing` và không đặt gì ở kho ấy, nên đòi
+cổng là ngõ cụt. Kho không có Makefile đọc `mk/*.mk`: cổng là script `design:check` hay
+`design-assembly:check` trong `package.json` chạy đúng `node tools/design-assembly/check.mjs`, như plugin
+đặt (mục 8).
+
 Kho không có màn hình không bị hỏi; điểm của nó không đổi. Ca đo: bản chép sạch của onehub-inventory
 (Next.js trên `ts-node`) trước không bị phép `design_*` nào hỏi; nay `design_assembly_gate` và
 `design_actions` qua, `design_assembly_declared` trượt, đúng điều kho ấy thiếu.
 
-Bài kiểm: 51m (kho không màn hình không bị hỏi; kho Next.js thiếu cổng thì trượt, có bước cổng của plugin
+Bài kiểm: 51m (kho không màn hình không bị hỏi, và điểm bằng điểm khi bỏ ba phép khỏi danh sách;
+kho có màn mà không có sàn của plugin: ba phép «không áp dụng», điểm không đổi; kho không Makefile qua
+bằng script của plugin, tên và lệnh ghim theo `host-strings.json`; dòng sửa nói chạy `init` lần nữa; kho Next.js thiếu cổng thì trượt, có bước cổng của plugin
 thì qua, cổng dời khỏi tầng nhẹ thì trượt; khai trong settings hay trả lời `repo-declares` thì qua; kho
 vào bằng `adopt` cũng bị hỏi; kho có sàn vẫn bị hỏi).
 

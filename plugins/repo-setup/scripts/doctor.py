@@ -572,6 +572,8 @@ def main(argv: list[str] | None = None) -> int:
         if not applies(c):
             continue
         reason = not_applicable(repo, c, chain)
+        if reason is None and c.get("design_floor") and "design" not in caps:
+            reason = design_ledgers.plugin_floor(root)
         if reason is None:
             checks.append(c)
         else:

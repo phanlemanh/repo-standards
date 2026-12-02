@@ -584,8 +584,10 @@ id = "design_actions"
 level = "starter"
 weight = 2
 # Every repository with screens (react, next, vue or svelte in package.json, or design-assembly's
-# tool stamp), any preset, new or adopted; the design layer has react, so it is one.
+# tool stamp), any preset, new or adopted; the design layer has react, so it is one. Set aside where
+# design-assembly has no floor (no stylesheet it builds on): its init lays nothing there.
 screens = true
+design_floor = true
 title = "A repository with screens has a table of actions (ontology/actions.yaml)"
 why = "A screen's buttons are actions of the model. Without the table nothing checks that each thing can be added, viewed, changed and removed, and design tools have nothing to join screens to."
 fix = "Add ontology/actions.yaml and ontology/roles.yaml with /ontology-add: an action for each thing a screen does. A new repository gets a sample for its reference screen."
@@ -613,22 +615,24 @@ id = "design_assembly_gate"
 level = "starter"
 weight = 3
 screens = true
+design_floor = true
 type = "design"
 probe = "gate"
 title = "The design-assembly gate runs in make check"
 why = "Design decisions held by no check drift with every screen an agent builds; the plugin's gate holds them, but only where make check runs it."
-fix = "Run /design-assembly:init in the repository, then the route it names (new, adopt or upgrade): it lays its gate step, mk/design-assembly.mk."
+fix = "Run /design-assembly:init in the repository, then the route it names (new, adopt or upgrade): it lays its gate step, mk/design-assembly.mk, or a package script where there is no Makefile. Never write the gate step by hand."
 
 [[check]]
 id = "design_assembly_declared"
 level = "starter"
 weight = 1
 screens = true
+design_floor = true
 type = "design"
 probe = "declared"
 title = "The repository settled whether it declares design-assembly for the team"
 why = "Whoever opens the repository is offered the plugin only when .claude/settings.json declares it; the owner decides that on the plugin's own waiting list."
-fix = "Run /design-assembly:init, then answer its question repo-declares on /design-assembly:decide. A refusal settles it too."
+fix = "Run /design-assembly:init, answer its question repo-declares on /design-assembly:decide, then run /design-assembly:init again: that run writes the answer. A refusal settles it too. Never write the entry in .claude/settings.json by hand."
 
 # ---------------------------------------------------------------- upgrades
 # Type "setup" reads .repo-setup.json; a repository without it skips these.

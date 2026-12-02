@@ -16,13 +16,22 @@ stamp, or was set up on `react-vite` or with the `design` layer.
   `design-assembly@design-assembly`, or `design/decisions.yaml` has the row `repo-declares` (the owner
   answered the plugin's question; a refusal counts).
 - `design_actions` applies to every repository with screens, not only the `design` layer.
-- doctor runs nothing of the plugin: a dry run of make, and two files read.
+- The three are set aside as not applicable where design-assembly has no floor to build on (no
+  stylesheet it finds: the one `design/theme.json` or `components.json` names, or `src/index.css`;
+  and no tool stamp): its init lays nothing there. A repository with no Makefile that includes
+  `mk/*.mk` passes the gate check with the plugin's package script (`design:check` or
+  `design-assembly:check` running `node tools/design-assembly/check.mjs`).
+- The fix lines say to run `/design-assembly:init` again after answering `repo-declares`, and never to
+  write the plugin's part by hand; `/repo-setup:doctor` leaves those two checks to the plugin.
+- doctor runs nothing of the plugin: a dry run of make, and a few files read.
 
 What breaks on upgrade:
 
-- **A repository with screens that has no design-assembly gate, or never answered `repo-declares`,
-  scores lower.** The fix line names `/design-assembly:init`. A repository without screens scores as
-  before.
+- **A repository with screens and a stylesheet that has no design-assembly gate, or never answered
+  `repo-declares`, scores lower.** The fix line names `/design-assembly:init`.
+- **A repository with screens and a stylesheet that has no `ontology/actions.yaml` now fails
+  `design_actions` (weight 2)**; before, only the `design` layer was asked. `/ontology-add` writes it.
+- A repository without screens, or without a stylesheet the plugin builds on, scores as before.
 ### The seam with design-assembly read again at 0.110.0
 
 The three fixtures in `tests/fixtures/design-assembly/` were read at 0.59.0 (Makefile strings and the

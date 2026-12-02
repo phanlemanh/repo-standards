@@ -90,6 +90,15 @@ def lines(found: dict) -> list[str]:
 # with `new` or `adopt`.
 SCREEN_PACKAGES = ("react", "next", "vue", "svelte")
 GATE_TOOL = "tools/design-assembly/check.mjs"
+# A repository with no Makefile that includes mk/*.mk: the plugin keeps its gate as a script of the
+# package file under one of these names, running exactly this command (host-strings.json,
+# check-script and script-runs-check; test 51m pins both against it).
+GATE_SCRIPTS = ("design:check", "design-assembly:check")
+GATE_COMMAND = "node tools/design-assembly/check.mjs"
+# Where the plugin finds the stylesheet it builds on (its status.mjs, missingFloor; styles.mjs,
+# findStylesheet): the one its tool data names, the one components.json names, else this one.
+DEFAULT_STYLESHEET = "src/index.css"
+THEME = "design/theme.json"  # the plugin's tool data
 PLUGIN_KEY = "design-assembly@design-assembly"
 DECLARES_ROW = "repo-declares"
 INIT = "/design-assembly:init"
@@ -113,11 +122,58 @@ def has_screens(root: Path) -> bool:
     return any(name in names for name in SCREEN_PACKAGES)
 
 
+def _json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def plugin_floor(root: Path) -> str | None:
+    """None when design-assembly can work in the repository: it already wrote its tool there, or
+    there is a stylesheet it builds on. Otherwise why not: the plugin's init says the same and lays
+    nothing, so asking for its gate would be a dead end."""
+    if (root / TOOL_STAMP).is_file():
+        return None
+    named = _json(root / THEME).get("stylesheet")
+    tailwind = _json(root / "components.json").get("tailwind")
+    declared = tailwind.get("css") if isinstance(tailwind, dict) else None
+    for sheet in (named, declared, DEFAULT_STYLESHEET):
+        if isinstance(sheet, str) and sheet and (root / sheet).is_file():
+            return None
+    return ("not applicable: no stylesheet design-assembly builds on (src/index.css, or the one "
+            "components.json names), so the plugin has no floor to lay its gate on here")
+
+
+def _script_gate(root: Path) -> str | None:
+    """The package script that holds the plugin's gate, or None."""
+    scripts = _json(root / "package.json").get("scripts")
+    if not isinstance(scripts, dict):
+        return None
+    return next((name for name in GATE_SCRIPTS
+                 if isinstance(scripts.get(name), str) and scripts[name].strip() == GATE_COMMAND),
+                None)
+
+
+def _includes_mk(root: Path) -> bool:
+    try:
+        text = (root / "Makefile").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return re.search(r"^-?include mk/\*\.mk", text, re.M) is not None
+
+
 def gate_joined(root: Path) -> tuple[bool, str]:
-    """Whether `make check-quick`, the light tier CI runs on every push, runs design-assembly's
-    gate. Read with a dry run of make: nothing of the plugin runs."""
-    if not (root / "Makefile").is_file():
-        return False, "no Makefile: make check-quick cannot run design-assembly's gate"
+    """Whether the repository runs design-assembly's gate. With a Makefile that includes mk/*.mk:
+    `make check-quick`, the light tier CI runs on every push, runs it (a dry run of make: nothing
+    of the plugin runs). Without one the plugin keeps the gate as a script of the package file."""
+    if not _includes_mk(root):
+        script = _script_gate(root)
+        if script:
+            return True, ""
+        return False, ("no Makefile that includes mk/*.mk, and no package script "
+                       f"({' or '.join(GATE_SCRIPTS)}) runs {GATE_COMMAND}")
     try:
         proc = subprocess.run(["make", "-n", "check-quick"], cwd=root, capture_output=True,
                               text=True, timeout=120)
@@ -148,4 +204,5 @@ def declared(root: Path) -> tuple[bool, str]:
     if re.search(rf"^\s*-?\s*id:\s*[\"']?{re.escape(DECLARES_ROW)}[\"']?\s*$", ledger, re.M):
         return True, ""
     return False, (f"{PLUGIN_KEY} is not declared and {DECLARES_ROW} is not answered: run {INIT}, "
-                   "then answer it on /design-assembly:decide")
+                   "answer it on /design-assembly:decide, then run it again: that run writes the "
+                   "answer")

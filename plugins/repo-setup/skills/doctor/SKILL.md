@@ -53,6 +53,10 @@ Scripts: `${CLAUDE_PLUGIN_ROOT}/scripts/` (or `scripts/` two levels above this S
      `make check` ends the run with 1 and names the checks left out (rename the repo's
      file, run again). Ask for project name/description/owner only if
      `.repo-setup.json` lacks them.
+   - The checks `design_assembly_gate` and `design_assembly_declared` are design-assembly's to
+     fix: run the command their fix line names and never write the gate step, the plugin's tool
+     or its entry in `.claude/settings.json` yourself. Whether the repository declares the plugin
+     is the owner's answer to the plugin's question `repo-declares`: never answer it.
    - Otherwise (or for files that exist but fail a content check, e.g. tsconfig without
      `"strict": true`): make the minimal edit by hand and explain it. Turning on strict
      modes can surface many errors — warn first and offer to do it in a separate PR.
