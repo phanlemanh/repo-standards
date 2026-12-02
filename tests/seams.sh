@@ -496,7 +496,7 @@ for word in /design-assembly:new /design-assembly:upgrade 'now or later' 'never 
 done
 # The exit codes of /repo-setup:new hold for a repository without a floor too: the ledgers are laid
 # only on a floor.
-printf '%s\n' "$da_step" | grep -F '`1`' | grep -qF 'on a floor' || miss "seams: step 6 of /repo-setup:new says the ledgers are laid where there is no floor"
+printf '%s\n' "$da_step" | grep -F '`1`' | grep -F 'on a floor' >/dev/null || miss "seams: step 6 of /repo-setup:new says the ledgers are laid where there is no floor"
 # /repo-setup:new calls the plugin for every repository with screens, not only the design layer
 for word in 'has screens' '`next`' '`svelte`' '`react-vite`'; do
   case "$da_step" in *"$word"*) ;; *) miss "seams: step 6 of /repo-setup:new does not call the plugin for every repository with screens: $word" ;; esac
