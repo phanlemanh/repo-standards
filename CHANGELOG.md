@@ -14,6 +14,32 @@ What breaks on upgrade:
 
 - **Nothing.** The keys move within the template; a policy that already has them keeps them where
   they are.
+### The seam with design-assembly read again at 0.110.0
+
+The three fixtures in `tests/fixtures/design-assembly/` were read at 0.59.0 (Makefile strings and the
+`adopt --starter` call) and 0.85.0 (the domain model). They are now read at 0.110.0 (commit
+`d7fc6d5`), and `docs/seam-contracts.md`, sections 6 to 9, says the same. Nothing the setup generates
+changes.
+
+- `host-strings.json`: two new reads, `check-script` and `script-runs-check`, and a new
+  `script_writes`. They hold only where a repository has no Makefile that includes `mk/*.mk`; the
+  setup always lays one, so the plugin takes the make route. Test 51g answers both and goes red if a
+  floored repository stops including `mk/*.mk`.
+- `seam.json`: the seven birth ledgers, the tool stamp and the exit codes of `adopt --starter` are
+  unchanged. `adopt --starter` also writes `.claude/rules/design-assembly.md` (an earlier reading
+  missed it); the setup writes none of it (51g). New block `init_starter`: the plugin now asks a setup
+  tool to call `init.mjs --starter`, which puts the question `repo-declares` to the owner and writes
+  the plugin's entry in `.claude/settings.json` only after the answer. The setup still calls
+  `adopt --starter` and writes that entry itself; who should write it is left open, for the owner.
+- `model-keys.json`: the plugin now reads `states` on actions and entities (all of the earlier
+  offers except `states.moves.by`), `input` and `inputs` on actions (`structure-first`), and
+  `properties.<property>.type`. A new word, `refused`, marks three forms it reads that the model check
+  here calls red: a `lifecycle` cell written as an action name or as `later`/`never`,
+  `lifecycle.attach` and `lifecycle.command`. Test 51l checks each is red.
+
+What breaks on upgrade:
+
+- **Nothing in a generated repository.** Only this repository's tests and seam page change.
 
 ### High is the rules of the game, and a weakened CI is found by the machine
 
