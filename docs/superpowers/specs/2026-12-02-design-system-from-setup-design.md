@@ -155,6 +155,23 @@ trừ điểm kho mà cổng không áp vào được.
   của `/repo-setup:new`; lối `nothing` nói một dòng. Lý do: ba quyết định của chủ kho không gồm thêm
   một chỗ dừng; lời mời một lần đã có tiền lệ được duyệt (đề bài 0013 bên plugin, câu 2).
 
+Lượt soi lại (cùng ngày) chỉnh cách thứ nhất, theo phán quyết của phiên điều phối dựa trên lời chủ kho:
+chỉ hai phép `design_assembly_gate` và `design_assembly_declared` được gác; `design_actions` vẫn hỏi mọi kho
+có màn, vì bảng thao tác không dựa vào sàn của plugin. Khi hai phép được gác, `doctor` in một dòng không
+tính điểm: «kho có màn hình mà design-assembly chưa có lối», để việc không chấm không im lặng. `doctor`
+dò stylesheet đúng như plugin dò, không thêm chỗ nào. Kho đã gắn với plugin (dấu bản, stylesheet nêu
+trong `design/theme.json` hay `components.json`, lớp `design`) luôn bị chấm; bài 51m ghim từng điều.
+
+### Giới hạn đã biết
+
+- **Next.js nguyên bản nằm ngoài lối của plugin hôm nay.** Kho Next.js có stylesheet ở `app/globals.css`
+  hay `src/app/globals.css` và không có `components.json` thì plugin không tìm thấy sàn; lời chủ kho «mọi
+  kho có màn» chưa tới loại kho ấy. Cùng lý do: một kho chưa gắn với plugin đổi tên `src/index.css` thì
+  thoát diện chấm. Sửa ở plugin (mục 5), không ở đây.
+- **Lối script trong `package.json`** (kho không Makefile): `doctor` chỉ thấy script của plugin có mặt,
+  không thấy CI có chạy nó. Chưa sửa.
+
+## 5. Đề nghị gửi design-assembly (không sửa ở đây)
 
 - `init`: khi chủ kho từ chối `repo-declares` mà tệp đã có mục khai plugin do bên khác ghi, nói ra điều
   ấy, như nó đã nói với mục «nói khác». Hôm nay mục trùng thì im lặng.
@@ -165,6 +182,10 @@ trừ điểm kho mà cổng không áp vào được.
   phải dặn điều ấy.
 - Một cách đọc máy được cho «plugin có sàn để xây ở kho này không» (hôm nay `doctor` chép luật của
   `missingFloor` và `findStylesheet`).
+- Lối cho Next.js nguyên bản: `findStylesheet` chỉ dò stylesheet `design/theme.json` nêu,
+  `components.json` nêu, hay `src/index.css`; kho Next.js có `app/globals.css` hay `src/app/globals.css`
+  mà không có `components.json` thì không có lối. Repo Standards dò đúng như plugin; plugin mở lối thì
+  `doctor` theo được ngay.
 
 ## 6. Câu chủ kho quyết trước tiên
 
