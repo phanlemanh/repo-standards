@@ -84,10 +84,14 @@ A layer with only one sensible answer gets one line, no question. Keep the bluep
    If the `design` capability is on, translate the text in `src/lib/labels.ts`, `src/example/` and
    `design/behaviors.md` into `docs_language`. When you write the domain, record the synonyms to
    avoid in `design/terms.json`.
-4. If the `design` capability is on, lay the design ledgers through the design-assembly plugin: it
-   writes them, this setup only calls it. On exit `0` or `1` the repository then has every ledger
-   it has from birth, and the verification below runs that plugin's gate too. It comes here because the components
-   and browser checks the plugin reads arrive with the install commands.
+4. If the repository has screens, call the design-assembly plugin: it writes the design ledgers,
+   this setup only calls it. A repository has screens when the `design` capability is on, the stack
+   is `react-vite`, or its `package.json` declares `react`, `next`, `vue` or `svelte`; `doctor` reads
+   it the same way. With the `design` capability, on exit `0` or `1` the repository then has every
+   ledger it has from birth, and the verification below runs that plugin's gate too. Without it the
+   plugin says the repository has no design floor yet and lays nothing; its question `repo-declares`
+   still waits, and `doctor` later names the gate that is missing. It comes here because the
+   components and browser checks the plugin reads arrive with the install commands.
    - When the plugin is available in this session (its `/design-assembly:` skills are listed), run
      its init skill, `/design-assembly:init`, on this repository in its form for no one there,
      `--starter` (its script `init.mjs --target <repo> --starter`): the call the plugin asks of a

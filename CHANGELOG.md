@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Every repository with screens calls design-assembly's init, new or adopted
+
+The owner answered question (a) of `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`
+on 2026-12-02: design-assembly's part goes to every repository with screens, whatever its stack.
+
+- `/repo-setup:new`, step 6: calls `/design-assembly:init --starter` for every repository with screens
+  (the `design` layer, `react-vite`, or `react`, `next`, `vue` or `svelte` in `package.json`), not only
+  the `design` layer. Without the design floor the plugin lays nothing and says so; its question
+  `repo-declares` still waits.
+- `/repo-setup:adopt`, step 4c: calls `/design-assembly:init` (a person is there, no `--starter`), then
+  the route it names: its adopt without `--starter`, which audits first, or its upgrade.
+
+What breaks on upgrade:
+
+- **Nothing in a generated repository**: only the two skills change.
+
 ### design-assembly declares itself: the setup calls its init and no longer writes its entry
 
 The owner answered on 2026-12-02: only design-assembly declares itself for the team ("Chỉ

@@ -457,11 +457,19 @@ done
 for flag in $(da_fx '" ".join(d["adopt_starter"]["flags_that_speak_for_a_person"])'); do
   case "$da_step" in *"$flag"*) miss "seams: step 6 of /repo-setup:new passes $flag, which speaks for a person" ;; esac
 done
-# An existing repository: the plugin's audit, then its adopt without --starter; doctor points at upgrade.
+# An existing repository with screens: the plugin's init (a person is there: no --starter), then
+# the route it names, its adopt without --starter usually; doctor points at upgrade.
 da_ad=$(cat "$da_sk/adopt/SKILL.md")
-da_a1=$(printf '%s\n' "$da_ad" | grep -nF '/design-assembly:audit' | head -1 | cut -d: -f1 || true)
+da_a1=$(printf '%s\n' "$da_ad" | grep -nF '/design-assembly:init' | head -1 | cut -d: -f1 || true)
 da_a2=$(printf '%s\n' "$da_ad" | grep -nF '/design-assembly:adopt' | head -1 | cut -d: -f1 || true)
-{ [ -n "$da_a1" ] && [ -n "$da_a2" ] && [ "$da_a1" -lt "$da_a2" ]; } || miss "seams: /repo-setup:adopt does not run design-assembly's audit, then its adopt"
+{ [ -n "$da_a1" ] && [ -n "$da_a2" ] && [ "$da_a1" -lt "$da_a2" ]; } || miss "seams: /repo-setup:adopt does not run design-assembly's init, then its adopt"
+for word in repo-declares 'never answer it yourself' '`next`' '`svelte`'; do
+  case "$da_ad" in *"$word"*) ;; *) miss "seams: step 4c of /repo-setup:adopt lacks: $word" ;; esac
+done
+# /repo-setup:new calls the plugin for every repository with screens, not only the design layer
+for word in 'has screens' '`next`' '`svelte`' '`react-vite`'; do
+  case "$da_step" in *"$word"*) ;; *) miss "seams: step 6 of /repo-setup:new does not call the plugin for every repository with screens: $word" ;; esac
+done
 case "$da_ad" in *'without `--starter`'*) ;; *) miss "seams: /repo-setup:adopt does not say an existing repository adopts without --starter" ;; esac
 for word in /design-assembly:upgrade --design-assembly-version 'claude plugin list --json' projectPath 'pass nothing'; do
   grep -qF -- "$word" "$da_sk/doctor/SKILL.md" || miss "seams: /repo-setup:doctor lacks: $word"

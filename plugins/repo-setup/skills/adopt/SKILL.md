@@ -69,16 +69,25 @@ Use the layers in `../new/references/layers/` for anything the user wants to dec
 record them in `setup-blueprint.yaml`. The `ai` layer is always `manual` here: do not add the `ai`
 capability, because it would add sample code. Guide the user through adding what they need.
 
-## 4c. Design ledgers (a web front end)
+## 4c. Design ledgers (a repository with screens)
 
-The design-assembly plugin writes a repository's design ledgers; this setup only calls it. When the
-repository has a web front end and the plugin is available in this session (its
-`/design-assembly:` skills are listed), once the Makefile of step 4 reads `mk/*.mk`:
+The design-assembly plugin writes a repository's design ledgers and its own entry in
+`.claude/settings.json`; this setup only calls it. A repository has screens when its `package.json`
+declares `react`, `next`, `vue` or `svelte`, or it already has the plugin's tool stamp
+(`design/tool-stamp.json`), whatever its stack. When it has screens and the plugin is available in
+this session (its `/design-assembly:` skills are listed), once the Makefile of step 4 reads
+`mk/*.mk`:
 
-1. Run its audit, `/design-assembly:audit`.
-2. Then its adopt, `/design-assembly:adopt`, without `--starter`: an existing repository keeps its
-   own values. What only a person can decide stays on the plugin's waiting list: never answer it
-   yourself, pass no flag on your own judgment, and go on.
+1. Run its init, `/design-assembly:init`, without `--starter`: a person is here. It detects what the
+   repository has, shows one draft and puts its question `repo-declares` on the plugin's waiting
+   list; the plugin writes that entry of the settings once the owner answered, never this setup.
+2. Then the route it names, from that skill's own first step. For an existing repository that is
+   usually its adopt, `/design-assembly:adopt`, without `--starter`, which runs its audit,
+   `/design-assembly:audit`, first: an existing repository keeps its own values. A repository that
+   already runs the plugin's tool is sent to `/design-assembly:upgrade`.
+
+What only a person can decide stays on the plugin's waiting list: never answer it yourself, pass no
+flag on your own judgment, and go on.
 
 When the plugin is not available, say in one line what is missing and how to get it
 (`/plugin marketplace add phanlemanh/design-assembly`, then
