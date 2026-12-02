@@ -137,12 +137,34 @@ do gấp nhất: kho không `react-vite` nhận cổng, phần khai và phép ch
    nó chỉ. Sau lát 3.
 5. **(c), chuyển sàn.** Gác; mở lại theo điều kiện ở câu (c).
 
-## 5. Đề nghị gửi design-assembly (không sửa ở đây)
+## 4a. Hai cách xử đã chọn sau lượt soi độc lập (2026-12-02)
+
+Lượt soi PR 121 và 122 nêu hai chỗ mà lối khuyến nghị ở câu (a) có thể thêm chỗ người xuất hiện hoặc
+trừ điểm oan. Mỗi chỗ có hai cách xử; cả hai lần đều chọn cách không thêm chỗ người xuất hiện và không
+trừ điểm kho mà cổng không áp vào được.
+
+- **Kho có màn mà plugin không có sàn để xây** (React Native, bộ dựng thư, kho React trần không có
+  stylesheet). Cách bỏ: vẫn hỏi ba phép và để chúng trượt. Cách chọn: để riêng là «không áp dụng». Lý
+  do: `init` của plugin trả lối `nothing` và không đặt gì ở kho ấy (`status.mjs`, `missingFloor`), nên
+  dòng sửa là ngõ cụt; trừ 3 + 1 + 2 điểm cho một việc không ai làm được là trừ oan. Máy đọc «có sàn»
+  đúng như plugin: stylesheet `design/theme.json` nêu, `components.json` nêu, hay `src/index.css`; hoặc
+  đã có dấu bản. Kho không Makefile: cổng là script của plugin trong `package.json`, không trượt thẳng.
+- **Bước 4c của `adopt` theo lối plugin chỉ.** Cách bỏ: đi tiếp vào mọi lối, kể cả bộ hướng dẫn `new`
+  (hỏi người từng tầng) và `upgrade` (cho xem trước rồi mới ghi). Cách chọn: chỉ chạy `adopt` của plugin
+  như trước loạt này; `new` và `upgrade` được mời một lần trong báo cáo, ngay hay để sau, giống chặng 8
+  của `/repo-setup:new`; lối `nothing` nói một dòng. Lý do: ba quyết định của chủ kho không gồm thêm
+  một chỗ dừng; lời mời một lần đã có tiền lệ được duyệt (đề bài 0013 bên plugin, câu 2).
+
 
 - `init`: khi chủ kho từ chối `repo-declares` mà tệp đã có mục khai plugin do bên khác ghi, nói ra điều
   ấy, như nó đã nói với mục «nói khác». Hôm nay mục trùng thì im lặng.
 - Một lối đọc máy được cho danh sách sổ lúc ra đời đang có hay thiếu, tính cả sổ vẽ ra và sổ theo mảnh
   (ví dụ `status --json`), để `doctor` của kho này đọc thay vì chép luật của hợp đồng.
+- `repo-declares`: lời trả lời trên `decide` chỉ thành dòng sổ và mục khai khi `init` chạy lại. Hoặc
+  `decide` ghi luôn, hoặc dòng `next:` của `decide` nói chạy lại `init`; hôm nay `doctor` của kho này
+  phải dặn điều ấy.
+- Một cách đọc máy được cho «plugin có sàn để xây ở kho này không» (hôm nay `doctor` chép luật của
+  `missingFloor` và `findStylesheet`).
 
 ## 6. Câu chủ kho quyết trước tiên
 
