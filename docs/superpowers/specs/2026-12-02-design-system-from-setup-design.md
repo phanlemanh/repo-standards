@@ -1,0 +1,149 @@
+# Hệ thiết kế có từ lúc dựng, ở mọi kho có màn hình
+
+Ngày 2026-12-02. Trạng thái: đề xuất, chờ chủ kho. Chưa dòng mã nào đổi theo trang này.
+
+## 1. Ý định
+
+Lời chủ kho, ngày 2026-11-21: «Ý định của tôi là thay vì mỗi repo phải từ đặt một quy định thì nó nên
+được setup từ lúc bắt đầu?». Ngày 2026-12-02 chủ kho hỏi Repo Standards có những setup nào để chuẩn
+hoá hệ thiết kế đi kèm design-assembly, rồi bảo làm các phần còn thiếu.
+
+Hôm nay một kho chỉ nhận đủ phần thiết kế khi nó dựng mới bằng preset `react-vite` với lớp `design`.
+Kho sản phẩm đang thử thật, onehub-inventory, không thuộc trường hợp ấy, nên đã tự đặt luật thiết kế của
+mình: đúng điều chủ kho muốn tránh.
+
+Xong là: một kho có màn hình, dựng mới hay vào bằng `adopt`, ở stack nào plugin đọc được, có cổng
+thiết kế của design-assembly trong `make check`, có plugin được khai cho cả đội, và `doctor` chấm được
+cả hai, mà không thêm chỗ nào người phải dừng.
+
+## 2. Đứng ở đâu hôm nay
+
+Đọc trên nhánh chính của ba kho ngày 2026-12-02: kho này `3a679f2` (0.11.1.dev0), design-assembly
+`d7fc6d5` (plugin 0.110.0), onehub-inventory `6d641be3`.
+
+Năm phần setup dựng cho design-assembly ([hợp đồng mối nối](../../seam-contracts.md), mục 1, 2, 6 đến 9):
+
+| Phần | Kho nhận | Ghi chú |
+| --- | --- | --- |
+| Sàn thiết kế `capabilities/design` | Chỉ preset `react-vite` (`stacks = ["react-vite"]`; `blueprint.py`, `DESIGN_STACKS`) | Sàn là mã Vite: `vite.config.ts`, `index.html`, `src/main.tsx` |
+| Mô hình nghiệp vụ plugin đọc | Kho có lớp `ai` bậc `agent`, hay lớp `design` | Mục 9 |
+| Chỗ cắm cổng (`-include mk/*.mk`, bốn danh sách, `affected.mjs`) | Mọi preset | Mục 1, 2, 8 |
+| Lời gọi plugin lúc dựng, khai plugin trong `.claude/settings.json` | `new`: chỉ khi lớp `design` bật. `adopt`: gọi `audit` rồi `adopt` khi kho có giao diện web, nhưng không khai plugin | Mục 6 |
+| `doctor`: năm phép `design_*` và khối `design_ledgers` | Bốn phép cần lớp `design`; `design_present` chỉ áp vào `react-vite` và bỏ qua kho `adopt` (`skip_if_adopt`); khối `design_ledgers` chạy ở kho có lớp `design` hay có dấu bản công cụ | Mục 7 |
+
+Ba chỗ thiếu mà phiên điều phối nêu, soát lại:
+
+- **A. Mẫu đối chiếu cũ: đúng, đã sửa ở lát 1.** Mẫu đọc ở plugin 0.59.0 và 0.85.0; nay đọc lại ở
+  0.110.0. Mối nối không gãy, nhưng có bốn điều mới: lối cổng bằng script `package.json` cho kho không có
+  Makefile (không áp vào kho setup dựng); `adopt --starter` còn ghi `.claude/rules/design-assembly.md`;
+  plugin đọc thêm `states`, `input`, `inputs`, `properties.<property>.type` và ba dạng `lifecycle` mà
+  phép kiểm ở đây từ chối; và plugin nay xin công cụ dựng kho gọi `init --starter` (điểm C).
+- **B. Kho không `react-vite` hay vào bằng `adopt` thiếu phần (1), (4), (5): đúng phần lớn, sai một
+  chỗ.** Kỹ năng `adopt` có gọi `audit` rồi `adopt` của plugin (bước 4c); cái thiếu là sàn, phần khai
+  plugin và phép chấm của `doctor`. Inventory: `.repo-setup.json` ghi preset `ts-node`, `adopt: false`,
+  lớp `["ai"]`. Không preset nào của setup là Next.js: kho Next.js chỉ có thể dựng bằng `ts-node`.
+- **C. Hai bên cùng ghi phần khai plugin: đúng.** Setup ghi `design-assembly@design-assembly` và chợ
+  `design-assembly` từ `phanlemanh/design-assembly` vào mọi kho có lớp `design`, không hỏi ai.
+  Kỹ năng `init` của plugin (từ 0.82.0) ghi đúng mục ấy, nhưng chỉ sau khi chủ kho trả lời câu
+  `repo-declares` trên hàng chờ; mục đã có thì giữ nguyên từng byte. Hệ quả: ở kho setup dựng, chủ kho
+  từ chối thì mục vẫn còn. Lời từ chối không có tác dụng.
+
+Ba chỗ thiếu mới:
+
+- **D. Lời gọi lúc dựng đã cũ.** Kỹ năng `init` của plugin viết: một công cụ dựng kho gọi
+  `init.mjs --target <repo> --starter` ngay sau khi đặt sàn. Lời gọi ấy chạy `adopt.mjs --starter`, bước
+  «plugs», và đặt câu `repo-declares` lên hàng chờ. Kỹ năng `new` của kho này vẫn gọi `adopt --starter`.
+- **E. `doctor` báo thiếu sổ mà kho có.** Chạy `doctor.py` của kho này trên bản chép sạch của Inventory
+  (một `git archive`, ngoài kho thật): `design_ledgers.missing` nêu năm sổ. Hai trong năm,
+  `design/component-registry.json` và `design/screens.yaml`, là tệp vẽ ra: Inventory giữ chúng ngoài git
+  (`.gitignore` dòng 48, 49), và giữ sổ màn theo mảnh ở `design/screens/*.yaml` (11 tệp), dạng hợp đồng
+  của plugin cho phép. Ba sổ còn lại thiếu thật: `column-types.json`, `states.json`, `screen-sizes.json`.
+- **F. Năm phép `design_*` không nhìn cổng của plugin.** Chúng chấm sàn của setup
+  (`tools/design_guards.mjs`). Inventory chạy cổng của plugin trong CI (`mk/design-assembly.mk` nối
+  `CHECK_TARGETS`, dấu bản `0.109.0`, 64 tệp trong `tools/design-assembly/`), nhưng không phép nào của
+  `doctor` chấm việc ấy. Điểm `doctor` là 96; một cổng thiết kế bị gỡ khỏi `make check` không làm điểm
+  đổi.
+
+## 3. Ba câu hỏi
+
+### (a) Kho có màn hình không phải `react-vite`, và kho vào bằng `adopt`, nhận gì và bằng cách nào
+
+| Lối | Cái giá |
+| --- | --- |
+| 1. Thêm preset Next.js với sàn riêng | Một sàn thứ hai để giữ; trang ranh giới ba kho nói «không xây thêm lên phần này» vì sàn sẽ chuyển sang plugin. Không giúp kho vào bằng `adopt` |
+| 2. Tách lớp `design` làm hai: phần theo plugin (lời gọi, khai plugin, phép chấm của `doctor` đọc cổng của plugin) áp vào mọi kho có màn hình; sàn ở lại `react-vite` | Phải định nghĩa «kho có màn hình» bằng máy; thêm hai, ba phép chấm vào `doctor` |
+| 3. Không làm gì, để mỗi kho tự đặt như Inventory | Đúng điều chủ kho muốn tránh |
+
+**Khuyến nghị: lối 2.** Căn cứ đo được: plugin đã chạy trên Next.js mà không cần sàn của setup.
+Inventory có cổng plugin trong `make check`, dấu bản và `tools/design-assembly/adapters/nextjs.mjs`.
+Thứ Inventory thiếu là thứ setup có thể cho không cần sàn: phần khai plugin (trống trong
+`.claude/settings.json`) và phép chấm của `doctor` (không phép `design_*` nào áp vào).
+
+Cụ thể:
+
+- **Kho có màn hình** là kho mà `package.json` khai `react`, `next`, `vue` hay `svelte`, hoặc kho đã có
+  dấu bản công cụ `design/tool-stamp.json`. Máy đọc được, không hỏi ai.
+- **Lời gọi lúc dựng:** `new` gọi lời gọi của plugin cho mọi kho có màn hình, không chỉ kho có lớp
+  `design` (theo câu b, là `init --starter`). `adopt` giữ bước 4c, và thêm phần khai plugin theo câu b.
+- **`doctor`:** hai phép mới, có tính điểm, áp vào mọi kho có màn hình, kể cả kho vào bằng `adopt`:
+  `design_assembly_gate` (`make -n check-quick` chạy `tools/design-assembly/check.mjs`) và
+  `design_assembly_declared` (`.claude/settings.json` khai plugin). `design_actions` áp vào kho có màn
+  hình thay vì chỉ kho có lớp `design`. `design_present` giữ như cũ cho `react-vite`. Không phép nào
+  dừng ai: kho thiếu thì điểm thấp hơn và `doctor` chỉ lệnh sửa.
+
+### (b) Ai ghi phần khai plugin trong `.claude/settings.json`
+
+| Lối | Cái giá |
+| --- | --- |
+| 1. Setup, như hôm nay | Câu `repo-declares` của plugin mất tác dụng ở kho setup dựng. Kho không có lớp `design` (Inventory) không bao giờ được khai. Hai bên cùng ghi một mục, trái «mỗi sổ một người ghi» |
+| 2. Chỉ kỹ năng `init` của plugin; setup gọi `init --starter` thay cho `adopt --starter` | Kho mới chưa khai plugin cho tới khi chủ kho trả lời `repo-declares`: người mở bản sao trước lúc đó không được mời cài. Phải giữ mục cũ ở kho đã dựng khi nâng bản (xem dưới) |
+| 3. Cả hai, setup ghi trước, `init` chỉ ghi thêm | Đúng là hôm nay; giữ nguyên chỗ thiếu C |
+
+**Khuyến nghị: lối 2.** Căn cứ: một đường đi cho mọi kho. Lối 1 không bao giờ tới được Inventory (cần
+lớp `design`, mà lớp ấy cần `react-vite`). Lối 2 tới được Inventory bằng đúng lệnh nó cần chạy hôm nay.
+`.claude/**` là luật chơi (`governance/autonomy.yaml` xếp `high`), nên câu khai gì cho cả đội là của chủ
+kho. Plugin đã đặt câu ấy lên hàng chờ, không dừng ai; setup đang trả lời thay. Lối 2 không thêm chỗ người
+xuất hiện: câu đã có, chỉ là từ nay lời trả lời có tác dụng.
+
+Điều phải giữ khi làm: lượt nâng bản không được gỡ mục của kho đã dựng. Mẫu `settings.json` thôi vẽ mục
+ấy ở kho mới; với kho đã có, gộp ba bên sẽ gỡ mục khỏi một `settings.json` chưa sửa tay. Lát làm câu này
+phải giữ mục ấy như của kho (một bài kiểm như 51i, chiều ngược lại).
+
+### (c) Đã tới lúc chuyển sàn thiết kế sang design-assembly chưa
+
+| Lối | Cái giá |
+| --- | --- |
+| 1. Chuyển ngay | Một đề bài và một kế hoạch chạm hai kho. Kỹ năng `new` của plugin hôm nay «xây trên sàn, không đặt sàn»; plugin phải học đặt sàn trước. Năm tệp sàn đang bị `doctor` giữ nguyên từng byte |
+| 2. Chưa; làm (a) và (b) trước, mở lại khi đủ điều kiện | Sàn còn chỉ cho `react-vite` thêm một thời gian |
+| 3. Chuyển một phần (luật lint, trang luật) | Hai bên cùng giữ một sàn: tệ hơn cả hai lối trên |
+
+**Khuyến nghị: lối 2.** Căn cứ: phía plugin ghi việc này `waits-on-owner` ngày 2026-12-01 (kế hoạch
+của nó, nhóm `floor-move`), mở lại khi chủ kho duyệt một kế hoạch chạm hai kho. Câu (a) lối 2 bỏ được lý
+do gấp nhất: kho không `react-vite` nhận cổng, phần khai và phép chấm mà không cần sàn. Mở lại khi: plugin
+đặt được sàn cho một stack thứ hai, hay Inventory (hay kho thứ hai) cho thấy một lỗi lọt mà sàn chặn được.
+
+## 4. Các lát kế, xếp theo thứ tự làm được độc lập
+
+1. **E, `doctor` nhận sổ vẽ ra và sổ theo mảnh.** Không chờ quyết định nào: sửa một báo động sai. Một sổ
+   có tên trong `DERIVED_FILES` của kho (danh sách `derived-untracked` đã đọc) không tính là thiếu, và
+   sổ màn có ở dạng mảnh `design/screens/` của hợp đồng plugin thì cũng vậy. Bài kiểm: bản chép kiểu Inventory chỉ còn báo ba sổ thiếu thật.
+2. **(a), phép chấm cổng của plugin.** `design_assembly_gate`, `design_actions` mở rộng, định nghĩa «kho
+   có màn hình». Không phụ thuộc (b). Cần lời chủ kho cho (a).
+3. **(b), một bên ghi phần khai.** `new` gọi `init --starter`; mẫu thôi vẽ mục ở kho mới; nâng bản giữ mục
+   cũ; `design_assembly_declared` trong `doctor`; sửa 51h, 51i, 51j và mục 6 của trang hợp đồng. Cần lời
+   chủ kho cho (b).
+4. **(a) và (b) cho `adopt`.** Bước 4c gọi `/design-assembly:init` (có người, không `--starter`) rồi lối
+   nó chỉ. Sau lát 3.
+5. **(c), chuyển sàn.** Gác; mở lại theo điều kiện ở câu (c).
+
+## 5. Đề nghị gửi design-assembly (không sửa ở đây)
+
+- `init`: khi chủ kho từ chối `repo-declares` mà tệp đã có mục khai plugin do bên khác ghi, nói ra điều
+  ấy, như nó đã nói với mục «nói khác». Hôm nay mục trùng thì im lặng.
+- Một lối đọc máy được cho danh sách sổ lúc ra đời đang có hay thiếu, tính cả sổ vẽ ra và sổ theo mảnh
+  (ví dụ `status --json`), để `doctor` của kho này đọc thay vì chép luật của hợp đồng.
+
+## 6. Câu chủ kho quyết trước tiên
+
+(b): để kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin, setup chỉ gọi nó. Hai
+câu kia đi theo khuyến nghị nếu chủ kho không nói khác; lát 1 ở mục 4 không chờ câu nào.
