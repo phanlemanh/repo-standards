@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### A proof that a repository holds a decision its own way stays inside the repository
+
+The path of a `tool:`, `test:` or `e2e:` check is resolved before it is compared: one that leaves
+the repository (`../x`, `/etc/hosts`), or reaches design-assembly's own tool through `./` or `..`,
+holds nothing. A test names the decision as a whole word (`nodecision:<id>` does not count), and
+`kind: Judgment` holds nothing whatever its case.
+
+`design_assembly_declared` tells apart a question not answered from one answered on the plugin's
+waiting list (`design/waiting/repo-declares.json`) where `/design-assembly:init` has not run again:
+it no longer sends the owner back to answer. Where the installed version of design-assembly was not
+given, the notice says the tool stamp cannot be compared.
+
+What breaks on upgrade:
+
+- **Nothing.** The notice is not scored.
+### doctor reads a high list that covers the gate workflow with a pattern
+
+The `doctor` check of the policy wanted `.github/**` or `.github/workflows/autonomy-gate.yml` written
+in the `high` list. A list with `.github/workflows/**`, which covers that workflow, failed it
+(measured on onehub-inventory), and the fix line told to add two files the repository had. Now
+`.github/workflows/**` and `.github/workflows/*.yml` count too, and the fix line says what to do with
+a policy that is there.
+
+What breaks on upgrade:
+
+- **Nothing.** A repository like that scores 3 points more.
+
 ### doctor does not call a ledger missing whose decision the repository holds its own way
 
 `design/states.json` holds design-assembly's decision `state-matrix` and `design/column-types.json`

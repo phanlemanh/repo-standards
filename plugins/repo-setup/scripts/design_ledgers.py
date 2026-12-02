@@ -111,7 +111,7 @@ def holds(root: Path, decision: str, kind: str, check: str) -> bool:
     """Whether a row holds its decision with a proof of the repository's own: a check in one of the
     plugin's forms, not the plugin's tool, whose file is there (and, for a test, names the
     decision). A judgment, a check in no form, and a file that is not there hold nothing."""
-    if kind == "judgment":
+    if kind.lower() == "judgment":
         return False
     form = CHECK_FORM.match(check)
     if not form:
@@ -119,14 +119,22 @@ def holds(root: Path, decision: str, kind: str, check: str) -> bool:
     prefix, target = form.groups()
     if prefix == "eslint":
         return True
-    if target.startswith(PLUGIN_TOOL) or not (root / target).is_file():
+    # The path as the repository resolves it: inside its root, and compared with the plugin's tool
+    # only once `./`, `..` and links are resolved.
+    base = root.resolve()
+    try:
+        place = (base / target).resolve()
+        inside = place.relative_to(base).as_posix()
+    except (OSError, ValueError):
+        return False
+    if inside.startswith(PLUGIN_TOOL) or not place.is_file():
         return False
     if prefix in ("test", "e2e"):
         try:
-            text = (root / target).read_text(encoding="utf-8")
+            text = place.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return False
-        return re.search(rf"decision:{re.escape(decision)}(?![\w-])", text) is not None
+        return re.search(rf"(?<![\w-])decision:{re.escape(decision)}(?![\w-])", text) is not None
     return True
 
 
@@ -191,6 +199,10 @@ def lines(found: dict) -> list[str]:
     if found["behind"]:
         out.append(f"tool stamp {found['stamp']} is behind the installed plugin "
                    f"{found['installed']}: {UPGRADE}")
+    if found["stamp"] and not found["installed"]:
+        out.append(f"tool stamp {found['stamp']}; the installed version of design-assembly was not "
+                   "given (--design-assembly-version, from `claude plugin list --json`), so "
+                   "whether the stamp is behind is not known")
     return out
 
 
@@ -314,6 +326,16 @@ def declared(root: Path) -> tuple[bool, str]:
         ledger = ""
     if re.search(rf"^\s*-?\s*id:\s*[\"']?{re.escape(DECLARES_ROW)}[\"']?\s*$", ledger, re.M):
         return True, ""
+    # The owner may have answered on the plugin's waiting list, and init not run again since: the
+    # answer is then in the question's file, and only that run writes the row and the entry.
+    question = _json(root / f"design/waiting/{DECLARES_ROW}.json")
+    answer = question.get("answer")
+    if isinstance(answer, str) and answer.strip():
+        when = question.get("on")
+        return False, (f"{DECLARES_ROW} was answered ({answer.strip()}"
+                       f"{', on ' + str(when) if when else ''}) but {INIT} has not run since, so "
+                       f"neither the row nor the entry is written: run {INIT} again; do not answer "
+                       "the question again")
     return False, (f"{PLUGIN_KEY} is not declared and {DECLARES_ROW} is not answered: run {INIT}, "
                    "answer it on /design-assembly:decide, then run it again: that run writes the "
                    "answer")
