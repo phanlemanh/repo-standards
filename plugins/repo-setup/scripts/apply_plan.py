@@ -249,9 +249,15 @@ def derive_vars(raw: dict[str, str]) -> dict[str, str]:
 
 
 # design-assembly writes a repository's design ledgers; this setup only calls it
-# (docs/three-repo-boundaries.md). Every clone of a repository with the design floor gets it.
+# (docs/three-repo-boundaries.md). Its entry in .claude/settings.json is written by its own `init`,
+# once the owner answered its question `repo-declares` (owner's answer of 2026-12-02,
+# docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md). The releases up to 0.11.x
+# wrote it here for every repository with the design floor; `design_assembly_entry` says which a
+# repository is: `plugin` from this release on, recorded on its first run; absent (read as
+# `setup`) in a repository set up before, which keeps the entry it has.
 DESIGN_ASSEMBLY_MARKETPLACE = "phanlemanh/design-assembly"
 DESIGN_ASSEMBLY_PLUGIN = "design-assembly@design-assembly"
+DESIGN_ASSEMBLY_ENTRY = "design_assembly_entry"
 
 
 # printWidth of the .prettierrc.json the Node presets write (presets/ts-node/starter).
@@ -320,8 +326,9 @@ def plugin_variables(variables: dict[str, str], caps: list[str]) -> dict[str, st
     `plugin_settings`, keeps the value the earlier releases rendered, so that an upgrade still
     finds the base of a settings.json those releases wrote and merges the new lines in
     (upgrade_base.py). For the same reason the form of `plugins_enabled` stays once released."""
+    setup_writes = variables.get(DESIGN_ASSEMBLY_ENTRY, "setup") == "setup"
     return {"plugins_enabled": plugin_settings(variables.get("marketplace", "").strip(),
-                                               "design" in caps, prettier=True)}
+                                               "design" in caps and setup_writes, prettier=True)}
 
 
 def render(text: str, variables: dict[str, str], where: str) -> str:

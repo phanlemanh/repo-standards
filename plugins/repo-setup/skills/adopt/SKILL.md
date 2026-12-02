@@ -69,16 +69,30 @@ Use the layers in `../new/references/layers/` for anything the user wants to dec
 record them in `setup-blueprint.yaml`. The `ai` layer is always `manual` here: do not add the `ai`
 capability, because it would add sample code. Guide the user through adding what they need.
 
-## 4c. Design ledgers (a web front end)
+## 4c. Design ledgers (a repository with screens)
 
-The design-assembly plugin writes a repository's design ledgers; this setup only calls it. When the
-repository has a web front end and the plugin is available in this session (its
-`/design-assembly:` skills are listed), once the Makefile of step 4 reads `mk/*.mk`:
+The design-assembly plugin writes a repository's design ledgers and its own entry in
+`.claude/settings.json`; this setup only calls it. A repository has screens when its `package.json`
+declares `react`, `next`, `vue` or `svelte`, or it already has the plugin's tool stamp
+(`design/tool-stamp.json`), whatever its stack. When it has screens and the plugin is available in
+this session (its `/design-assembly:` skills are listed), once the Makefile of step 4 reads
+`mk/*.mk`:
 
-1. Run its audit, `/design-assembly:audit`.
-2. Then its adopt, `/design-assembly:adopt`, without `--starter`: an existing repository keeps its
-   own values. What only a person can decide stays on the plugin's waiting list: never answer it
-   yourself, pass no flag on your own judgment, and go on.
+1. Run its init, `/design-assembly:init`, without `--starter`: a person is here. It detects what the
+   repository has, shows one draft and puts its question `repo-declares` on the plugin's waiting
+   list; the plugin writes that entry of the settings once the owner answered, never this setup.
+2. Then act on the route it names, and add no stop of your own:
+   - `adopt`: run its adopt, `/design-assembly:adopt`, without `--starter`, which runs its audit,
+     `/design-assembly:audit`, first: an existing repository keeps its own values, and what only a
+     person can decide goes on the plugin's waiting list.
+   - `new` or `upgrade`: do not start it here. The guide asks the person layer by layer, and the
+     upgrade shows its preview before it writes: both are the person's to start. Name it once in
+     the report of step 6, to run now or later.
+   - `nothing`: say in one line what the plugin printed (for one, that it has no design floor to
+     build on here), and go on.
+
+What only a person can decide stays on the plugin's waiting list: never answer it yourself, pass no
+flag on your own judgment, and go on.
 
 When the plugin is not available, say in one line what is missing and how to get it
 (`/plugin marketplace add phanlemanh/design-assembly`, then
@@ -117,6 +131,9 @@ follow-up.
 - `doctor.py` again: show the score before → after and what is left.
 - Offer one commit per logical step (config, CI, docs/agent guide, ontology+wiki) so the
   PR is easy to review.
+- When step 4c ended on design-assembly's route `new` or `upgrade`, offer it once, now or later:
+  `/design-assembly:new` (its guide, which asks the person layer by layer) or
+  `/design-assembly:upgrade` (its preview first). Either answer is fine; never answer its questions.
 - At level `team`, end with the work outside the repository: `python3 tools/outside.py status`,
   as in step 7 of `/repo-setup:new`. An existing repository often has settings, variables and keys
   already: add a row to `ops/outside.toml` for each one it uses, so `status` checks them.

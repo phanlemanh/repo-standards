@@ -101,6 +101,7 @@ from apply_plan import (  # noqa: E402, F401
     choices_from_manifest,
     CONDITION,
     derive_vars,
+    DESIGN_ASSEMBLY_ENTRY,
     layers_for,
     left_out_patterns,
     level_variables,
@@ -343,6 +344,13 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             ap.error(str(exc))
     raw_vars.setdefault("today", _dt.date.today().isoformat())
+    # Who writes design-assembly's entry in the settings (apply_plan.py): the plugin's own init, for
+    # a repository set up from this release on, and for one set up before that never had the design
+    # layer, so the setup never wrote the entry there. Only a repository whose record already had
+    # the layer keeps the entry the setup wrote. Recorded once; a later run reads it.
+    if DESIGN_ASSEMBLY_ENTRY not in raw_vars:
+        had_floor = "design" in (previous.get("capabilities") or [])
+        raw_vars[DESIGN_ASSEMBLY_ENTRY] = "setup" if had_floor else "plugin"
     try:
         variables = derive_vars(raw_vars)
     except ValueError as exc:

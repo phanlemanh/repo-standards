@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 # Read from design-assembly 0.110.0, unchanged since 0.59.0 (tests/fixtures/design-assembly/seam.json).
@@ -116,3 +117,128 @@ def lines(found: dict) -> list[str]:
         out.append(f"tool stamp {found['stamp']} is behind the installed plugin "
                    f"{found['installed']}: {UPGRADE}")
     return out
+
+
+# A repository with screens, read by the machine (owner's answer of 2026-12-02 to question (a) of
+# docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md): its package file declares
+# one of these frameworks, or design-assembly already wrote its tool into it. Any preset, set up
+# with `new` or `adopt`.
+SCREEN_PACKAGES = ("react", "next", "vue", "svelte")
+GATE_TOOL = "tools/design-assembly/check.mjs"
+# A repository with no Makefile that includes mk/*.mk: the plugin keeps its gate as a script of the
+# package file under one of these names, running exactly this command (host-strings.json,
+# check-script and script-runs-check; test 51m pins both against it).
+GATE_SCRIPTS = ("design:check", "design-assembly:check")
+GATE_COMMAND = "node tools/design-assembly/check.mjs"
+# Where the plugin finds the stylesheet it builds on (its status.mjs, missingFloor; styles.mjs,
+# findStylesheet): the one its tool data names, the one components.json names, else this one.
+DEFAULT_STYLESHEET = "src/index.css"
+THEME = "design/theme.json"  # the plugin's tool data
+PLUGIN_KEY = "design-assembly@design-assembly"
+DECLARES_ROW = "repo-declares"
+INIT = "/design-assembly:init"
+
+
+def has_screens(root: Path) -> bool:
+    """A repository with screens: the package file declares a screen framework, or the plugin's
+    tool stamp is there."""
+    if (root / TOOL_STAMP).is_file():
+        return True
+    try:
+        pkg = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(pkg, dict):
+        return False
+    names: set[str] = set()
+    for key in ("dependencies", "devDependencies"):
+        if isinstance(pkg.get(key), dict):
+            names |= set(pkg[key])
+    return any(name in names for name in SCREEN_PACKAGES)
+
+
+def _json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def plugin_floor(root: Path) -> str | None:
+    """None when design-assembly can work in the repository: it already wrote its tool there, or
+    there is a stylesheet it builds on. Otherwise why not: the plugin's init says the same and lays
+    nothing, so asking for its gate would be a dead end."""
+    if (root / TOOL_STAMP).is_file():
+        return None
+    named = _json(root / THEME).get("stylesheet")
+    tailwind = _json(root / "components.json").get("tailwind")
+    declared = tailwind.get("css") if isinstance(tailwind, dict) else None
+    for sheet in (named, declared, DEFAULT_STYLESHEET):
+        if isinstance(sheet, str) and sheet and (root / sheet).is_file():
+            return None
+    return ("a repository with screens that design-assembly has no route for yet: no stylesheet "
+            "it builds on (the one design/theme.json or components.json names, or src/index.css), "
+            "so its init lays nothing here")
+
+
+def _script_gate(root: Path) -> str | None:
+    """The package script that holds the plugin's gate, or None."""
+    scripts = _json(root / "package.json").get("scripts")
+    if not isinstance(scripts, dict):
+        return None
+    return next((name for name in GATE_SCRIPTS
+                 if isinstance(scripts.get(name), str) and scripts[name].strip() == GATE_COMMAND),
+                None)
+
+
+def _includes_mk(root: Path) -> bool:
+    try:
+        text = (root / "Makefile").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return re.search(r"^-?include mk/\*\.mk", text, re.M) is not None
+
+
+def gate_joined(root: Path) -> tuple[bool, str]:
+    """Whether the repository runs design-assembly's gate. With a Makefile that includes mk/*.mk:
+    `make check-quick`, the light tier CI runs on every push, runs it (a dry run of make: nothing
+    of the plugin runs). Without one the plugin keeps the gate as a script of the package file."""
+    if not _includes_mk(root):
+        script = _script_gate(root)
+        if script:
+            return True, ""
+        return False, ("no Makefile that includes mk/*.mk, and no package script "
+                       f"({' or '.join(GATE_SCRIPTS)}) runs {GATE_COMMAND}")
+    try:
+        proc = subprocess.run(["make", "-n", "check-quick"], cwd=root, capture_output=True,
+                              text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"make -n check-quick could not run: {exc}"
+    if GATE_TOOL in proc.stdout:
+        return True, ""
+    if proc.returncode != 0:
+        return False, "make -n check-quick failed: " + (proc.stderr.strip().splitlines() or ["?"])[-1]
+    return False, f"make check-quick does not run {GATE_TOOL}"
+
+
+def declared(root: Path) -> tuple[bool, str]:
+    """Whether the repository settled what it declares: .claude/settings.json enables the plugin,
+    or the owner answered the plugin's question repo-declares (a row of design/decisions.yaml,
+    which a refusal writes too). The setup never writes that entry; the plugin's init does."""
+    try:
+        settings = json.loads((root / ".claude/settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        settings = {}
+    enabled = settings.get("enabledPlugins") if isinstance(settings, dict) else None
+    if isinstance(enabled, dict) and enabled.get(PLUGIN_KEY) is True:
+        return True, ""
+    try:
+        ledger = (root / "design/decisions.yaml").read_text(encoding="utf-8")
+    except OSError:
+        ledger = ""
+    if re.search(rf"^\s*-?\s*id:\s*[\"']?{re.escape(DECLARES_ROW)}[\"']?\s*$", ledger, re.M):
+        return True, ""
+    return False, (f"{PLUGIN_KEY} is not declared and {DECLARES_ROW} is not answered: run {INIT}, "
+                   "answer it on /design-assembly:decide, then run it again: that run writes the "
+                   "answer")

@@ -2,6 +2,84 @@
 
 ## Unreleased
 
+### Every repository with screens calls design-assembly's init, new or adopted
+
+The owner answered question (a) of `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`
+on 2026-12-02: design-assembly's part goes to every repository with screens, whatever its stack.
+
+- `/repo-setup:new`, step 6: calls `/design-assembly:init --starter` for every repository with screens
+  (the `design` layer, `react-vite`, or `react`, `next`, `vue` or `svelte` in `package.json`), not only
+  the `design` layer. Without the design floor the plugin lays nothing and says so; its question
+  `repo-declares` still waits.
+- `/repo-setup:adopt`, step 4c: calls `/design-assembly:init` (a person is there, no `--starter`), then
+  acts on the route it names without adding a stop: `adopt` runs the plugin's adopt without
+  `--starter` (it audits first); `new` and `upgrade` are not started there but offered once in the
+  report, now or later, since each asks the person; `nothing` is said in one line.
+- `/repo-setup:new`, step 6: the exit codes `0` and `1` say the ledgers are laid only on a floor.
+
+What breaks on upgrade:
+
+- **Nothing in a generated repository**: only the two skills change.
+
+### design-assembly declares itself: the setup calls its init and no longer writes its entry
+
+The owner answered on 2026-12-02: only design-assembly declares itself for the team ("Chỉ
+design-assembly khai"). Its `init` skill writes its entry in `.claude/settings.json` once the owner
+answered its question `repo-declares`. Until now the setup wrote that entry in every repository with
+the `design` layer before anyone was asked, so refusing it had no effect.
+
+- `/repo-setup:new`, step 6: calls `/design-assembly:init` with `--starter` (the call the plugin asks
+  of a setup tool) instead of `/design-assembly:adopt --starter`. It lays the same birth ledgers and
+  puts `repo-declares` on the plugin's waiting list. Exit codes 0, 1 and 2 as the plugin's init says.
+- A repository set up from this release on gets nothing of design-assembly in `.claude/settings.json`
+  from the setup, and its `.repo-setup.json` records `design_assembly_entry: plugin`.
+- A repository set up before keeps the entry it has. Its first run of this release records who
+  writes it: `setup` where its record already had the `design` layer (the template still renders the
+  entry, so an upgrade neither removes nor conflicts on it), `plugin` otherwise, so a repository that
+  adds the layer later is not given the entry by the setup. An entry the plugin's init wrote is kept.
+
+What breaks on upgrade:
+
+- **Nothing in a repository set up before this release.** Its settings keep design-assembly's entry.
+- **A new repository with the `design` layer** does not offer the plugin to whoever clones it until
+  the owner answers `repo-declares` (`/design-assembly:decide`) and `/design-assembly:init` runs again.
+
+### doctor asks every repository with screens for design-assembly's gate
+
+The owner answered on 2026-12-02 (question (a) of
+`docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`): every repository with screens
+gets design-assembly's part, whatever its stack and however it was set up. A repository with screens is
+one whose `package.json` declares `react`, `next`, `vue` or `svelte`, or that has the plugin's tool
+stamp, or was set up on `react-vite` or with the `design` layer.
+
+- New check `design_assembly_gate` (weight 3): `make -n check-quick` runs
+  `tools/design-assembly/check.mjs`.
+- New check `design_assembly_declared` (weight 1): `.claude/settings.json` enables
+  `design-assembly@design-assembly`, or `design/decisions.yaml` has the row `repo-declares` (the owner
+  answered the plugin's question; a refusal counts).
+- `design_actions` applies to every repository with screens, not only the `design` layer.
+- The gate and declaration checks are set aside as not applicable where design-assembly has no route
+  yet (no stylesheet it finds: the one `design/theme.json` or `components.json` names, or
+  `src/index.css`; no tool stamp; no `design` layer): its init lays nothing there. doctor says so in
+  a line that is not scored (JSON key `design_assembly_no_route`). `design_actions` is asked all the
+  same. Known limit: a plain Next.js repository (`app/globals.css`, no `components.json`) is outside
+  the plugin's route today. A repository with no Makefile that includes
+  `mk/*.mk` passes the gate check with the plugin's package script (`design:check` or
+  `design-assembly:check` running `node tools/design-assembly/check.mjs`).
+- The fix lines say to run `/design-assembly:init` again after answering `repo-declares`, and never to
+  write the plugin's part by hand; `/repo-setup:doctor` leaves those two checks to the plugin.
+- doctor runs nothing of the plugin: a dry run of make, and a few files read.
+
+What breaks on upgrade:
+
+- **A repository with screens and a stylesheet that has no design-assembly gate, or never answered
+  `repo-declares`, scores lower.** The fix line names `/design-assembly:init`.
+- **Every repository with screens that has no `ontology/actions.yaml` now fails `design_actions`
+  (weight 2)**, with or without a stylesheet the plugin builds on; before, only the `design` layer
+  was asked. `/ontology-add` writes it. A bare `react-vite` repository fails it too.
+- A repository without screens scores as before. One with screens and no stylesheet the plugin
+  builds on loses only what `design_actions` takes: the gate and declaration checks are set aside.
+
 ### The two keys of the policy sit away from merge_method, so an upgrade merges
 
 `auto_merge` and `review` came right under `merge_method` in `governance/autonomy.yaml`. A

@@ -477,6 +477,13 @@ def run_check(
             res["detail"] = summarise(problems)
             res["evidence"] = problems[:10]
         return res
+    if ctype == "design":
+        probe = {"gate": design_ledgers.gate_joined, "declared": design_ledgers.declared}
+        ok, detail = probe[str(check.get("probe"))](repo.root)
+        res["status"] = "pass" if ok else "fail"
+        if detail:
+            res["detail"] = detail
+        return res
     if ctype == "not_committed":
         if not repo.is_git():
             res["status"] = "skipped"
@@ -541,6 +548,9 @@ def main(argv: list[str] | None = None) -> int:
     preset, preset_source = repo_kind(root, setup, args.preset)
     chain = preset_chain(preset)
     repo = Repo(root)
+    # A repository with screens: its files say so, or it was set up on the stack with a screen, or
+    # with the design floor (before the install commands, its package file names no framework yet).
+    screens = design_ledgers.has_screens(root) or "design" in caps or "react-vite" in chain
 
     def applies(c: dict) -> bool:
         if c.get("level", "starter") not in allowed:
@@ -551,15 +561,21 @@ def main(argv: list[str] | None = None) -> int:
             return False
         if "presets" in c and not chain & set(c["presets"]):
             return False
+        if c.get("screens") and not screens:
+            return False
         if any(setup_vars.get(k) != v for k, v in (c.get("vars") or {}).items()):
             return False
         return not ("deploy" in c and deploy not in c["deploy"])
 
     checks, set_aside = [], []
+    no_route = (design_ledgers.plugin_floor(root)
+                if screens and "design" not in caps else None)
     for c in checklist.get("check", []):
         if not applies(c):
             continue
         reason = not_applicable(repo, c, chain)
+        if reason is None and c.get("design_floor") and "design" not in caps:
+            reason = design_ledgers.plugin_floor(root)
         if reason is None:
             checks.append(c)
         else:
@@ -600,6 +616,9 @@ def main(argv: list[str] | None = None) -> int:
         "skipped": [r for r in results if r["status"] == "skipped"],
         # Checks that do not fit this kind of repository: listed with the reason, never scored.
         "not_applicable": set_aside,
+        # A repository with screens that design-assembly has no route for yet: its checks are set
+        # aside, and this says so, so that not being scored is never silent.
+        "design_assembly_no_route": no_route,
         **blueprint_report(root, setup),
         # Ledgers still kept as one file: a notice with the command to split them, never scored.
         "ledgers_split": ledgers_split_report(root),
@@ -662,6 +681,9 @@ def main(argv: list[str] | None = None) -> int:
             print("\nDesign ledgers, written by design-assembly (not scored):")
             for line in design:
                 print(f"  - {line}")
+        if no_route:
+            print("\ndesign-assembly (not scored): " + no_route
+                  + ". Its checks are set aside; nothing here holds the design system.")
         if set_aside:
             print(f"\nNot applicable to a {preset} repository (not scored):")
             for item in set_aside:

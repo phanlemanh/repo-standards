@@ -66,9 +66,18 @@
     "script": "init.mjs --target <repo> --starter",
     "plugin says": "a tool that sets repositories up calls this right after it laid the floor (skills/init/SKILL.md, With no one there); it runs adopt.mjs --starter as well, then the plugs step, and asks nothing",
     "exit": {
-      "0": "nothing waits",
-      "1": "something waits on a person: the question repo-declares, a question of the plugs, or the route to run",
-      "2": "a wrong call, or a file it would merge into that cannot be read; nothing is written"
+      "0": {
+        "means": "nothing waits",
+        "the setup says": "done"
+      },
+      "1": {
+        "means": "something waits on a person: the question repo-declares, a question of the plugs, or the route to run",
+        "the setup says": "not a failure"
+      },
+      "2": {
+        "means": "a wrong call, or a file it would merge into that cannot be read",
+        "the setup says": "one line"
+      }
     },
     "writes_after_the_owner_answers": [
       ".claude/settings.json",
@@ -82,6 +91,6 @@
       }
     },
     "merge": "an entry already in the file is kept byte for byte; one that says something else is reported as kept, never written over or taken out",
-    "the setup says": "not decided here: the setup still calls adopt --starter and writes the same entry itself (docs/seam-contracts.md, section 6, open questions)"
+    "the setup says": "the setup calls this from /repo-setup:new on a repository it gave the design floor, and never writes the plugin's entry in .claude/settings.json: the plugin's init is its one writer (owner's answer of 2026-12-02). A repository set up before keeps the entry the setup wrote (design_assembly_entry absent from its record)"
   }
 }

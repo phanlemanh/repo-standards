@@ -113,9 +113,14 @@ Khung khác xếp bằng phép thử ở trên.
   sổ lúc ra đời qua `/design-assembly:adopt --starter` khi lớp `design` bật, rồi mời đi tiếp
   (`/design-assembly:adopt` khi kho dựng với màu thương hiệu, `/design-assembly:new` ở các kho khác);
   `adopt` gọi `audit` rồi `adopt` của plugin ở kho đã có; `doctor` nêu sổ lúc ra
-  đời thiếu và dấu bản công cụ tụt; `.claude/settings.json` của kho có lớp `design` bật plugin. Xem
+  đời thiếu và dấu bản công cụ tụt. Xem
   [hợp đồng mối nối](seam-contracts.md), mục 6 đến 8. Chưa thử với hai plugin thật: đó là lượt thử cuối
   của đề bài, bên design-assembly.
+- Đã làm (ngày 2026-12-02, chủ kho trả lời «Chỉ design-assembly khai»): kỹ năng `new` gọi
+  `/design-assembly:init --starter` thay cho `adopt --starter`, và setup thôi ghi phần khai plugin trong
+  `.claude/settings.json` ở kho mới: `init` của plugin là bên duy nhất ghi, sau khi chủ kho trả lời câu
+  `repo-declares` của nó. Kho dựng trước giữ mục setup đã ghi. Xem
+  đề bài `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md` (PR 118).
 - Sàn chưa chuyển: sàn thiết kế (`capabilities/design`), câu hỏi màu thương hiệu và loại bề mặt vẫn ở
   đây, đúng như đề bài 0013 chốt (câu 5). Chúng sẽ chuyển đi khi design-assembly sẵn sàng nhận; khi đó
   Repo Standards chỉ còn lời gọi. Không xây thêm lên phần này.

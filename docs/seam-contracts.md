@@ -98,17 +98,17 @@ dòng đó.
 
 ## 6. Lời gọi design-assembly
 
-**Bên định nghĩa:** design-assembly: cờ `--starter` của lối `adopt` (quyết định 0085 của nó), `audit`,
-`new`, `upgrade`. **Bên gọi:** ba kỹ năng của kho này. Plugin ghi bộ sổ thiết kế; kho này chỉ gọi. Mẫu dữ
+**Bên định nghĩa:** design-assembly: cờ `--starter` của lối `init` (đề bài 0019 của nó) và của lối
+`adopt` (quyết định 0085), `audit`, `new`, `upgrade`. **Bên gọi:** ba kỹ năng của kho này. Plugin ghi bộ sổ thiết kế; kho này chỉ gọi. Mẫu dữ
 liệu đọc ở design-assembly 0.110.0 (commit `d7fc6d5`), ngày 2026-12-02; lần đọc trước ở bản 0.59.0,
 ngày 2026-11-25: `tests/fixtures/design-assembly/seam.json`.
 
 | Chỗ gọi | Gọi gì | Khi nào |
 | --- | --- | --- |
-| `/repo-setup:new`, chặng 6, bước 4 | `/design-assembly:adopt` với `--starter` | Lớp `design` bật và phiên có plugin; sau các lệnh cài và bước viết miền, trước `next_commands.verify` |
+| `/repo-setup:new`, chặng 6, bước 4 | `/design-assembly:init` với `--starter` (từ ngày 2026-12-02; trước đó `/design-assembly:adopt` với `--starter`) | Kho có màn hình (lớp `design`, stack `react-vite`, hay `package.json` khai `react`, `next`, `vue`, `svelte`) và phiên có plugin; sau các lệnh cài và bước viết miền, trước `next_commands.verify`. Kho không có sàn: plugin nói chưa có sàn, không đặt gì, câu `repo-declares` vẫn chờ |
 | `/repo-setup:new`, chặng 8 | Mời một lần đi tiếp, ngay hay để sau: `/design-assembly:adopt` khi kho dựng với màu thương hiệu (câu trả lời `brand_primary`), `/design-assembly:new` ở các kho khác | Khi bước 4 đã đặt sổ |
-| `/repo-setup:adopt`, bước 4c | `/design-assembly:audit`, rồi `/design-assembly:adopt` không `--starter` | Kho có giao diện web, phiên có plugin, Makefile đã đọc `mk/*.mk` |
-| `/repo-setup:doctor` | Chỉ tới `/design-assembly:adopt` hay `/design-assembly:upgrade` | Mục 7 |
+| `/repo-setup:adopt`, bước 4c | `/design-assembly:init` không `--starter` (có người), rồi theo lối nó chỉ: `adopt` thì chạy `/design-assembly:adopt` không `--starter` (nó chạy `audit` trước); `new` hay `upgrade` thì không bắt đầu ở đây mà mời một lần trong báo cáo, ngay hay để sau; `nothing` thì nói một dòng điều plugin in ra. Không thêm chỗ dừng nào | Kho có màn hình, mọi stack; phiên có plugin; Makefile đã đọc `mk/*.mk` |
+| `/repo-setup:doctor` | Chỉ tới `/design-assembly:adopt` hay `/design-assembly:upgrade`; với hai phép `design_assembly_*`, tới `/design-assembly:init` (rồi `decide`, rồi `init` lần nữa). Không tự viết phần của plugin | Mục 7 |
 
 Lời gọi đứng sau lệnh cài vì linh kiện và `@axe-core/playwright`, hai thứ plugin đọc để đặt sổ linh kiện
 và bảng bề rộng màn, chỉ tới cùng lệnh cài; và đứng trước bước kiểm để bước kiểm chạy cả cổng của
@@ -116,13 +116,15 @@ plugin. Không cờ nào khác được truyền (`--conformance-level`, `--prod
 `--replace` là lời của người): mọi lựa chọn chỉ người làm được nằm trên hàng chờ của plugin, và máy
 không trả lời câu hỏi của nó.
 
-Mã thoát của `adopt --starter`, như kỹ năng xử lý:
+Mã thoát của `init --starter`, như kỹ năng xử lý:
 
 | Mã | Plugin nói | Kỹ năng làm |
 | --- | --- | --- |
 | 0 | Đã đặt bộ sổ lúc ra đời, không gì chờ người | Đi tiếp |
-| 1 | Đã đặt, còn câu chờ người trên hàng chờ | Không phải lỗi; đi tiếp |
-| 2 | Gọi sai, hoặc kho plugin không đọc được | Nói một dòng điều plugin in ra; đi tiếp |
+| 1 | Đã đặt, còn câu chờ người trên hàng chờ (`repo-declares`, câu của bước «plugs», lối đi tiếp) | Không phải lỗi; đi tiếp |
+| 2 | Gọi sai, hoặc một tệp nó gộp vào không đọc được; không ghi gì | Nói một dòng điều plugin in ra; đi tiếp |
+
+`init --starter` chạy `adopt --starter` bên trong, nên mọi điều dưới đây về `adopt --starter` vẫn đúng.
 
 Màu thương hiệu không phải lý do của mã 2. Từ quyết định 0087 của design-assembly (bản 0.36.0, vào
 nhánh chính của plugin ngày 2026-11-22), `adopt --starter` đặt bộ sổ lúc ra đời cả ở kho mà vai màu chính có sắc riêng hay đã nhận giá trị
@@ -135,7 +137,7 @@ bộ hướng dẫn không dành cho nó, nên lời mời là `adopt`, nơi ng�
 
 Phiên không có plugin thì kỹ năng nói một dòng thiếu gì và cách cài, rồi đi tiếp; không dừng.
 
-**Điều plugin nay xin công cụ dựng kho, chưa có câu trả lời ở đây.** Từ bản 0.82.0 (đề bài 0019 của
+**Một bên ghi phần khai plugin: `init` của plugin.** Từ bản 0.82.0 (đề bài 0019 của
 plugin, ngày 2026-11-29), kỹ năng `init` của plugin viết: một công cụ dựng kho gọi
 `init.mjs --target <repo> --starter` ngay sau khi đặt sàn. Lời gọi ấy chạy `adopt.mjs --starter` như
 trên, rồi bước «plugs», và đặt lên hàng chờ câu `repo-declares`: kho khai cho cả đội những plugin và máy
@@ -144,18 +146,26 @@ chủ nào. Chỉ sau khi chủ kho trả lời câu ấy, `init` mới gộp ph
 ghi đè hay gỡ. Mã thoát vẫn 0, 1, 2 cùng nghĩa. Mục plugin khai cho chính nó trùng đúng mục setup ghi
 (`design-assembly@design-assembly`, chợ `design-assembly` từ `phanlemanh/design-assembly`).
 
-Kho này chưa đổi theo: kỹ năng `new` vẫn gọi `adopt --starter`, và setup vẫn tự ghi mục khai plugin
-trước khi chủ kho được hỏi. Hệ quả đo được: ở một kho setup dựng, chủ kho có từ chối `repo-declares` thì
-mục ấy vẫn còn, vì `init` không gỡ điều đã có. Ai ghi mục ấy là một câu hỏi còn mở, chờ chủ kho; trang này
-chưa trả lời.
+Chủ kho đã trả lời ngày 2026-12-02 («Chỉ design-assembly khai»,
+đề bài `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md` (PR 118), mục 6): `init` của plugin là
+bên duy nhất ghi mục ấy. Đến bản 0.11.x, setup tự ghi nó vào mọi kho có lớp `design` trước khi chủ kho
+được hỏi, nên ở kho setup dựng, lời từ chối `repo-declares` không có tác dụng.
 
-Mỗi bản sao của kho có lớp `design` có plugin: `.claude/settings.json` sinh ra biết chợ
-`phanlemanh/design-assembly` và bật `design-assembly@design-assembly`, bên cạnh mục repo-standards khi
-có `--var marketplace`. Kho không có lớp `design` không có gì của plugin. Mẫu dùng chỗ giữ chỗ mới
-`plugins_enabled`; chỗ cũ `plugin_settings` vẫn vẽ đúng điều các bản đến 0.10.4 đã ghi, để lượt nâng cấp
-tìm được bản gốc của một `settings.json` đã sửa tay và gộp ba bên.
+Từ bản này:
 
-Bài kiểm: 51h (settings), 51i (nâng cấp một `settings.json` để nguyên và một tệp đã sửa), 51j (chỗ của
+- Kho dựng mới không có gì của plugin trong `.claude/settings.json`, có lớp `design` hay không; chỉ mục
+  repo-standards khi có `--var marketplace`. Bản ghi `.repo-setup.json` của nó có
+  `design_assembly_entry: plugin`.
+- Kho dựng trước bản này (bản ghi không có khoá ấy): lượt chạy đầu ở bản này ghi khoá. Bản ghi đã có lớp
+  `design`, tức setup đã ghi mục, thì khoá là `setup`: lượt nâng bản giữ mục như cũ, không gỡ. Bản ghi
+  chưa có lớp ấy thì khoá là `plugin`: kho thêm lớp `design` sau đó không được setup ghi mục. Mẫu vẫn dùng chỗ giữ chỗ `plugins_enabled`, và với kho ấy nó vẽ đúng điều bản cũ
+  đã ghi, nên lượt nâng tìm được bản gốc; chỗ cũ `plugin_settings` vẫn vẽ đúng điều các bản đến 0.10.4
+  đã ghi.
+- Mục `init` ghi sau đó là của kho với setup: lượt nâng bản không gỡ nó.
+
+Bài kiểm: 51h (kho mới không có mục của plugin, và ghi `design_assembly_entry`), 51i (nâng cấp một
+`settings.json` để nguyên và một tệp đã sửa của kho dựng trước; kho mà bản 0.11.x đã ghi mục giữ mục;
+mục `init` ghi không bị gỡ), 51j (chỗ của
 lời gọi trong ba kỹ năng, mã thoát, lời mời, không cờ nào nói thay người; câu về mã 2 của kỹ năng mang đúng
 nghĩa mẫu dữ liệu đọc từ plugin, nên đọc lại mẫu ở một bản đổi nghĩa ấy thì bài đỏ).
 
@@ -202,6 +212,44 @@ mỗi sổ một người ghi. Cũng không ghi `tests/e2e/floating-parts.spec.t
 là `testDir` của sàn. Kho chưa có món nào từ nguồn ngoài thì tệp không khai bài nào. Và không ghi
 `.claude/rules/design-assembly.md`, trang luật plugin viết lại mỗi lần nó đặt công cụ (có từ trước bản
 0.59.0, lần đọc ấy sót): trang luật của sàn là `.claude/rules/ui.md`, một tệp khác.
+
+**Kho có màn hình** (từ ngày 2026-12-02, chủ kho trả lời câu (a) của đề bài
+`docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`, PR 118: «Theo khuyến nghị»):
+`package.json` khai `react`, `next`, `vue` hay `svelte`, hoặc kho có dấu bản công cụ, hoặc kho dựng
+trên `react-vite` hay có lớp `design`. Mọi preset, dựng bằng `new` hay `adopt`. `doctor` hỏi kho ấy ba
+điều, có tính điểm, không dừng ai:
+
+- `design_assembly_gate`: `make -n check-quick` (tầng nhẹ CI chạy ở mọi lần đẩy) chạy
+  `tools/design-assembly/check.mjs`. Đọc bằng lượt chạy khô của make; không chạy gì của plugin.
+- `design_assembly_declared`: `.claude/settings.json` bật `design-assembly@design-assembly`, hoặc sổ
+  quyết định có dòng `repo-declares` (chủ kho đã trả lời câu của plugin, từ chối cũng tính). Setup
+  không ghi mục ấy; `init` của plugin ghi.
+- `design_actions` (đã có): kho có bảng thao tác. Trước đây chỉ hỏi kho có lớp `design`.
+
+Kho có màn hình mà plugin chưa có lối (không có stylesheet nó tìm: tệp `design/theme.json` nêu, tệp
+`components.json` nêu, hay `src/index.css`; chưa có dấu bản; không có lớp `design`) thì hai phép
+`design_assembly_*` được để riêng là «không áp dụng», không trừ điểm: `init` của plugin trả lối
+`nothing` và không đặt gì ở kho ấy, nên đòi cổng là ngõ cụt. `doctor` nói điều ấy thành một dòng không
+tính điểm (khoá JSON `design_assembly_no_route`), để việc không chấm không im lặng. `design_actions` vẫn
+được hỏi: bảng thao tác không dựa vào sàn của plugin. `doctor` dò stylesheet đúng như plugin dò, không
+thêm chỗ nào: hai bên nhìn cùng một chỗ. Giới hạn đã biết: kho Next.js nguyên bản (`app/globals.css`,
+không `components.json`) nằm ngoài lối của plugin hôm nay, và một kho chưa gắn với plugin đổi tên
+`src/index.css` thì thoát diện chấm; dấu bản, stylesheet nêu trong `design/theme.json` hay
+`components.json`, và lớp `design` đều giữ kho trong diện bị chấm. Kho không có Makefile đọc `mk/*.mk`: cổng là script `design:check` hay
+`design-assembly:check` trong `package.json` chạy đúng `node tools/design-assembly/check.mjs`, như plugin
+đặt (mục 8).
+
+Kho không có màn hình không bị hỏi; điểm của nó không đổi. Ca đo: bản chép sạch của onehub-inventory
+(Next.js trên `ts-node`) trước không bị phép `design_*` nào hỏi; nay `design_assembly_gate` và
+`design_actions` qua, `design_assembly_declared` trượt, đúng điều kho ấy thiếu.
+
+Bài kiểm: 51m (kho không màn hình không bị hỏi, và điểm bằng điểm khi bỏ ba phép khỏi danh sách;
+kho có màn mà plugin chưa có lối: hai phép «không áp dụng», điểm không đổi, có dòng báo, `design_actions`
+vẫn hỏi; dấu bản, stylesheet nêu trong `theme.json` hay `components.json`, lớp `design` mỗi thứ giữ kho
+trong diện bị chấm; kho không Makefile qua
+bằng script của plugin, tên và lệnh ghim theo `host-strings.json`; dòng sửa nói chạy `init` lần nữa; kho Next.js thiếu cổng thì trượt, có bước cổng của plugin
+thì qua, cổng dời khỏi tầng nhẹ thì trượt; khai trong settings hay trả lời `repo-declares` thì qua; kho
+vào bằng `adopt` cũng bị hỏi; kho có sàn vẫn bị hỏi).
 
 Bài kiểm: 51f (danh sách của `design_ledgers.py`, mẫu dữ liệu và trang này khớp nhau), 51g (setup không
 ghi tệp nào của plugin), 51k (doctor trên một kho có sàn: thiếu cả bảy, rồi dấu bản cũ, bằng, không biết;
