@@ -199,10 +199,12 @@ design-assembly 0.110.0):
 
 - **Giữ theo lối riêng của kho:** sổ trạng thái màn (`design/states.json`) giữ quyết định `state-matrix`,
   sổ loại cột (`design/column-types.json`) giữ `display-kind` (plugin tự nối hai cặp này, ở `apply.mjs`
-  và `adopt.mjs`). Kho mà `design/decisions.yaml` có dòng của quyết định ấy với một phép soát không phải
-  công cụ của plugin (`tools/design-assembly/`) thì giữ luật ấy ở một chỗ của mình; sổ không tính là
-  thiếu, và viết tay sổ ấy sẽ thành nguồn thứ hai của cùng luật. Dòng không có phép soát, hay phép soát là
-  công cụ của plugin, thì không tính. Đo trên onehub-inventory ngày 2026-12-02: không lệnh nào của plugin
+  và `adopt.mjs`). Kho mà `design/decisions.yaml` có dòng của quyết định ấy với một bằng chứng của riêng kho
+  thì giữ luật ấy ở một chỗ của mình; sổ không tính là thiếu, và viết tay sổ ấy sẽ thành nguồn thứ hai
+  của cùng luật. Bằng chứng là phép soát viết đúng một dạng của plugin (`checks.md`): `test:` hay `e2e:`
+  kèm tệp có mặt và nêu `decision:<id>`; `tool:` kèm tệp có mặt, không phải công cụ của plugin
+  (`tools/design-assembly/`); `eslint:` kèm tên luật. Dòng `kind: judgment`, phép soát sai dạng (`x`,
+  `null`, một lời chú) hay tệp không có thì không tính. Đo trên onehub-inventory ngày 2026-12-02: không lệnh nào của plugin
   0.111.0 ghi được hai sổ ấy ở kho đã adopt.
 
 `doctor.py` chỉ đọc các điều ấy từ tệp; nó vẫn không chạy gì của plugin. Không đọc được

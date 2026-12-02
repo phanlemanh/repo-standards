@@ -5,14 +5,18 @@
 ### doctor does not call a ledger missing whose decision the repository holds its own way
 
 `design/states.json` holds design-assembly's decision `state-matrix` and `design/column-types.json`
-holds `display-kind`. Where `design/decisions.yaml` holds that decision with a check that is not the
-plugin's tool, the repository keeps the rule in one place, and the `design_ledgers` notice no longer
-names the ledger as missing. On onehub-inventory no command of the plugin (0.111.0) can write either
+holds `display-kind`. Where `design/decisions.yaml` holds that decision with a proof of the repository's
+own, the repository keeps the rule in one place, and the `design_ledgers` notice no longer names
+the ledger as missing. A proof is a check in one of the plugin's forms: `test:` or `e2e:` and a file
+that is there and names the decision (`decision:<id>`), `tool:` and a file that is there and is not
+the plugin's tool, or `eslint:` and a rule. A judgment row, a check in no form (`x`, `null`, a
+comment) and a file that is not there hold nothing. On onehub-inventory no command of the plugin (0.111.0) can write either
 ledger; the notice named both.
 
 What breaks on upgrade:
 
 - **Nothing.** The notice is not scored; a repository like that sees two lines fewer.
+
 ### An upgrade writes design-assembly's entry nowhere it is not already
 
 A repository set up before this release had its record read as one whose entry the setup writes whenever it

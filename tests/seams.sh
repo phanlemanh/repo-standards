@@ -399,6 +399,21 @@ rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>
 [ "$rc" = 0 ] || miss "seams: upgrading a repository whose settings the setup wrote ends with $rc"
 printf '%s' "$out" | json "'.claude/settings.json' in d['unchanged']" | grep True >/dev/null   || miss "seams: an upgrade changes a settings.json whose entry the setup wrote: ${out:0:300}"
 [ "$(da_settings "$r")" = "design-assembly=$da_m | design-assembly@design-assembly=True" ]   || miss "seams: an upgrade takes away design-assembly's entry the setup wrote: $(da_settings "$r")"
+# An edited settings.json still goes through the three-way merge when the release changes the
+# template: the stand-in lacks one line today's template has; the upgrade brings it in and keeps the
+# repository's edit.
+da_mrg="$da_arch/repo-setup-v0.0.3"; cp -R "$ROOT/plugins/repo-setup" "$da_mrg"; find "$da_mrg" -name __pycache__ -prune -exec rm -rf {} +
+subst 's/"version": "[^"]*"/"version": "0.0.3"/' "$da_mrg/.claude-plugin/plugin.json"
+subst '/"Bash(git show:\*)",/d' "$da_mrg/presets/_core/starter/dot.claude/settings.json.tmpl"
+r="$TMP/da-up-merge"; mkdir -p "$r" && git -C "$r" init -q -b main
+python3 "$da_mrg/scripts/apply.py" --target "$r" --preset react-vite --with design --var project_name=D --var description=x --var owner=acme >/dev/null
+grep 'git show' "$r/.claude/settings.json" >/dev/null && miss "seams: the merge stand-in still writes the line it should lack"
+python3 -c "import pathlib,sys; p=pathlib.Path(sys.argv[1]); t=p.read_text(); o='      \"Bash(make:*)\",\n'; assert o in t; p.write_text(t.replace(o, o + '      \"Bash(npm test:*)\",\n', 1))" "$r/.claude/settings.json"
+rc=0; out=$(python3 "$S/apply.py" --target "$r" --base-from "$da_arch" --json 2>/dev/null) || rc=$?
+[ "$rc" = 0 ] || miss "seams: a three-way merge of settings.json ends with $rc"
+printf '%s' "$out" | json "'.claude/settings.json' in d['merged']" | grep True >/dev/null || miss "seams: an edited settings.json no longer goes through the three-way merge: ${out:0:300}"
+grep '"Bash(npm test:\*)"' "$r/.claude/settings.json" >/dev/null || miss "seams: the three-way merge lost the repository's edit of settings.json"
+grep '"Bash(git show:\*)"' "$r/.claude/settings.json" >/dev/null || miss "seams: the three-way merge did not bring the release's new line into settings.json"
 # The same release, where the entry was taken out of the settings by hand: the record says plugin,
 # and the entry stays out.
 r="$TMP/da-up-gone"; mkdir -p "$r" && git -C "$r" init -q -b main
@@ -559,20 +574,45 @@ rm "$da/design/states.json"
 [ "$(da_doc "$da")" = "['design/states.json']" ] || miss "seams: doctor no longer names a birth ledger that is missing in every form: $(da_doc "$da")"
 printf '{"checks": [1]}\n' > "$da/design/theme.json"
 [ "$(da_doc "$da")" = "['design/component-registry.json', 'design/states.json', 'design/screens.yaml']" ] || miss "seams: doctor guesses from tool data it cannot read: $(da_doc "$da")"
-# A ledger whose decision the repository holds with a check of its own is not missing: the states
+# A ledger whose decision the repository holds with a proof of its own is not missing: the states
 # ledger holds state-matrix, the column types hold display-kind (the plugin's apply.mjs and
-# adopt.mjs). A row held by the plugin's own tool, or with no check, does not count.
+# adopt.mjs). A proof is a check in one of the plugin's forms (checks.md): test:/e2e:<path> whose
+# file names the decision, tool:<path> that is there and is not the plugin's tool, eslint:<rule>.
+# Anything else holds nothing, and the ledger is still named.
 rm -f "$da/design/column-types.json"
 cp "$da/design/decisions.yaml" "$TMP/da-decisions.keep"
-printf 'version: 1\ndecisions:\n  - id: state-matrix\n    layer: patterns\n    kind: closed\n    source: "design/states.md"\n    check: "test:tests/behavior.test.tsx"\n  - id: display-kind\n    layer: semantics\n    kind: closed\n    source: "ontology display key"\n    check: "tool:tools/design-assembly/check.mjs"\n' > "$da/design/decisions.yaml"
-[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/column-types.json', 'design/screens.yaml']" ] \
-  || miss "seams: doctor does not see a decision the repository holds its own way, or counts the plugin's own check: $(da_doc "$da")"
-subst 's#check: "tool:tools/design-assembly/check.mjs"#check: "tool:tools/design_codegen.py"#' "$da/design/decisions.yaml"
-[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/screens.yaml']" ] \
-  || miss "seams: doctor calls the column types missing where the repository holds display-kind its own way: $(da_doc "$da")"
-subst '/check: "test:tests\/behavior.test.tsx"/d' "$da/design/decisions.yaml"
-[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/states.json', 'design/screens.yaml']" ] \
-  || miss "seams: doctor counts a decision with no check as held: $(da_doc "$da")"
+mkdir -p "$da/tests" "$da/tools"
+printf '// decision:state-matrix\n' > "$da/tests/behavior.test.tsx"
+printf '# draws the display kinds\n' > "$da/tools/design_codegen.py"
+printf '// decision:state-matrix-extra\n' > "$da/tests/other.test.tsx"
+dl_rows() { # <state-matrix kind> <state-matrix check> <display-kind check>
+  printf 'version: 1\ndecisions:\n  - id: state-matrix\n    layer: patterns\n    kind: %s\n    source: "design/states.md"\n    check: %s\n  - id: display-kind\n    layer: semantics\n    kind: closed\n    source: "ontology display key"\n    check: %s\n' "$1" "$2" "$3" > "$da/design/decisions.yaml"
+}
+DL_BOTH="['design/component-registry.json', 'design/screens.yaml']"
+DL_STATES="['design/component-registry.json', 'design/states.json', 'design/screens.yaml']"
+DL_COLUMNS="['design/component-registry.json', 'design/column-types.json', 'design/screens.yaml']"
+dl_is() { # <want> <what>
+  [ "$(da_doc "$da")" = "$1" ] || miss "seams: doctor, $2: $(da_doc "$da")"
+}
+dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_BOTH" "the ledgers whose decisions the repository holds its own way are named missing"
+dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design-assembly/check.mjs"'
+dl_is "$DL_COLUMNS" "a decision held by the plugin's own tool counts as the repository's"
+dl_rows closed '"test:tests/behavior.test.tsx"' '"eslint:local/display-kind"'
+dl_is "$DL_BOTH" "a decision held by a rule of the repository's lint is not seen"
+dl_rows closed '"e2e:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_BOTH" "a decision held by a browser test is not seen"
+# what holds nothing
+for bad in '"test:tests/nope.test.tsx"' x null '# todo' '""' '"test:tests/other.test.tsx"' '"tool:"' '"unit:tests/behavior.test.tsx"'; do
+  dl_rows closed "$bad" '"tool:tools/design_codegen.py"'
+  dl_is "$DL_STATES" "the check $bad holds state-matrix"
+done
+dl_rows judgment '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_STATES" "a judgment row counts as held"
+dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+rm "$da/tools/design_codegen.py"
+dl_is "$DL_COLUMNS" "a tool that is not there holds display-kind"
+rm -f "$da/tests/behavior.test.tsx" "$da/tests/other.test.tsx"
 cp "$TMP/da-decisions.keep" "$da/design/decisions.yaml"
 DA_Q='d["design_ledgers"]'
 [ "$(da_doc "$smk")" = None ] || miss "seams: doctor speaks of design ledgers in a repository without the floor: $(da_doc "$smk")"
