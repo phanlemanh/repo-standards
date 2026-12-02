@@ -156,8 +156,9 @@ Từ bản này:
 - Kho dựng mới không có gì của plugin trong `.claude/settings.json`, có lớp `design` hay không; chỉ mục
   repo-standards khi có `--var marketplace`. Bản ghi `.repo-setup.json` của nó có
   `design_assembly_entry: plugin`.
-- Kho dựng trước bản này (bản ghi không có khoá ấy) được đọc là kho mà setup ghi mục: lượt nâng bản giữ
-  mục như cũ, không gỡ. Mẫu vẫn dùng chỗ giữ chỗ `plugins_enabled`, và với kho ấy nó vẽ đúng điều bản cũ
+- Kho dựng trước bản này (bản ghi không có khoá ấy): lượt chạy đầu ở bản này ghi khoá. Bản ghi đã có lớp
+  `design`, tức setup đã ghi mục, thì khoá là `setup`: lượt nâng bản giữ mục như cũ, không gỡ. Bản ghi
+  chưa có lớp ấy thì khoá là `plugin`: kho thêm lớp `design` sau đó không được setup ghi mục. Mẫu vẫn dùng chỗ giữ chỗ `plugins_enabled`, và với kho ấy nó vẽ đúng điều bản cũ
   đã ghi, nên lượt nâng tìm được bản gốc; chỗ cũ `plugin_settings` vẫn vẽ đúng điều các bản đến 0.10.4
   đã ghi.
 - Mục `init` ghi sau đó là của kho với setup: lượt nâng bản không gỡ nó.
