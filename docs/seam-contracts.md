@@ -177,6 +177,18 @@ Bảy sổ một kho có từ lúc ra đời, theo design-assembly 0.110.0 (khô
 Sổ chỉ có khi có mục đầu (bản thiết kế, sổ cột, sổ bộ phận, sổ nhập kho, sổ nguồn, trang kiểu màn)
 không tính là thiếu.
 
+Một sổ lúc ra đời mà plugin giữ ở dạng khác cũng không tính là thiếu (từ ngày 2026-12-02, đọc ở
+design-assembly 0.110.0):
+
+- **Ngoài git:** dữ liệu công cụ của plugin, `design/theme.json`, có một phép kiểm kiểu `untracked` nêu
+  tệp ấy. Plugin vẽ lại tệp trước khi ai đọc, nên một bản checkout sạch không có nó trên đĩa.
+- **Dạng thư mục:** sổ màn là thư mục `design/screens/` có `_shared.yaml`, như hợp đồng của plugin cho
+  phép.
+
+`doctor.py` chỉ đọc hai điều ấy từ tệp; nó vẫn không chạy gì của plugin. Không đọc được
+`design/theme.json` thì không đoán: mọi sổ không có trên đĩa vẫn bị nêu. Ca đo: bản chép sạch của
+onehub-inventory trước đây bị nêu năm sổ thiếu; nay còn ba, đúng ba sổ nó thiếu thật.
+
 `doctor.py`, ở kho có lớp `design` hay kho đã có dấu bản công cụ, in một khối không tính điểm và khoá JSON
 `design_ledgers`: `missing` (sổ lúc ra đời không có, chỉ tới `/design-assembly:adopt`), `stamp` (khoá
 `version` của dấu bản), `installed` (bản plugin đã cài, do bên gọi đưa qua `--design-assembly-version`;
