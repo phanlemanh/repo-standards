@@ -609,6 +609,22 @@ for bad in '"test:tests/nope.test.tsx"' x null '# todo' '""' '"test:tests/other.
 done
 dl_rows judgment '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
 dl_is "$DL_STATES" "a judgment row counts as held"
+dl_rows Judgment '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_STATES" "a judgment row written with a capital counts as held"
+# a path is read as the repository resolves it: the plugin's own tool behind ./ or .., and a file
+# outside the repository, hold nothing
+mkdir -p "$da/tools/design-assembly" && printf '// the tool\n' > "$da/tools/design-assembly/check.mjs"
+printf 'outside\n' > "$da/../dl-outside.txt"
+for bad in '"tool:./tools/design-assembly/check.mjs"' '"tool:tools/../tools/design-assembly/check.mjs"' '"tool:../dl-outside.txt"' '"tool:/etc/hosts"'; do
+  dl_rows closed '"test:tests/behavior.test.tsx"' "$bad"
+  dl_is "$DL_COLUMNS" "the check $bad holds display-kind"
+done
+rm -f "$da/../dl-outside.txt"; rm -r "$da/tools/design-assembly"
+# the decision is named as a word: a longer name that ends in it does not count
+printf '// nodecision:state-matrix\n' > "$da/tests/behavior.test.tsx"
+dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_STATES" "a test that names nodecision:state-matrix holds state-matrix"
+printf '// decision:state-matrix\n' > "$da/tests/behavior.test.tsx"
 dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
 rm "$da/tools/design_codegen.py"
 dl_is "$DL_COLUMNS" "a tool that is not there holds display-kind"

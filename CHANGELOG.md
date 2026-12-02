@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### A proof that a repository holds a decision its own way stays inside the repository
+
+The path of a `tool:`, `test:` or `e2e:` check is resolved before it is compared: one that leaves
+the repository (`../x`, `/etc/hosts`), or reaches design-assembly's own tool through `./` or `..`,
+holds nothing. A test names the decision as a whole word (`nodecision:<id>` does not count), and
+`kind: Judgment` holds nothing whatever its case.
+
+What breaks on upgrade:
+
+- **Nothing.** The notice is not scored.
+
 ### doctor does not call a ledger missing whose decision the repository holds its own way
 
 `design/states.json` holds design-assembly's decision `state-matrix` and `design/column-types.json`

@@ -177,6 +177,13 @@ trong `design/theme.json` hay `components.json`, lớp `design`) luôn bị ch�
   hình của kho đặt bảy kiểu hiển thị riêng, giữ bằng `tools/design_codegen.py` (dòng `display-kind`), nên
   plugin bỏ tệp. `doctor` nay không tính hai sổ ấy là thiếu khi kho giữ quyết định của chúng bằng phép soát
   của mình; `status` của plugin vẫn tính là thiếu.
+- **Bằng chứng «kho tự giữ» chỉ được soát đến mức đọc tệp.** `doctor` không chạy gì, nên nó nhận:
+  `eslint:<luật>` mà luật không có (nó không đọc được cấu hình lint); `tool:<tệp>` với bất kỳ tệp nào có
+  mặt trong kho; `test:<tệp>` với bất kỳ tệp nào nêu `decision:<id>` (đây là luật của chính plugin).
+  Đường dẫn được giải trước khi so: ra ngoài kho, hay trỏ tới công cụ của plugin qua `./` hoặc `..`, thì
+  không tính. Lời báo vẫn không tính điểm.
+- **Hai phép hẹn giờ của `tests/outside.sh`** (hạn 1 giây) trượt khi máy tải cao, do thiết kế của bài; một
+  lần chạy lại trên máy rảnh thì qua.
 
 ## 5. Đề nghị gửi design-assembly (không sửa ở đây)
 

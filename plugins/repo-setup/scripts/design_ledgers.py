@@ -111,7 +111,7 @@ def holds(root: Path, decision: str, kind: str, check: str) -> bool:
     """Whether a row holds its decision with a proof of the repository's own: a check in one of the
     plugin's forms, not the plugin's tool, whose file is there (and, for a test, names the
     decision). A judgment, a check in no form, and a file that is not there hold nothing."""
-    if kind == "judgment":
+    if kind.lower() == "judgment":
         return False
     form = CHECK_FORM.match(check)
     if not form:
@@ -119,14 +119,22 @@ def holds(root: Path, decision: str, kind: str, check: str) -> bool:
     prefix, target = form.groups()
     if prefix == "eslint":
         return True
-    if target.startswith(PLUGIN_TOOL) or not (root / target).is_file():
+    # The path as the repository resolves it: inside its root, and compared with the plugin's tool
+    # only once `./`, `..` and links are resolved.
+    base = root.resolve()
+    try:
+        place = (base / target).resolve()
+        inside = place.relative_to(base).as_posix()
+    except (OSError, ValueError):
+        return False
+    if inside.startswith(PLUGIN_TOOL) or not place.is_file():
         return False
     if prefix in ("test", "e2e"):
         try:
-            text = (root / target).read_text(encoding="utf-8")
+            text = place.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return False
-        return re.search(rf"decision:{re.escape(decision)}(?![\w-])", text) is not None
+        return re.search(rf"(?<![\w-])decision:{re.escape(decision)}(?![\w-])", text) is not None
     return True
 
 
