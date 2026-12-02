@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### doctor does not call a ledger missing whose decision the repository holds its own way
+
+`design/states.json` holds design-assembly's decision `state-matrix` and `design/column-types.json`
+holds `display-kind`. Where `design/decisions.yaml` holds that decision with a check that is not the
+plugin's tool, the repository keeps the rule in one place, and the `design_ledgers` notice no longer
+names the ledger as missing. On onehub-inventory no command of the plugin (0.111.0) can write either
+ledger; the notice named both.
+
+What breaks on upgrade:
+
+- **Nothing.** The notice is not scored; a repository like that sees two lines fewer.
+
 ### Every repository with screens calls design-assembly's init, new or adopted
 
 The owner answered question (a) of `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`

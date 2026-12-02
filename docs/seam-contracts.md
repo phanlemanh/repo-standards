@@ -195,7 +195,15 @@ design-assembly 0.110.0):
 - **Dạng thư mục:** sổ màn là thư mục `design/screens/` có `_shared.yaml`, như hợp đồng của plugin cho
   phép.
 
-`doctor.py` chỉ đọc hai điều ấy từ tệp; nó vẫn không chạy gì của plugin. Không đọc được
+- **Giữ theo lối riêng của kho:** sổ trạng thái màn (`design/states.json`) giữ quyết định `state-matrix`,
+  sổ loại cột (`design/column-types.json`) giữ `display-kind` (plugin tự nối hai cặp này, ở `apply.mjs`
+  và `adopt.mjs`). Kho mà `design/decisions.yaml` có dòng của quyết định ấy với một phép soát không phải
+  công cụ của plugin (`tools/design-assembly/`) thì giữ luật ấy ở một chỗ của mình; sổ không tính là
+  thiếu, và viết tay sổ ấy sẽ thành nguồn thứ hai của cùng luật. Dòng không có phép soát, hay phép soát là
+  công cụ của plugin, thì không tính. Đo trên onehub-inventory ngày 2026-12-02: không lệnh nào của plugin
+  0.111.0 ghi được hai sổ ấy ở kho đã adopt.
+
+`doctor.py` chỉ đọc các điều ấy từ tệp; nó vẫn không chạy gì của plugin. Không đọc được
 `design/theme.json` thì không đoán: mọi sổ không có trên đĩa vẫn bị nêu. Ca đo: bản chép sạch của
 onehub-inventory trước đây bị nêu năm sổ thiếu; nay còn ba, đúng ba sổ nó thiếu thật.
 

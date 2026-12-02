@@ -540,6 +540,21 @@ rm "$da/design/states.json"
 [ "$(da_doc "$da")" = "['design/states.json']" ] || miss "seams: doctor no longer names a birth ledger that is missing in every form: $(da_doc "$da")"
 printf '{"checks": [1]}\n' > "$da/design/theme.json"
 [ "$(da_doc "$da")" = "['design/component-registry.json', 'design/states.json', 'design/screens.yaml']" ] || miss "seams: doctor guesses from tool data it cannot read: $(da_doc "$da")"
+# A ledger whose decision the repository holds with a check of its own is not missing: the states
+# ledger holds state-matrix, the column types hold display-kind (the plugin's apply.mjs and
+# adopt.mjs). A row held by the plugin's own tool, or with no check, does not count.
+rm -f "$da/design/column-types.json"
+cp "$da/design/decisions.yaml" "$TMP/da-decisions.keep"
+printf 'version: 1\ndecisions:\n  - id: state-matrix\n    layer: patterns\n    kind: closed\n    source: "design/states.md"\n    check: "test:tests/behavior.test.tsx"\n  - id: display-kind\n    layer: semantics\n    kind: closed\n    source: "ontology display key"\n    check: "tool:tools/design-assembly/check.mjs"\n' > "$da/design/decisions.yaml"
+[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/column-types.json', 'design/screens.yaml']" ] \
+  || miss "seams: doctor does not see a decision the repository holds its own way, or counts the plugin's own check: $(da_doc "$da")"
+subst 's#check: "tool:tools/design-assembly/check.mjs"#check: "tool:tools/design_codegen.py"#' "$da/design/decisions.yaml"
+[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/screens.yaml']" ] \
+  || miss "seams: doctor calls the column types missing where the repository holds display-kind its own way: $(da_doc "$da")"
+subst '/check: "test:tests\/behavior.test.tsx"/d' "$da/design/decisions.yaml"
+[ "$(da_doc "$da")" = "['design/component-registry.json', 'design/states.json', 'design/screens.yaml']" ] \
+  || miss "seams: doctor counts a decision with no check as held: $(da_doc "$da")"
+cp "$TMP/da-decisions.keep" "$da/design/decisions.yaml"
 DA_Q='d["design_ledgers"]'
 [ "$(da_doc "$smk")" = None ] || miss "seams: doctor speaks of design ledgers in a repository without the floor: $(da_doc "$smk")"
 
