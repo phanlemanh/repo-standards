@@ -180,6 +180,23 @@ trong `design/theme.json` hay `components.json`, lớp `design`) luôn bị ch�
 
 ## 5. Đề nghị gửi design-assembly (không sửa ở đây)
 
+Đã mở issue ngày 2026-12-02, theo lời chủ kho ở phiên điều phối («Mở issue», cho câu «Cho phiên RS mở issue
+ở design-assembly cho bảy đề nghị máy sửa được?»), gom như sau:
+
+| Issue | Đề nghị |
+| --- | --- |
+| phanlemanh/design-assembly#252 | Kho đã adopt: `states.json` và `column-types.json` bị đếm thiếu mà không lệnh nào ghi được |
+| phanlemanh/design-assembly#253 | `status` và `init` nói tem là bản đã cài khi chỉ cây mã trùng |
+| phanlemanh/design-assembly#254 | Thiếu `node_modules`: bản xem trước của `upgrade` đổ cho sổ, và không chạy `design-derived` |
+| phanlemanh/design-assembly#255 | `init` nói không còn gì phải chạy dù bản nháp còn tệp sẽ ghi |
+| phanlemanh/design-assembly#256 | Luồng `repo-declares`: lời đáp chỉ được ghi khi `init` chạy lại; từ chối thì im về mục đã có |
+| phanlemanh/design-assembly#257 | Một lối đọc máy được cho công cụ dựng kho: sổ lúc ra đời và có sàn hay không |
+
+Chưa mở issue, chờ chủ kho quyết: lối cho Next.js nguyên bản (một lối mới của plugin, cần đề bài bên ấy),
+và `init` khai chợ không ghim `ref` (chính sách phát hành).
+
+Danh sách gốc:
+
 - `init`: khi chủ kho từ chối `repo-declares` mà tệp đã có mục khai plugin do bên khác ghi, nói ra điều
   ấy, như nó đã nói với mục «nói khác». Hôm nay mục trùng thì im lặng.
 - Một lối đọc máy được cho danh sách sổ lúc ra đời đang có hay thiếu, tính cả sổ vẽ ra và sổ theo mảnh
