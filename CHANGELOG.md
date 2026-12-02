@@ -74,9 +74,12 @@ What breaks on upgrade:
 
 - **A repository with screens and a stylesheet that has no design-assembly gate, or never answered
   `repo-declares`, scores lower.** The fix line names `/design-assembly:init`.
-- **A repository with screens and a stylesheet that has no `ontology/actions.yaml` now fails
-  `design_actions` (weight 2)**; before, only the `design` layer was asked. `/ontology-add` writes it.
-- A repository without screens, or without a stylesheet the plugin builds on, scores as before.
+- **Every repository with screens that has no `ontology/actions.yaml` now fails `design_actions`
+  (weight 2)**, with or without a stylesheet the plugin builds on; before, only the `design` layer
+  was asked. `/ontology-add` writes it. A bare `react-vite` repository fails it too.
+- A repository without screens scores as before. One with screens and no stylesheet the plugin
+  builds on loses only what `design_actions` takes: the gate and declaration checks are set aside.
+
 ### The two keys of the policy sit away from merge_method, so an upgrade merges
 
 `auto_merge` and `review` came right under `merge_method` in `governance/autonomy.yaml`. A

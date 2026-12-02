@@ -585,7 +585,8 @@ d.setdefault("dependencies", {})["next"] = "16.0.0"
 open(p, "w").write(json.dumps(d, indent=2) + "\n")
 PY
 # screens and no stylesheet the plugin builds on (React Native, a mail renderer, a bare front end):
-# its init lays nothing there, so the three are set aside, and the score is the same
+# its init lays nothing there, so the two that need it are set aside and take no points; the
+# table of actions is asked all the same (below)
 dm_na() { python3 "$S/doctor.py" --target "$1" --json 2>/dev/null | json '",".join(sorted(x["id"] for x in d["not_applicable"] if x["id"].startswith("design_a")))'; }
 [ "$(dm_na "$dm")" = "design_assembly_declared,design_assembly_gate" ] \
   || miss "seams: a repository with screens and no design floor is asked for design-assembly's gate: $(dm_na "$dm")"
