@@ -436,6 +436,17 @@ printf 'on: push\n# claude-code-action test check\n' > "$h/.github/workflows/pr-
 ( cd "$h" && python3 tools/autonomy.py --write-codeowners >/dev/null; git add -A )
 failed=$(python3 "$S/doctor.py" --target "$h" --json | json '",".join(sorted(r["id"] for r in d["failed"]))')
 case ",$failed," in *,autonomy_policy,*) ;; *) miss "doctor accepted a hollow autonomy policy: $failed" ;; esac
+# a high list that covers the gate workflow with a pattern is not hollow (measured on onehub-inventory:
+# `.github/workflows/**`); one that names another workflow only is
+for cover in '.github/**' '.github/workflows/**' '.github/workflows/*.yml' '.github/workflows/autonomy-gate.yml' '.github/workflows/ci.yml'; do
+  printf 'high:\n  - "governance/**"\n  - "%s"\n' "$cover" > "$h/governance/autonomy.yaml"
+  failed=$(python3 "$S/doctor.py" --target "$h" --json | json '",".join(sorted(r["id"] for r in d["failed"]))')
+  case "$cover,,$failed," in
+    *ci.yml,,*,autonomy_policy,*) ;;
+    *ci.yml,,*) miss "doctor accepts a high list that does not cover the gate workflow: $cover" ;;
+    *,autonomy_policy,*) miss "doctor calls a high list hollow that covers the gate workflow with $cover" ;;
+  esac
+done
 case ",$failed," in *,agent_workflows,*) ;; *) miss "doctor accepted a hollow PR pipeline: $failed" ;; esac
 echo "ok  doctor honesty (or misses reported above)"
 
