@@ -1,8 +1,7 @@
 # Hệ thiết kế có từ lúc dựng, ở mọi kho có màn hình
 
-Ngày 2026-12-02. Trạng thái: chủ kho duyệt cùng ngày. Câu (b) chủ kho đáp «Đồng ý khuyến nghị»; câu (a)
-và (c) đi theo khuyến nghị như mục 6 đã nói, chủ kho không nói khác. Chưa dòng mã nào đổi theo trang
-này.
+Ngày 2026-12-02. Trạng thái: câu (b) chủ kho đã trả lời ngày 2026-12-02 (mục 6); câu (a) và (c) chờ chủ
+kho. Lát 1 và lát 3 của mục 4 làm được; lát 2, 4 và 5 chờ.
 
 ## 1. Ý định
 
@@ -147,9 +146,16 @@ do gấp nhất: kho không `react-vite` nhận cổng, phần khai và phép ch
 
 ## 6. Câu chủ kho quyết trước tiên
 
-(b): để kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin, setup chỉ gọi nó. Hai
-câu kia đi theo khuyến nghị nếu chủ kho không nói khác; lát 1 ở mục 4 không chờ câu nào.
+(b): để kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin, setup chỉ gọi nó. Lát 1 ở
+mục 4 không chờ câu nào.
 
-Đã đáp ngày 2026-12-02: «Đồng ý khuyến nghị». Kỹ năng `init` của design-assembly là bên duy nhất ghi
-phần khai plugin; setup gọi `init --starter` và thôi ghi mục ấy ở kho mới, kho đã dựng giữ mục của mình.
-Câu (a) và (c) theo khuyến nghị. Các lát 1 đến 4 ở mục 4 làm được; lát 5 gác.
+Chủ kho đã trả lời ngày 2026-12-02, hai lần cùng một ý:
+
+- Ở phiên điều phối, với câu «Bên nào khai design-assembly cho cả đội trong mỗi kho?»: «Chỉ
+  design-assembly khai».
+- Ở phiên viết trang này, với câu «Để kỹ năng init của design-assembly là bên duy nhất ghi phần khai
+  plugin?»: «Đồng ý khuyến nghị».
+
+Từ đó: kỹ năng `init` của design-assembly là bên duy nhất ghi phần khai plugin; setup gọi
+`init --starter` và thôi ghi mục ấy ở kho mới; kho đã dựng giữ mục của mình. Câu (a) và (c) chưa được
+trả lời: lát 2 và lát 4 (dựa vào (a)) chưa làm, lát 5 gác.
