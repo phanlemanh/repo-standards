@@ -9,6 +9,11 @@ nothing of it:
 - the tool stamp, `design/tool-stamp.json`, which says which version of the plugin wrote the
   repository's copy of its tool.
 
+A birth ledger is not missing when the plugin keeps it in another form (design-assembly 0.110.0,
+contract): out of git, written again before anything reads it, as its tool data
+`design/theme.json` says with a check of kind `untracked`; or, for the screens, as the folder
+`design/screens/` with `_shared.yaml`. A clean checkout has neither copy on disk.
+
 The version of the installed plugin is given by the caller (`--design-assembly-version`): this
 script does not look for plugins on the machine. The notice is never scored.
 
@@ -21,7 +26,7 @@ import json
 import re
 from pathlib import Path
 
-# Read from design-assembly 0.59.0 (tests/fixtures/design-assembly/seam.json).
+# Read from design-assembly 0.110.0, unchanged since 0.59.0 (tests/fixtures/design-assembly/seam.json).
 BIRTH_LEDGERS = (
     "design/decisions.yaml",
     "design/tokens.json",
@@ -32,6 +37,10 @@ BIRTH_LEDGERS = (
     "design/screens.yaml",
 )
 TOOL_STAMP = "design/tool-stamp.json"
+TOOL_DATA = "design/theme.json"
+UNTRACKED = "untracked"
+# A ledger kept as a folder: the folder holds this file (contract, the screens ledger).
+FOLDER_FORM = {"design/screens.yaml": "design/screens/_shared.yaml"}
 LAY = "/design-assembly:adopt"
 UPGRADE = "/design-assembly:upgrade"
 
@@ -55,6 +64,32 @@ def stamp_version(root: Path) -> str | None:
     return str(version) if version else None
 
 
+def kept_out_of_git(root: Path) -> set[str]:
+    """The files the plugin's tool data says it keeps out of git. Nothing when it cannot be read."""
+    try:
+        checks = json.loads((root / TOOL_DATA).read_text(encoding="utf-8")).get("checks") or {}
+    except (OSError, ValueError, AttributeError):
+        return set()
+    if not isinstance(checks, dict):
+        return set()
+    found = set()
+    for value in checks.values():
+        for check in value if isinstance(value, list) else [value]:
+            if not isinstance(check, dict) or check.get("kind") != UNTRACKED:
+                continue
+            if isinstance(check.get("file"), str):
+                found.add(check["file"])
+    return found
+
+
+def missing(root: Path) -> list[str]:
+    """The birth ledgers the repository has in no form."""
+    derived = kept_out_of_git(root)
+    return [p for p in BIRTH_LEDGERS
+            if not (root / p).exists() and p not in derived
+            and not (p in FOLDER_FORM and (root / FOLDER_FORM[p]).is_file())]
+
+
 def report(root: Path, installed: str | None) -> dict:
     """Missing birth ledgers, the stamp, and whether it is behind the installed plugin. `behind` is
     None when either version is unknown: nothing is guessed. `next` is the plugin's command that
@@ -63,7 +98,7 @@ def report(root: Path, installed: str | None) -> dict:
     have, want = _version(stamp), _version(installed)
     behind = None if have is None or want is None else have < want
     return {
-        "missing": [p for p in BIRTH_LEDGERS if not (root / p).exists()],
+        "missing": missing(root),
         "stamp": stamp,
         "installed": installed,
         "behind": behind,
