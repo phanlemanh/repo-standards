@@ -23,7 +23,8 @@ The `doctor` check of the policy wanted `.github/**` or `.github/workflows/auton
 in the `high` list. A list with `.github/workflows/**`, which covers that workflow, failed it
 (measured on onehub-inventory), and the fix line told to add two files the repository had. Now
 `.github/workflows/**` and `.github/workflows/*.yml` count too, and the fix line says what to do with
-a policy that is there.
+a policy that is there. The pattern ends where the entry ends: `.github/workflows/*-deploy.yml` or
+`.github/workflows/*.md`, which do not cover the gate workflow, still fail.
 
 What breaks on upgrade:
 
