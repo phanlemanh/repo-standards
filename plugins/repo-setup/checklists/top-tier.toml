@@ -583,7 +583,9 @@ fix = "Run: node tools/design_guards.mjs --only reference and restore what it na
 id = "design_actions"
 level = "starter"
 weight = 2
-capabilities = ["design"]
+# Every repository with screens (react, next, vue or svelte in package.json, or design-assembly's
+# tool stamp), any preset, new or adopted; the design layer has react, so it is one.
+screens = true
 title = "A repository with screens has a table of actions (ontology/actions.yaml)"
 why = "A screen's buttons are actions of the model. Without the table nothing checks that each thing can be added, viewed, changed and removed, and design tools have nothing to join screens to."
 fix = "Add ontology/actions.yaml and ontology/roles.yaml with /ontology-add: an action for each thing a screen does. A new repository gets a sample for its reference screen."
@@ -600,6 +602,33 @@ why = "Without a floor, every screen an agent builds drifts a little further fro
 fix = "Run: python3 <plugin>/scripts/apply.py --target . --with design"
 skip_if_adopt = "not applicable: adopt does not support the design capability yet"
 needs_capability = "design"
+
+# ---------------------------------------------------------------- design-assembly (repos with screens)
+# Owner's answer of 2026-12-02 (docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md,
+# question a): every repository with screens has design-assembly's gate and settles whether it
+# declares the plugin, whatever its stack and however it was set up. Read only: nothing of the
+# plugin runs.
+[[check]]
+id = "design_assembly_gate"
+level = "starter"
+weight = 3
+screens = true
+type = "design"
+probe = "gate"
+title = "The design-assembly gate runs in make check"
+why = "Design decisions held by no check drift with every screen an agent builds; the plugin's gate holds them, but only where make check runs it."
+fix = "Run /design-assembly:init in the repository, then the route it names (new, adopt or upgrade): it lays its gate step, mk/design-assembly.mk."
+
+[[check]]
+id = "design_assembly_declared"
+level = "starter"
+weight = 1
+screens = true
+type = "design"
+probe = "declared"
+title = "The repository settled whether it declares design-assembly for the team"
+why = "Whoever opens the repository is offered the plugin only when .claude/settings.json declares it; the owner decides that on the plugin's own waiting list."
+fix = "Run /design-assembly:init, then answer its question repo-declares on /design-assembly:decide. A refusal settles it too."
 
 # ---------------------------------------------------------------- upgrades
 # Type "setup" reads .repo-setup.json; a repository without it skips these.

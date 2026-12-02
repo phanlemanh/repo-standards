@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### doctor asks every repository with screens for design-assembly's gate
+
+The owner answered on 2026-12-02 (question (a) of
+`docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`): every repository with screens
+gets design-assembly's part, whatever its stack and however it was set up. A repository with screens is
+one whose `package.json` declares `react`, `next`, `vue` or `svelte`, or that has the plugin's tool
+stamp, or was set up on `react-vite` or with the `design` layer.
+
+- New check `design_assembly_gate` (weight 3): `make -n check-quick` runs
+  `tools/design-assembly/check.mjs`.
+- New check `design_assembly_declared` (weight 1): `.claude/settings.json` enables
+  `design-assembly@design-assembly`, or `design/decisions.yaml` has the row `repo-declares` (the owner
+  answered the plugin's question; a refusal counts).
+- `design_actions` applies to every repository with screens, not only the `design` layer.
+- doctor runs nothing of the plugin: a dry run of make, and two files read.
+
+What breaks on upgrade:
+
+- **A repository with screens that has no design-assembly gate, or never answered `repo-declares`,
+  scores lower.** The fix line names `/design-assembly:init`. A repository without screens scores as
+  before.
+
 ### High is the rules of the game, and a weakened CI is found by the machine
 
 `governance/autonomy.yaml` no longer makes CI, `tools/`, `mk/`, the Makefile and the quality-gate

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 # Read from design-assembly 0.59.0 (tests/fixtures/design-assembly/seam.json).
@@ -81,3 +82,70 @@ def lines(found: dict) -> list[str]:
         out.append(f"tool stamp {found['stamp']} is behind the installed plugin "
                    f"{found['installed']}: {UPGRADE}")
     return out
+
+
+# A repository with screens, read by the machine (owner's answer of 2026-12-02 to question (a) of
+# docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md): its package file declares
+# one of these frameworks, or design-assembly already wrote its tool into it. Any preset, set up
+# with `new` or `adopt`.
+SCREEN_PACKAGES = ("react", "next", "vue", "svelte")
+GATE_TOOL = "tools/design-assembly/check.mjs"
+PLUGIN_KEY = "design-assembly@design-assembly"
+DECLARES_ROW = "repo-declares"
+INIT = "/design-assembly:init"
+
+
+def has_screens(root: Path) -> bool:
+    """A repository with screens: the package file declares a screen framework, or the plugin's
+    tool stamp is there."""
+    if (root / TOOL_STAMP).is_file():
+        return True
+    try:
+        pkg = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(pkg, dict):
+        return False
+    names: set[str] = set()
+    for key in ("dependencies", "devDependencies"):
+        if isinstance(pkg.get(key), dict):
+            names |= set(pkg[key])
+    return any(name in names for name in SCREEN_PACKAGES)
+
+
+def gate_joined(root: Path) -> tuple[bool, str]:
+    """Whether `make check-quick`, the light tier CI runs on every push, runs design-assembly's
+    gate. Read with a dry run of make: nothing of the plugin runs."""
+    if not (root / "Makefile").is_file():
+        return False, "no Makefile: make check-quick cannot run design-assembly's gate"
+    try:
+        proc = subprocess.run(["make", "-n", "check-quick"], cwd=root, capture_output=True,
+                              text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"make -n check-quick could not run: {exc}"
+    if GATE_TOOL in proc.stdout:
+        return True, ""
+    if proc.returncode != 0:
+        return False, "make -n check-quick failed: " + (proc.stderr.strip().splitlines() or ["?"])[-1]
+    return False, f"make check-quick does not run {GATE_TOOL}"
+
+
+def declared(root: Path) -> tuple[bool, str]:
+    """Whether the repository settled what it declares: .claude/settings.json enables the plugin,
+    or the owner answered the plugin's question repo-declares (a row of design/decisions.yaml,
+    which a refusal writes too). The setup never writes that entry; the plugin's init does."""
+    try:
+        settings = json.loads((root / ".claude/settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        settings = {}
+    enabled = settings.get("enabledPlugins") if isinstance(settings, dict) else None
+    if isinstance(enabled, dict) and enabled.get(PLUGIN_KEY) is True:
+        return True, ""
+    try:
+        ledger = (root / "design/decisions.yaml").read_text(encoding="utf-8")
+    except OSError:
+        ledger = ""
+    if re.search(rf"^\s*-?\s*id:\s*[\"']?{re.escape(DECLARES_ROW)}[\"']?\s*$", ledger, re.M):
+        return True, ""
+    return False, (f"{PLUGIN_KEY} is not declared and {DECLARES_ROW} is not answered: run {INIT}, "
+                   "then answer it on /design-assembly:decide")

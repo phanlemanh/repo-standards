@@ -132,7 +132,9 @@ PY
     git -C "$d" add -A
     expected=lockfile; [ "$preset" = claude-plugin ] && expected=""
     failed=$(python3 "$S/doctor.py" --target "$d" --level "$level" --json | json '",".join(sorted(r["id"] for r in d["failed"]))')
-    [ "$preset" = react-vite ] && expected=design_present,lockfile
+    # a front end with no design layer is told what it lacks: the floor, and design-assembly's part,
+    # which every repository with screens gets (spec of 2026-12-02, question a)
+    [ "$preset" = react-vite ] && expected=design_actions,design_assembly_declared,design_assembly_gate,design_present,lockfile
     [ "$failed" = "$expected" ] || fail "$preset/$level: unexpected doctor failures: $failed"
 
     # 6b. bytecode from the vendored Python tools never reaches a commit
@@ -868,7 +870,8 @@ done
 [ ! -e "$TMP/design-bad/package.json" ] || miss "design: a bad --var still wrote files"
 d="$TMP/design-starter"; git -C "$d" add -A
 failed=$(python3 "$S/doctor.py" --target "$d" --level starter --json | json '",".join(sorted(r["id"] for r in d["failed"]))')
-[ "$failed" = "design_guards_bite,lockfile" ] || miss "design doctor without install: $failed"
+# before the install and before design-assembly laid its gate (step 6 of /repo-setup:new does)
+[ "$failed" = "design_assembly_gate,design_guards_bite,lockfile" ] || miss "design doctor without install: $failed"
 # 31a. dropping design from the manifest does not switch the checks off unseen
 d="$TMP/design-plain"; git -C "$d" init -q -b main 2>/dev/null; git -C "$d" add -A
 python3 - "$d/.repo-setup.json" <<'PY'

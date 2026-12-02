@@ -174,6 +174,27 @@ mỗi sổ một người ghi. Cũng không ghi `tests/e2e/floating-parts.spec.t
 đặt tệp kiểm ấy ở kho có trình duyệt kiểm thử (`@playwright/test`) mà chưa có nó, và thư mục `tests/e2e`
 là `testDir` của sàn. Kho chưa có món nào từ nguồn ngoài thì tệp không khai bài nào.
 
+**Kho có màn hình** (từ ngày 2026-12-02, chủ kho trả lời câu (a) của đề bài
+`docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`, PR 118: «Theo khuyến nghị»):
+`package.json` khai `react`, `next`, `vue` hay `svelte`, hoặc kho có dấu bản công cụ, hoặc kho dựng
+trên `react-vite` hay có lớp `design`. Mọi preset, dựng bằng `new` hay `adopt`. `doctor` hỏi kho ấy ba
+điều, có tính điểm, không dừng ai:
+
+- `design_assembly_gate`: `make -n check-quick` (tầng nhẹ CI chạy ở mọi lần đẩy) chạy
+  `tools/design-assembly/check.mjs`. Đọc bằng lượt chạy khô của make; không chạy gì của plugin.
+- `design_assembly_declared`: `.claude/settings.json` bật `design-assembly@design-assembly`, hoặc sổ
+  quyết định có dòng `repo-declares` (chủ kho đã trả lời câu của plugin, từ chối cũng tính). Setup
+  không ghi mục ấy; `init` của plugin ghi.
+- `design_actions` (đã có): kho có bảng thao tác. Trước đây chỉ hỏi kho có lớp `design`.
+
+Kho không có màn hình không bị hỏi; điểm của nó không đổi. Ca đo: bản chép sạch của onehub-inventory
+(Next.js trên `ts-node`) trước không bị phép `design_*` nào hỏi; nay `design_assembly_gate` và
+`design_actions` qua, `design_assembly_declared` trượt, đúng điều kho ấy thiếu.
+
+Bài kiểm: 51m (kho không màn hình không bị hỏi; kho Next.js thiếu cổng thì trượt, có bước cổng của plugin
+thì qua, cổng dời khỏi tầng nhẹ thì trượt; khai trong settings hay trả lời `repo-declares` thì qua; kho
+vào bằng `adopt` cũng bị hỏi; kho có sàn vẫn bị hỏi).
+
 Bài kiểm: 51f (danh sách của `design_ledgers.py`, mẫu dữ liệu và trang này khớp nhau), 51g (setup không
 ghi tệp nào của plugin), 51k (doctor trên một kho có sàn: thiếu cả bảy, rồi dấu bản cũ, bằng, không biết;
 điểm không đổi).

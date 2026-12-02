@@ -477,6 +477,13 @@ def run_check(
             res["detail"] = summarise(problems)
             res["evidence"] = problems[:10]
         return res
+    if ctype == "design":
+        probe = {"gate": design_ledgers.gate_joined, "declared": design_ledgers.declared}
+        ok, detail = probe[str(check.get("probe"))](repo.root)
+        res["status"] = "pass" if ok else "fail"
+        if detail:
+            res["detail"] = detail
+        return res
     if ctype == "not_committed":
         if not repo.is_git():
             res["status"] = "skipped"
@@ -541,6 +548,9 @@ def main(argv: list[str] | None = None) -> int:
     preset, preset_source = repo_kind(root, setup, args.preset)
     chain = preset_chain(preset)
     repo = Repo(root)
+    # A repository with screens: its files say so, or it was set up on the stack with a screen, or
+    # with the design floor (before the install commands, its package file names no framework yet).
+    screens = design_ledgers.has_screens(root) or "design" in caps or "react-vite" in chain
 
     def applies(c: dict) -> bool:
         if c.get("level", "starter") not in allowed:
@@ -550,6 +560,8 @@ def main(argv: list[str] | None = None) -> int:
         if "capabilities" in c and not caps & set(c["capabilities"]):
             return False
         if "presets" in c and not chain & set(c["presets"]):
+            return False
+        if c.get("screens") and not screens:
             return False
         if any(setup_vars.get(k) != v for k, v in (c.get("vars") or {}).items()):
             return False
