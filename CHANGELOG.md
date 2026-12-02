@@ -17,6 +17,17 @@ given, the notice says the tool stamp cannot be compared.
 What breaks on upgrade:
 
 - **Nothing.** The notice is not scored.
+### doctor reads a high list that covers the gate workflow with a pattern
+
+The `doctor` check of the policy wanted `.github/**` or `.github/workflows/autonomy-gate.yml` written
+in the `high` list. A list with `.github/workflows/**`, which covers that workflow, failed it
+(measured on onehub-inventory), and the fix line told to add two files the repository had. Now
+`.github/workflows/**` and `.github/workflows/*.yml` count too, and the fix line says what to do with
+a policy that is there.
+
+What breaks on upgrade:
+
+- **Nothing.** A repository like that scores 3 points more.
 
 ### doctor does not call a ledger missing whose decision the repository holds its own way
 
