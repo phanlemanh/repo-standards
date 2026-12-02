@@ -25,6 +25,18 @@ What breaks on upgrade:
 - **A new repository with the `design` layer** does not offer the plugin to whoever clones it until
   the owner answers `repo-declares` (`/design-assembly:decide`) and `/design-assembly:init` runs again.
 
+### The two keys of the policy sit away from merge_method, so an upgrade merges
+
+`auto_merge` and `review` came right under `merge_method` in `governance/autonomy.yaml`. A
+repository that had set its own `merge_method` (design-ci-probe, `merge`) got the whole block marked
+as a conflict on upgrade, and `make check` red, although nothing of the two sides disagreed. Found
+by the readiness check of 0.12.0 on a scratch clone. The two keys now sit above the comment of
+`merge_method`: a repository that set its own `merge_method` or `required_checks` merges cleanly.
+
+What breaks on upgrade:
+
+- **Nothing.** The keys move within the template; a policy that already has them keeps them where
+  they are.
 ### doctor no longer calls a design ledger missing when the plugin keeps it in another form
 
 The `design_ledgers` notice of `doctor` named every birth ledger not on disk. A repository that lets

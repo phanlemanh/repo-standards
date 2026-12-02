@@ -33,12 +33,6 @@ proof:
 # and report on every pull request; on GitHub a skipped job counts as passed.
 required_checks: []
 
-# How pull requests merge: the one method `python3 tools/github_setup.py --apply` sets. `squash`
-# puts one commit per pull request on the default branch; `merge` keeps the branch's commits and
-# adds a merge commit, for a feature loop that needs them. It is stored here so that a later run
-# does not set the repository back to squash.
-merge_method: {{merge_method}}
-
 # Whether a pull request merges by itself once its required checks pass. `true`: the session that
 # opens it turns auto-merge on, and the gate turns it off above low. `false`: nothing turns it on,
 # the gate keeps it off, and a person presses merge, for a low change too.
@@ -48,6 +42,12 @@ auto_merge: true
 # `agent` makes its verdict the required check `agent-review`, red until it approves. `none`: no
 # agent reviews; the checks decide. Not next to proof.check: one verdict, paid for once.
 review: none
+
+# How pull requests merge: the one method `python3 tools/github_setup.py --apply` sets. `squash`
+# puts one commit per pull request on the default branch; `merge` keeps the branch's commits and
+# adds a merge commit, for a feature loop that needs them. It is stored here so that a later run
+# does not set the repository back to squash.
+merge_method: {{merge_method}}
 
 # Deciders by tier (rendered into .github/CODEOWNERS by `make codeowners`).
 # A path with no owner needs no person.
