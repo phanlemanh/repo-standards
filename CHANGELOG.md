@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### The two keys of the policy sit away from merge_method, so an upgrade merges
+
+`auto_merge` and `review` came right under `merge_method` in `governance/autonomy.yaml`. A
+repository that had set its own `merge_method` (design-ci-probe, `merge`) got the whole block marked
+as a conflict on upgrade, and `make check` red, although nothing of the two sides disagreed. Found
+by the readiness check of 0.12.0 on a scratch clone. The two keys now sit above the comment of
+`merge_method`: a repository that set its own `merge_method` or `required_checks` merges cleanly.
+
+What breaks on upgrade:
+
+- **Nothing.** The keys move within the template; a policy that already has them keeps them where
+  they are.
+
 ### High is the rules of the game, and a weakened CI is found by the machine
 
 `governance/autonomy.yaml` no longer makes CI, `tools/`, `mk/`, the Makefile and the quality-gate
