@@ -88,10 +88,11 @@ A layer with only one sensible answer gets one line, no question. Keep the bluep
    this setup only calls it. A repository has screens when the `design` capability is on, the stack
    is `react-vite`, or its `package.json` declares `react`, `next`, `vue` or `svelte`; `doctor` reads
    it the same way. With the `design` capability, on exit `0` or `1` the repository then has every
-   ledger it has from birth, and the verification below runs that plugin's gate too. Without it the
-   plugin says the repository has no design floor yet and lays nothing; its question `repo-declares`
-   still waits, and `doctor` later names the gate that is missing. It comes here because the
-   components and browser checks the plugin reads arrive with the install commands.
+   ledger it has from birth, and the verification below runs that plugin's gate too. Without a
+   stylesheet the plugin builds on, it says the repository has no design floor and lays nothing;
+   its question `repo-declares` still waits, and `doctor` sets the plugin's checks aside there. It
+   comes here because the components and browser checks the plugin reads arrive with the install
+   commands.
    - When the plugin is available in this session (its `/design-assembly:` skills are listed), run
      its init skill, `/design-assembly:init`, on this repository in its form for no one there,
      `--starter` (its script `init.mjs --target <repo> --starter`): the call the plugin asks of a
@@ -101,8 +102,9 @@ A layer with only one sensible answer gets one line, no question. Keep the bluep
      `.claude/settings.json` once the owner answered; this setup never writes it. Pass no other
      flag, and never answer its questions yourself. The exit code of its script, as the plugin's
      init reports it:
-     - `0`: done. The ledgers from birth are laid and nothing waits.
-     - `1`: not a failure. The ledgers are laid and answers wait on a person; go on.
+     - `0`: done. Nothing waits; on a floor, the ledgers from birth are laid.
+     - `1`: not a failure. Answers wait on a person (`repo-declares` at least); on a floor, the
+       ledgers from birth are laid. Go on.
      - `2`: a wrong call, or a file it would merge into that cannot be read. Say in one line what
        it printed on its error stream, then go on.
    - When it is not available, say in one line what is missing and how to get it:

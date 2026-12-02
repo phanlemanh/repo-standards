@@ -81,10 +81,15 @@ this session (its `/design-assembly:` skills are listed), once the Makefile of s
 1. Run its init, `/design-assembly:init`, without `--starter`: a person is here. It detects what the
    repository has, shows one draft and puts its question `repo-declares` on the plugin's waiting
    list; the plugin writes that entry of the settings once the owner answered, never this setup.
-2. Then the route it names, from that skill's own first step. For an existing repository that is
-   usually its adopt, `/design-assembly:adopt`, without `--starter`, which runs its audit,
-   `/design-assembly:audit`, first: an existing repository keeps its own values. A repository that
-   already runs the plugin's tool is sent to `/design-assembly:upgrade`.
+2. Then act on the route it names, and add no stop of your own:
+   - `adopt`: run its adopt, `/design-assembly:adopt`, without `--starter`, which runs its audit,
+     `/design-assembly:audit`, first: an existing repository keeps its own values, and what only a
+     person can decide goes on the plugin's waiting list.
+   - `new` or `upgrade`: do not start it here. The guide asks the person layer by layer, and the
+     upgrade shows its preview before it writes: both are the person's to start. Name it once in
+     the report of step 6, to run now or later.
+   - `nothing`: say in one line what the plugin printed (for one, that it has no design floor to
+     build on here), and go on.
 
 What only a person can decide stays on the plugin's waiting list: never answer it yourself, pass no
 flag on your own judgment, and go on.
@@ -126,6 +131,9 @@ follow-up.
 - `doctor.py` again: show the score before → after and what is left.
 - Offer one commit per logical step (config, CI, docs/agent guide, ontology+wiki) so the
   PR is easy to review.
+- When step 4c ended on design-assembly's route `new` or `upgrade`, offer it once, now or later:
+  `/design-assembly:new` (its guide, which asks the person layer by layer) or
+  `/design-assembly:upgrade` (its preview first). Either answer is fine; never answer its questions.
 - At level `team`, end with the work outside the repository: `python3 tools/outside.py status`,
   as in step 7 of `/repo-setup:new`. An existing repository often has settings, variables and keys
   already: add a row to `ops/outside.toml` for each one it uses, so `status` checks them.

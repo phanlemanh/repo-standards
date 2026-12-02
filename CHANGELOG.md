@@ -12,7 +12,10 @@ on 2026-12-02: design-assembly's part goes to every repository with screens, wha
   the `design` layer. Without the design floor the plugin lays nothing and says so; its question
   `repo-declares` still waits.
 - `/repo-setup:adopt`, step 4c: calls `/design-assembly:init` (a person is there, no `--starter`), then
-  the route it names: its adopt without `--starter`, which audits first, or its upgrade.
+  acts on the route it names without adding a stop: `adopt` runs the plugin's adopt without
+  `--starter` (it audits first); `new` and `upgrade` are not started there but offered once in the
+  report, now or later, since each asks the person; `nothing` is said in one line.
+- `/repo-setup:new`, step 6: the exit codes `0` and `1` say the ledgers are laid only on a floor.
 
 What breaks on upgrade:
 

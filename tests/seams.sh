@@ -466,6 +466,21 @@ da_a2=$(printf '%s\n' "$da_ad" | grep -nF '/design-assembly:adopt' | head -1 | c
 for word in repo-declares 'never answer it yourself' '`next`' '`svelte`'; do
   case "$da_ad" in *"$word"*) ;; *) miss "seams: step 4c of /repo-setup:adopt lacks: $word" ;; esac
 done
+# Step 4c adds no stop: it runs the plugin's adopt, but never starts its guide or its upgrade (each
+# asks the person); those are offered once in the report, now or later. The route `nothing` is said
+# in one line.
+da_4c=$(awk '/^## 4c\./{f=1;next} /^## /{f=0} f' "$da_sk/adopt/SKILL.md")
+for word in '`nothing`' 'do not start it here' 'add no stop of your own'; do
+  case "$da_4c" in *"$word"*) ;; *) miss "seams: step 4c of /repo-setup:adopt may stop for a person: lacks $word" ;; esac
+done
+case "$da_4c" in *"from that skill's own first step"*) miss "seams: step 4c of /repo-setup:adopt follows any route the plugin names" ;; esac
+da_r6=$(awk '/^## 6\. Verify and report/{f=1;next} /^## /{f=0} f' "$da_sk/adopt/SKILL.md")
+for word in /design-assembly:new /design-assembly:upgrade 'now or later' 'never answer'; do
+  case "$da_r6" in *"$word"*) ;; *) miss "seams: the report of /repo-setup:adopt does not offer design-assembly's route once: $word" ;; esac
+done
+# The exit codes of /repo-setup:new hold for a repository without a floor too: the ledgers are laid
+# only on a floor.
+printf '%s\n' "$da_step" | grep -F '`1`' | grep -qF 'on a floor' || miss "seams: step 6 of /repo-setup:new says the ledgers are laid where there is no floor"
 # /repo-setup:new calls the plugin for every repository with screens, not only the design layer
 for word in 'has screens' '`next`' '`svelte`' '`react-vite`'; do
   case "$da_step" in *"$word"*) ;; *) miss "seams: step 6 of /repo-setup:new does not call the plugin for every repository with screens: $word" ;; esac

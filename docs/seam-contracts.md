@@ -107,7 +107,7 @@ ngày 2026-11-25: `tests/fixtures/design-assembly/seam.json`.
 | --- | --- | --- |
 | `/repo-setup:new`, chặng 6, bước 4 | `/design-assembly:init` với `--starter` (từ ngày 2026-12-02; trước đó `/design-assembly:adopt` với `--starter`) | Kho có màn hình (lớp `design`, stack `react-vite`, hay `package.json` khai `react`, `next`, `vue`, `svelte`) và phiên có plugin; sau các lệnh cài và bước viết miền, trước `next_commands.verify`. Kho không có sàn: plugin nói chưa có sàn, không đặt gì, câu `repo-declares` vẫn chờ |
 | `/repo-setup:new`, chặng 8 | Mời một lần đi tiếp, ngay hay để sau: `/design-assembly:adopt` khi kho dựng với màu thương hiệu (câu trả lời `brand_primary`), `/design-assembly:new` ở các kho khác | Khi bước 4 đã đặt sổ |
-| `/repo-setup:adopt`, bước 4c | `/design-assembly:init` không `--starter` (có người), rồi lối nó chỉ: thường là `/design-assembly:adopt` không `--starter`, chạy `audit` trước; kho đã chạy công cụ thì `/design-assembly:upgrade` | Kho có màn hình, mọi stack; phiên có plugin; Makefile đã đọc `mk/*.mk` |
+| `/repo-setup:adopt`, bước 4c | `/design-assembly:init` không `--starter` (có người), rồi theo lối nó chỉ: `adopt` thì chạy `/design-assembly:adopt` không `--starter` (nó chạy `audit` trước); `new` hay `upgrade` thì không bắt đầu ở đây mà mời một lần trong báo cáo, ngay hay để sau; `nothing` thì nói một dòng điều plugin in ra. Không thêm chỗ dừng nào | Kho có màn hình, mọi stack; phiên có plugin; Makefile đã đọc `mk/*.mk` |
 | `/repo-setup:doctor` | Chỉ tới `/design-assembly:adopt` hay `/design-assembly:upgrade` | Mục 7 |
 
 Lời gọi đứng sau lệnh cài vì linh kiện và `@axe-core/playwright`, hai thứ plugin đọc để đặt sổ linh kiện
