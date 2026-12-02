@@ -555,6 +555,8 @@ DA_Q='d["design_ledgers"]'
   || miss "seams: doctor says a stamp at the installed version is behind: $(da_doc "$da" --design-assembly-version 0.34.0)"
 [ "$(da_doc "$da")" = "{'missing': [], 'stamp': '0.34.0', 'installed': None, 'behind': None, 'next': None}" ] \
   || miss "seams: without the installed version doctor guesses: $(da_doc "$da")"
+case "$(python3 "$S/doctor.py" --target "$da" 2>&1 || true)" in *"--design-assembly-version"*"not known"*) ;;
+  *) miss "seams: without the installed version doctor does not say the stamp cannot be compared" ;; esac
 [ "$(DA_Q='d["score"]' da_doc "$da")" = "$da_score0" ] || miss "seams: the design ledgers changed the score of doctor"
 da_text=$(python3 "$S/doctor.py" --target "$da" --design-assembly-version 0.35.0 2>&1 || true)
 case "$da_text" in *"0.34.0"*"0.35.0"*"/design-assembly:upgrade"*) ;; *) miss "seams: the doctor report does not say the stamp is behind and what runs it up" ;; esac
@@ -609,6 +611,22 @@ for bad in '"test:tests/nope.test.tsx"' x null '# todo' '""' '"test:tests/other.
 done
 dl_rows judgment '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
 dl_is "$DL_STATES" "a judgment row counts as held"
+dl_rows Judgment '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_STATES" "a judgment row written with a capital counts as held"
+# a path is read as the repository resolves it: the plugin's own tool behind ./ or .., and a file
+# outside the repository, hold nothing
+mkdir -p "$da/tools/design-assembly" && printf '// the tool\n' > "$da/tools/design-assembly/check.mjs"
+printf 'outside\n' > "$da/../dl-outside.txt"
+for bad in '"tool:./tools/design-assembly/check.mjs"' '"tool:tools/../tools/design-assembly/check.mjs"' '"tool:../dl-outside.txt"' '"tool:/etc/hosts"'; do
+  dl_rows closed '"test:tests/behavior.test.tsx"' "$bad"
+  dl_is "$DL_COLUMNS" "the check $bad holds display-kind"
+done
+rm -f "$da/../dl-outside.txt"; rm -r "$da/tools/design-assembly"
+# the decision is named as a word: a longer name that ends in it does not count
+printf '// nodecision:state-matrix\n' > "$da/tests/behavior.test.tsx"
+dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
+dl_is "$DL_STATES" "a test that names nodecision:state-matrix holds state-matrix"
+printf '// decision:state-matrix\n' > "$da/tests/behavior.test.tsx"
 dl_rows closed '"test:tests/behavior.test.tsx"' '"tool:tools/design_codegen.py"'
 rm "$da/tools/design_codegen.py"
 dl_is "$DL_COLUMNS" "a tool that is not there holds display-kind"
@@ -692,6 +710,14 @@ dm_fix=$(python3 "$S/doctor.py" --target "$dm" --json 2>/dev/null | json '"|".jo
 for word in /design-assembly:init again 'Never write'; do
   case "$dm_fix" in *"$word"*) ;; *) miss "seams: the fix of design-assembly's checks lacks: $word" ;; esac
 done
+# answered on the plugin's waiting list, init not run again: the line says so, and does not send the
+# owner back to answer
+mkdir -p "$dm/design/waiting"
+printf '{"id": "repo-declares", "kind": "question", "answer": "keep", "by": "Owner", "on": "2026-12-02"}\n' > "$dm/design/waiting/repo-declares.json"
+dm_said=$(python3 "$S/doctor.py" --target "$dm" --json 2>/dev/null | json '"".join(r.get("detail", "") for r in d["failed"] if r["id"] == "design_assembly_declared")')
+case "$dm_said" in *"was answered (keep, on 2026-12-02)"*"run /design-assembly:init again"*) ;; *) miss "seams: doctor says repo-declares is not answered where the owner answered it: $dm_said" ;; esac
+case "$dm_said" in *"is not answered"*) miss "seams: doctor sends the owner back to answer repo-declares again" ;; esac
+rm -r "$dm/design/waiting"
 grep -qF 'never write the gate step, the plugin' "$ROOT/plugins/repo-setup/skills/doctor/SKILL.md" \
   || miss "seams: /repo-setup:doctor may still fix design-assembly's checks by hand"
 # the plugin's gate step, as the plugin writes it (host-strings.json), joins make check-quick
