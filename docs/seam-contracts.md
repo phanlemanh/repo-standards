@@ -100,7 +100,8 @@ dòng đó.
 
 **Bên định nghĩa:** design-assembly: cờ `--starter` của lối `adopt` (quyết định 0085 của nó), `audit`,
 `new`, `upgrade`. **Bên gọi:** ba kỹ năng của kho này. Plugin ghi bộ sổ thiết kế; kho này chỉ gọi. Mẫu dữ
-liệu đọc ở design-assembly 0.59.0, ngày 2026-11-25: `tests/fixtures/design-assembly/seam.json`.
+liệu đọc ở design-assembly 0.110.0 (commit `d7fc6d5`), ngày 2026-12-02; lần đọc trước ở bản 0.59.0,
+ngày 2026-11-25: `tests/fixtures/design-assembly/seam.json`.
 
 | Chỗ gọi | Gọi gì | Khi nào |
 | --- | --- | --- |
@@ -134,6 +135,20 @@ bộ hướng dẫn không dành cho nó, nên lời mời là `adopt`, nơi ng�
 
 Phiên không có plugin thì kỹ năng nói một dòng thiếu gì và cách cài, rồi đi tiếp; không dừng.
 
+**Điều plugin nay xin công cụ dựng kho, chưa có câu trả lời ở đây.** Từ bản 0.82.0 (đề bài 0019 của
+plugin, ngày 2026-11-29), kỹ năng `init` của plugin viết: một công cụ dựng kho gọi
+`init.mjs --target <repo> --starter` ngay sau khi đặt sàn. Lời gọi ấy chạy `adopt.mjs --starter` như
+trên, rồi bước «plugs», và đặt lên hàng chờ câu `repo-declares`: kho khai cho cả đội những plugin và máy
+chủ nào. Chỉ sau khi chủ kho trả lời câu ấy, `init` mới gộp phần khai vào `.claude/settings.json` và
+`.mcp.json`; mục đã có trong tệp được giữ nguyên từng byte, mục nói khác thì được báo là giữ, không bị
+ghi đè hay gỡ. Mã thoát vẫn 0, 1, 2 cùng nghĩa. Mục plugin khai cho chính nó trùng đúng mục setup ghi
+(`design-assembly@design-assembly`, chợ `design-assembly` từ `phanlemanh/design-assembly`).
+
+Kho này chưa đổi theo: kỹ năng `new` vẫn gọi `adopt --starter`, và setup vẫn tự ghi mục khai plugin
+trước khi chủ kho được hỏi. Hệ quả đo được: ở một kho setup dựng, chủ kho có từ chối `repo-declares` thì
+mục ấy vẫn còn, vì `init` không gỡ điều đã có. Ai ghi mục ấy là một câu hỏi còn mở, chờ chủ kho; trang này
+chưa trả lời.
+
 Mỗi bản sao của kho có lớp `design` có plugin: `.claude/settings.json` sinh ra biết chợ
 `phanlemanh/design-assembly` và bật `design-assembly@design-assembly`, bên cạnh mục repo-standards khi
 có `--var marketplace`. Kho không có lớp `design` không có gì của plugin. Mẫu dùng chỗ giữ chỗ mới
@@ -149,7 +164,7 @@ nghĩa mẫu dữ liệu đọc từ plugin, nên đọc lại mẫu ở một b
 **Bên định nghĩa:** design-assembly: cột «From birth» của hợp đồng, và `design/tool-stamp.json`. **Bên
 đọc:** `plugins/repo-setup/scripts/design_ledgers.py`, gọi từ `doctor.py`.
 
-Bảy sổ một kho có từ lúc ra đời, theo design-assembly 0.59.0:
+Bảy sổ một kho có từ lúc ra đời, theo design-assembly 0.110.0 (không đổi từ bản 0.59.0):
 
 - `design/decisions.yaml`
 - `design/tokens.json`
@@ -172,7 +187,9 @@ không tìm plugin trên máy.
 Kho này không ghi tệp nào trong bảy sổ, dấu bản, `tools/design-assembly/` hay `mk/design-assembly.mk`:
 mỗi sổ một người ghi. Cũng không ghi `tests/e2e/floating-parts.spec.ts`: từ bản 0.57.0, `adopt --starter`
 đặt tệp kiểm ấy ở kho có trình duyệt kiểm thử (`@playwright/test`) mà chưa có nó, và thư mục `tests/e2e`
-là `testDir` của sàn. Kho chưa có món nào từ nguồn ngoài thì tệp không khai bài nào.
+là `testDir` của sàn. Kho chưa có món nào từ nguồn ngoài thì tệp không khai bài nào. Và không ghi
+`.claude/rules/design-assembly.md`, trang luật plugin viết lại mỗi lần nó đặt công cụ (có từ trước bản
+0.59.0, lần đọc ấy sót): trang luật của sàn là `.claude/rules/ui.md`, một tệp khác.
 
 **Kho có màn hình** (từ ngày 2026-12-02, chủ kho trả lời câu (a) của đề bài
 `docs/superpowers/specs/2026-12-02-design-system-from-setup-design.md`, PR 118: «Theo khuyến nghị»):
@@ -204,7 +221,7 @@ ghi tệp nào của plugin), 51k (doctor trên một kho có sàn: thiếu cả
 **Bên định nghĩa:** kho này. **Bên dùng:** design-assembly, qua `host-make.mjs` của nó.
 
 `tests/fixtures/design-assembly/host-strings.json` là bản chép nguyên `references/host-strings.json` của
-design-assembly 0.59.0: mọi chuỗi plugin đọc trong Makefile, `mk/` và `package.json` của kho chủ. Plugin
+design-assembly 0.110.0: mọi chuỗi plugin đọc trong Makefile, `mk/` và `package.json` của kho chủ. Plugin
 không đọc workflow nào. Trên một kho sinh với `--preset react-vite --with design`, chưa chạy lệnh cài, mỗi
 chuỗi có một câu trả lời:
 
@@ -215,6 +232,7 @@ chuỗi có một câu trả lời:
 | `gate-joins-check`, `gate-runs-check`, `gate-step-file` | Bước cổng `mk/design-assembly.mk` là của plugin: setup không ghi tệp đó |
 | `tool-pointer` | `tools/design_guards.mjs` của sàn có trong `mk/design.mk`; ba dòng sổ của plugin trỏ vào nó |
 | `test-in-check-targets`, `derived-targets-defined`, `derived-files` | `mk/derived.mk`, đọc trước `mk/design-assembly.mk`, khai `DERIVED_TARGETS` và `DERIVED_FILES`; `derived` chạy mọi đích trong danh sách, `derived-untracked` đọc danh sách tệp |
+| `check-script`, `script-runs-check` | Không áp vào: hai chuỗi này chỉ được đọc ở kho không có Makefile đọc `mk/*.mk`, nơi cổng là một script `design:check` trong `package.json` (từ bản 0.66.0 của plugin). Setup luôn đặt Makefile có `-include mk/*.mk`, nên plugin đi lối make, không đọc và không ghi script ấy (khoá `script_writes`) |
 
 Ba dòng bước cổng ghi (`CHECK_TARGETS += design-assembly`, `DERIVED_TARGETS += design-derived`,
 `DERIVED_FILES += …`) chạy đúng chỗ mục 1 hứa, và `make_wiring.py` nhận ra hai đích. Tệp JSON plugin khai
@@ -233,10 +251,12 @@ Bài kiểm: 51g.
 **Bên định nghĩa:** kho này: hình của `ontology/` trong repo sinh ra, và phép kiểm mô hình
 (`tools/wiki_lint.py` cùng `tools/ontology_actions.py` và `tools/ontology_checks.py`, chạy trong
 `make ontology`). **Bên đọc:**
-design-assembly, qua `screen-actions.mjs`, `columns.mjs`, `brief-readers.mjs` và hai phép kiểm
-`screen-actions`, `screen-actions-seen` của nó. Danh sách đọc ở design-assembly 0.85.0 (commit
-`863eb87`), ngày 2026-11-30: `tests/fixtures/design-assembly/model-keys.json`. Mục 6 đến 8 đọc ở bản
-0.59.0: hai bản mẫu chưa cùng một bản.
+design-assembly, qua `screen-actions.mjs`, `columns.mjs`, `record-states.mjs`, `structure-facts.mjs`,
+`structure-first.mjs`, `brief-readers.mjs`, `brief-branch.mjs` và sáu phép kiểm `screen-actions`,
+`screen-actions-seen`, `failure-states`, `structure-coverage`, `record-states`, `structure-first` của nó.
+Danh sách đọc ở design-assembly 0.110.0 (commit `d7fc6d5`), ngày 2026-12-02:
+`tests/fixtures/design-assembly/model-keys.json`. Lần đọc trước ở bản 0.85.0 (commit `863eb87`), ngày
+2026-11-30. Mục 6 đến 9 nay đọc cùng một bản.
 
 Mục này ghim nguyên trạng. Nó không đổi hành vi nào ở kho này; nó ghi điều bên kia đang dựa vào, để
 một lần đổi hình của mô hình là một lần đổi có chủ ý. Vì sao có mục này: xem
@@ -251,7 +271,9 @@ một lần đổi hình của mô hình là một lần đổi có chủ ý. V�
 | `ontology/actions.yaml` | `roles` | có | Vai được chạy thao tác; vai kế thừa cũng tính |
 | `ontology/actions.yaml` | `scope` | có | Cách viết khác của `roles` cộng `own`: mỗi vai mang `own` hoặc `all`; bên kia lấy tên vai từ các khoá của nó |
 | `ontology/actions.yaml` | `status` | có | `live` (mặc định) hoặc `planned`; bên kia coi `planned` là thao tác dự kiến |
-| `ontology/actions.yaml` | `states` | có, bên kia chưa đọc | Các trạng thái của thực thể mà thao tác chạy được; thiếu khoá là mọi trạng thái |
+| `ontology/actions.yaml` | `states` | có | Các trạng thái của thực thể mà thao tác chạy được; thiếu khoá là mọi trạng thái. Bên kia đọc từ bản 0.97.0 (`record-states.mjs`) |
+| `ontology/actions.yaml` | `input` | có | Các trường của biểu mẫu. `structure-first` so khoá này giữa nhánh và gốc: thao tác đổi `input` phải có lại dòng trong `design/structure.yaml` |
+| `ontology/actions.yaml` | `inputs` | không đọc | Bên kia đọc `inputs` trước, `input` khi không có; kho này chỉ dùng `input` |
 | `ontology/roles.yaml` | `roles` | có | Danh sách vai |
 | `ontology/roles.yaml` | `name` | có | |
 | `ontology/roles.yaml` | `inherits` | có | Vai giữ cả thứ mà vai nó kế thừa được giao |
@@ -259,15 +281,20 @@ một lần đổi hình của mô hình là một lần đổi có chủ ý. V�
 | `ontology/entities/<Name>.yaml` | `lifecycle.via` | có | Phần con: ai xem được cha thì xem được nó |
 | `ontology/entities/<Name>.yaml` | `lifecycle.<operation>.later` | có | Bên kia kê là nợ, không báo đỏ |
 | `ontology/entities/<Name>.yaml` | `lifecycle.<operation>.never` | có | Ở ô `query`: màn hiện thực thể ấy thì bên kia báo đỏ |
+| `ontology/entities/<Name>.yaml` | `lifecycle.<operation> as a name` | từ chối | Bên kia đọc một ô viết là chữ `later`, `never`, hay tên (danh sách tên) thao tác làm việc ấy. Ở đây ô chỉ là `{later: …}` hoặc `{never: …, decided_by: …}`, dạng khác thì đỏ |
+| `ontology/entities/<Name>.yaml` | `lifecycle.attach` | từ chối | Ô thứ năm của bên kia. Ở đây `attach` được trả lời trên quan hệ; trên thực thể là khoá lạ, đỏ |
+| `ontology/entities/<Name>.yaml` | `lifecycle.command` | từ chối | Tên các lệnh; khoá lạ ở đây, đỏ |
 | `ontology/entities/<Name>.yaml` | `properties` | có | Tên các trường của thực thể |
 | `ontology/entities/<Name>.yaml` | `properties.<property>.display` | không đọc | Loại cột của bảng; khoá do bên kia đặt nghĩa |
-| `ontology/entities/<Name>.yaml` | `states` | có, bên kia chưa đọc | Khối trạng thái của bản ghi; chỉ thực thể có khối này mới bị hỏi |
-| `ontology/entities/<Name>.yaml` | `states.property` | có, bên kia chưa đọc | Thuộc tính enum giữ trạng thái |
-| `ontology/entities/<Name>.yaml` | `states.initial` | có, bên kia chưa đọc | Trạng thái của bản ghi vừa tạo |
-| `ontology/entities/<Name>.yaml` | `states.draft` | có, bên kia chưa đọc | Các trạng thái mà bản ghi còn là bản nháp; có thể bỏ |
-| `ontology/entities/<Name>.yaml` | `states.moves` | có, bên kia chưa đọc | Mỗi bước là `{from, to, by}`; `by` là một thao tác `update` hay `command` của thực thể |
+| `ontology/entities/<Name>.yaml` | `properties.<property>.type` | có | Bản tóm (`brief-readers.mjs`) đọc từ trước bản 0.85.0; lần đọc ấy sót |
+| `ontology/entities/<Name>.yaml` | `states` | có | Khối trạng thái của bản ghi; chỉ thực thể có khối này mới bị hỏi |
+| `ontology/entities/<Name>.yaml` | `states.property` | có | Thuộc tính enum giữ trạng thái |
+| `ontology/entities/<Name>.yaml` | `states.initial` | có | Trạng thái của bản ghi vừa tạo |
+| `ontology/entities/<Name>.yaml` | `states.draft` | có | Các trạng thái mà bản ghi còn là bản nháp; có thể bỏ. Bên kia đề nghị `mode: draft` từ đây |
+| `ontology/entities/<Name>.yaml` | `states.moves` | có | Mỗi bước là `{from, to, by}`; bên kia đọc `from` và `to` |
+| `ontology/entities/<Name>.yaml` | `states.moves.by` | có, bên kia chưa đọc | Một thao tác `update` hay `command` của thực thể |
 
-Ba chữ ở cột «Kho này»:
+Bốn chữ ở cột «Kho này»:
 
 - **có:** phép kiểm mô hình đọc khoá ấy; một giá trị sai thì `make ontology` đỏ.
 - **có, bên kia chưa đọc:** như «có», nhưng design-assembly ở bản ghi trên chưa đọc khoá ấy (khoá
@@ -276,6 +303,9 @@ Ba chữ ở cột «Kho này»:
   câu 4).
 - **không đọc:** không công cụ nào ở đây đọc khoá ấy, và không công cụ nào từ chối nó. `display` không
   vào mã sinh ra.
+- **từ chối:** bên kia đọc một dạng mà phép kiểm mô hình ở đây báo đỏ. Kho do setup dựng không bao giờ
+  mang dạng ấy, nên bên kia chỉ gặp nó ở kho khác. Không có gì phải sửa ở đây; ghi để một lần nới phép
+  kiểm cho dạng ấy là một lần đổi có chủ ý.
 
 `scope` và `status` được đọc đủ từ ngày 2026-12-01
 ([đề bài](superpowers/specs/2026-11-30-record-states-and-planned-actions-design.md), mục 2.1 và 2.2):
@@ -316,6 +346,10 @@ Về tệp:
 - **`ontology/glossary.md`** chỉ được nêu như một đường dẫn khi tệp có mặt. Ở repo giữ từ điển theo mảnh,
   tệp này là tệp vẽ ra, có sau `make derived`.
 - **`ontology/relations.yaml`** bên kia chưa đọc.
+- **`structure-first`** (có từ bản 0.96.0) đọc cả mô hình ở gốc nhánh qua git, không chỉ trên đĩa: một thao
+  tác thêm trên nhánh (tên mới, hay đổi `entity` hay `kind`), hoặc đổi `input`, cần một dòng trong
+  `design/structure.yaml` có `surface` và `mode`. Thao tác không có `entity` không thành cặp nên không bị
+  hỏi. Kho chưa có sổ màn ở gốc, hay chưa có commit nào, thì không so gì.
 
 Điều kho này giữ: đường dẫn ba tệp, tên các khoá «có» và nghĩa của `kind`, `scope` và `status`; không
 từ chối `display`; tệp thực thể của mẫu đọc theo dòng ra đúng các thuộc tính mà YAML có. Các khoá «có,

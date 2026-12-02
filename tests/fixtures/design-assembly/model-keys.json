@@ -1,20 +1,25 @@
 {
-  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py and tools/ontology_checks.py, reads it) or `unread` (not read, and not refused). `offers` lists keys this side defines and checks that the plugin did not read at that version: the page carries them as «có, bên kia chưa đọc». Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
+  "about": "The files and keys of a repository's domain model (ontology/) that the design-assembly plugin reads, taken from the plugin's own source at the version below. This setup defines the model; the plugin reads it. `here` says how this side holds each key: `defined` (the model check, tools/wiki_lint.py with tools/ontology_actions.py and tools/ontology_checks.py, reads it), `unread` (not read, and not refused) or `refused` (the plugin reads a form the model check here calls red, so a repository of this setup never carries it). `offers` lists keys this side defines and checks that the plugin did not read at that version: the page carries them as «có, bên kia chưa đọc». Test 51l in tests/seams.sh pins this side against the list; nothing here runs the plugin. To read a newer version: open the files under `from` in the plugin, list again every key they read from ontology/, change `reads`, `version`, `commit` and `read`, and section 9 of docs/seam-contracts.md with them.",
   "plugin": "design-assembly",
   "marketplace": "phanlemanh/design-assembly",
-  "version": "0.85.0",
-  "commit": "863eb87",
-  "read": "2026-11-30",
+  "version": "0.110.0",
+  "commit": "d7fc6d5",
+  "read": "2026-12-02",
   "from": [
-    "plugins/design-assembly/templates/tools/design-assembly/screen-actions.mjs: modelOfFiles, readModel, modelOf, rootOf, screenActions and its debts",
+    "plugins/design-assembly/templates/tools/design-assembly/screen-actions.mjs: modelOfFiles, readModel, modelOf, rootOf, screenActions and its debts, structurePairsOf, structureCoverage, failureStatesProblem",
     "plugins/design-assembly/templates/tools/design-assembly/columns.mjs: readDisplays",
+    "plugins/design-assembly/templates/tools/design-assembly/record-states.mjs: recordStatesOf, offeredBy, recordStatesProblem",
+    "plugins/design-assembly/templates/tools/design-assembly/structure-facts.mjs: pairsOf, exempt, namesIn, STRUCTURE_KEYS",
+    "plugins/design-assembly/templates/tools/design-assembly/structure-first.mjs: sideOf, structureTouched, inputsOf, readStructureBranch",
+    "plugins/design-assembly/templates/tools/design-assembly/screen-actions-seen.mjs: the walking plan",
     "plugins/design-assembly/scripts/brief-readers.mjs: the fields of an entity, and the path of the glossary",
-    "plugins/design-assembly/templates/tools/design-assembly/check.mjs: the checks screen-actions and screen-actions-seen"
+    "plugins/design-assembly/scripts/brief-branch.mjs: modelWritten, fieldsOf, branchOf",
+    "plugins/design-assembly/templates/tools/design-assembly/check.mjs: the checks screen-actions, screen-actions-seen, failure-states, structure-coverage, record-states and structure-first"
   ],
   "files": {
-    "ontology/actions.yaml": "its presence is what the plugin joins on: without the file its check screen-actions says nothing is joined",
+    "ontology/actions.yaml": "its presence is what the plugin joins on: without the file its check screen-actions says nothing is joined. A file whose `actions` is not a list is unreadable; structure-first fails on that only when the branch brought it in. structure-first also reads the file at the merge base, through git",
     "ontology/roles.yaml": "read whole",
-    "ontology/entities/<Name>.yaml": "the file's name is the entity's name; a file whose name starts with _ is passed over; columns.mjs reads only a file whose name starts with a capital letter",
+    "ontology/entities/<Name>.yaml": "the file's name is the entity's name; a file whose name starts with _ is passed over, and so is a folder; columns.mjs reads only a file whose name starts with a capital letter. structure-first also reads the files at the merge base, through git",
     "ontology/glossary.md": "only named, as a path, when it is there; its text is not read",
     "ontology/relations.yaml": "not read"
   },
@@ -26,6 +31,9 @@
     { "file": "ontology/actions.yaml", "key": "roles", "here": "defined" },
     { "file": "ontology/actions.yaml", "key": "scope", "here": "defined" },
     { "file": "ontology/actions.yaml", "key": "status", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "states", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "input", "here": "defined" },
+    { "file": "ontology/actions.yaml", "key": "inputs", "here": "unread" },
     { "file": "ontology/roles.yaml", "key": "roles", "here": "defined" },
     { "file": "ontology/roles.yaml", "key": "name", "here": "defined" },
     { "file": "ontology/roles.yaml", "key": "inherits", "here": "defined" },
@@ -33,16 +41,29 @@
     { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.via", "here": "defined" },
     { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.<operation>.later", "here": "defined" },
     { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.<operation>.never", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.<operation> as a name", "here": "refused" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.attach", "here": "refused" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "lifecycle.command", "here": "refused" },
     { "file": "ontology/entities/<Name>.yaml", "key": "properties", "here": "defined" },
-    { "file": "ontology/entities/<Name>.yaml", "key": "properties.<property>.display", "here": "unread" }
+    { "file": "ontology/entities/<Name>.yaml", "key": "properties.<property>.display", "here": "unread" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "properties.<property>.type", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.property", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.initial", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.draft", "here": "defined" },
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.moves", "here": "defined" }
   ],
   "offers": [
-    { "file": "ontology/actions.yaml", "key": "states" },
-    { "file": "ontology/entities/<Name>.yaml", "key": "states" },
-    { "file": "ontology/entities/<Name>.yaml", "key": "states.property" },
-    { "file": "ontology/entities/<Name>.yaml", "key": "states.initial" },
-    { "file": "ontology/entities/<Name>.yaml", "key": "states.draft" },
-    { "file": "ontology/entities/<Name>.yaml", "key": "states.moves" }
+    { "file": "ontology/entities/<Name>.yaml", "key": "states.moves.by" }
   ],
-  "text_shape": "columns.mjs reads `display` from the text of an entity's file, line by line: `properties:` at the left edge, each property two spaces in, and `display:` on the property's line or on a line of its own four or more spaces in."
+  "text_shape": "columns.mjs reads `display` from the text of an entity's file, line by line: `properties:` at the left edge, each property two spaces in, and `display:` on the property's line or on a line of its own four or more spaces in.",
+  "notes": {
+    "lifecycle.<operation> as a name": "structure-facts.mjs reads a cell of lifecycle written as the string later or never, or as the name (or a list of names) of the actions that do it; here a cell is {later: ...} or {never: ..., decided_by: ...} and any other form is red",
+    "lifecycle.attach": "the plugin's cells are create, query, update, delete and attach; here attach is answered on a relation, and lifecycle.attach on an entity is an unknown key",
+    "lifecycle.command": "a name or a list of names of commands; an unknown key here",
+    "input": "structure-first compares an action's inputs (inputs, or input when there is none) between the branch and its base: an action whose input changed needs its row in design/structure.yaml again",
+    "inputs": "read before input by the plugin; this side uses input only and does not refuse inputs",
+    "properties.<property>.type": "read by the brief (brief-readers.mjs) since before 0.85.0; that reading missed it",
+    "states.moves.by": "the plugin reads only from and to of each move"
+  }
 }
