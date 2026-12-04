@@ -83,7 +83,8 @@ for said in ("A pull request the gate held back is a person's decision",
              "A person's word is that decision",
              "the workflow that drives you recorded it",
              "merge it with the repository's `merge_method`",
-             "the merge waits for a person's word"):
+             "the merge waits for a person's word",
+             "An agent that GitHub started (from an issue, a comment or CI) never merges it"):
     if said not in rules:
         bad.append(f"AGENTS.md does not say: {said}")
 for gone in ("never merge it yourself", "a person presses merge", "Do not merge a pull request yourself"):
