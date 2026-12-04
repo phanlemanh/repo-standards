@@ -12,14 +12,18 @@ needs a code owner.
   to CI or `make check` that takes something away from what the checks run; adding a job, a step
   or a target is not. <!-- kept: autonomy-gate -->
 - When the work needs such a change, draft it in a pull request of its own, with nothing else in
-  it, and never merge it yourself. To change who decides a merge (`governance/autonomy.yaml`),
-  follow `.claude/skills/autonomy-change/SKILL.md`. <!-- kept: word -->
+  it. To change who decides a merge (`governance/autonomy.yaml`), follow
+  `.claude/skills/autonomy-change/SKILL.md`. <!-- kept: word -->
 - When you open a pull request, turn auto-merge on for it with the method `merge_method` in
   `governance/autonomy.yaml` names: `gh pr merge <number> --auto --squash` or `--merge`. GitHub
   merges it once the required checks pass. For a change that is not `low`, the required check
   `autonomy` turns it off and stays red until it is off. Where the policy says `auto_merge: false`,
-  turn nothing on: a person presses merge. <!-- kept: autonomy-gate -->
-- Do not merge a pull request yourself, and do not turn auto-merge on again for one the gate held
-  back: a `medium` or `high` merge is a person's decision. <!-- kept: word -->
-- Never delete or weaken a test to get green, and never loosen an `agent:` setting in `ontology/`
-  on your own. <!-- kept: autonomy-gate -->
+  turn nothing on: the merge waits for a person's word, as below. <!-- kept: autonomy-gate -->
+- A pull request the gate held back is a person's decision: on your own, do not merge it and do not
+  turn auto-merge on again for it. A person's word is that decision, whether they say it to you in
+  the session or the workflow that drives you recorded it (a sign-off that says to merge). Once
+  that word is there for this pull request, given after the pull request named the row of the
+  autonomy card that holds it, merge it with the repository's `merge_method`. Until then, say in
+  the pull request what the person has to decide, and go on with other work. <!-- kept: word -->
+- Never delete or weaken a test to get green. <!-- kept: word -->
+- Never loosen an `agent:` setting in `ontology/` on your own. <!-- kept: autonomy-gate -->

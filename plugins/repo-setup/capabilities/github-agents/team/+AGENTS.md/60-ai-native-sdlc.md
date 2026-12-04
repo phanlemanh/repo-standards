@@ -26,7 +26,7 @@ for when to stop.
   spec, post it on the issue, add `spec:needs-approval`, and do the part you may do. <!-- kept: word -->
 - One intent → one branch → one PR. Keep PRs small; split if the spec has independent parts. <!-- kept: word -->
 - Every acceptance criterion maps to at least one test. <!-- kept: word -->
-- Never delete or weaken a test to pass CI (it raises the tier anyway). <!-- kept: autonomy-gate -->
+- Never delete or weaken a test to pass CI. <!-- kept: word -->
 - The PR description follows the template, including **Human decisions needed**. <!-- kept: word -->
 - Working from an issue whose intent is unclear: ask on the issue. Do not guess requirements. <!-- kept: word -->
 

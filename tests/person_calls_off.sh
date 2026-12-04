@@ -72,4 +72,44 @@ assert len(r) == 1 and 'rules.test_deletions_raise_to' in r[0]['keys'], d['calle
 " 2>&1) || miss "person calls off: the card of a policy with the test rule on: $out"
 case "$(python3 "$pc/tools/autonomy_card.py" --root "$pc")" in *'To have a person here: add "**/.claude/**" to high'*) ;; *) miss "person calls off: the printed card does not show the switch for .claude/" ;; esac
 
+# 69d. a person's word is the decision to merge; the generated rules say when the machine merges,
+#      and add no stop; the test rule is kept by word, the agent rule by the gate
+out=$(python3 - "$pc/AGENTS.md" "$pc/.claude/skills/autonomy-change/SKILL.md" "$ROOT/plugins/repo-setup" <<'PY' 2>&1
+import pathlib, sys
+rules, skill = (" ".join(pathlib.Path(p).read_text(encoding="utf-8").split()) for p in sys.argv[1:3])
+plugin = pathlib.Path(sys.argv[3])
+bad = []
+for said in ("A pull request the gate held back is a person's decision",
+             "A person's word is that decision",
+             "the workflow that drives you recorded it",
+             "merge it with the repository's `merge_method`",
+             "the merge waits for a person's word"):
+    if said not in rules:
+        bad.append(f"AGENTS.md does not say: {said}")
+for gone in ("never merge it yourself", "a person presses merge", "Do not merge a pull request yourself"):
+    if gone in rules:
+        bad.append(f"AGENTS.md still says: {gone}")
+if "Never merge it and never turn on auto-merge" in skill:
+    bad.append("the autonomy-change skill still says never merge")
+if "When the person tells you to merge this pull request" not in skill:
+    bad.append("the autonomy-change skill does not take the person's word")
+if "the gate raises a deleted or weakened test" in skill:
+    bad.append("the autonomy-change skill still says the gate raises a weakened test")
+for key in ("rules.test_deletions_raise_to: medium", '"**/.claude/**"'):
+    if key not in skill:
+        bad.append(f"the autonomy-change skill has no row for {key}")
+frag = (plugin / "presets/_core/team/+AGENTS.md/55-autonomy.md").read_text(encoding="utf-8")
+flat = " ".join(frag.split())
+if "Never delete or weaken a test to get green. <!-- kept: word -->" not in flat:
+    bad.append("the rule about tests is not an item of its own, kept by word")
+if "Never loosen an `agent:` setting in `ontology/` on your own. <!-- kept: autonomy-gate -->" not in flat:
+    bad.append("the rule about agent settings is not an item of its own, kept by the gate")
+for agent in ("agent-implement.yml", "agent-ci-fix.yml"):
+    text = (plugin / "capabilities/github-agents/team/dot.github/workflows" / agent).read_text(encoding="utf-8")
+    if "never merge it" not in text:
+        bad.append(f"{agent} lost its never merge")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+) || miss "person calls off: the merge sentences: $out"
+
 echo "ok  person calls off by default (or misses reported above)"
