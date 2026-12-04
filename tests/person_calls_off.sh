@@ -162,6 +162,15 @@ grep -q '^  test_deletions_raise_to: high$' "$TMP/pc-up-own/governance/autonomy.
   || miss "person calls off: the upgrade did not keep, between conflict markers, a test rule the repository set itself"
 [ "$(cat "$TMP/pc-up-own.rc")" = 1 ] || miss "person calls off: a policy whose test rule the repository set is not marked ($(cat "$TMP/pc-up-own.rc"))"
 case "$(pc_notes "$TMP/pc-up-own")" in *"is now low"*) miss "person calls off: a marked policy is told the test rule is now low" ;; esac
+case "$(pc_notes "$TMP/pc-up-own")" in *'high no longer names **/.claude/**'*) ;; *) miss "person calls off: a policy marked at the test rule is not told .claude/ left high, though that line moved" ;; esac
+# a policy whose owner narrowed .claude/ itself (as onehub-inventory did) is marked there, and still
+# told that the test rule, which moved outside the markers, is off
+pc_up "$TMP/pc-up-narrow" 's|^  - "\*\*/\.claude/\*\*"$|  - ".claude/settings*"|'
+[ "$(cat "$TMP/pc-up-narrow.rc")" = 1 ] && grep -q '^<<<<<<<' "$TMP/pc-up-narrow/governance/autonomy.yaml" \
+  || miss "person calls off: a policy that narrowed .claude/ itself is not marked ($(cat "$TMP/pc-up-narrow.rc"))"
+pc_n=$(pc_notes "$TMP/pc-up-narrow")
+case "$pc_n" in *"rules.test_deletions_raise_to is now low"*) ;; *) miss "person calls off: a policy marked at .claude/ is not told the test rule is off: '$pc_n'" ;; esac
+case "$pc_n" in *"no longer names"*) miss "person calls off: a policy that narrowed .claude/ itself is told .claude/ left high" ;; esac
 out=$(python3 -c "
 import sys; sys.path.insert(0, sys.argv[1])
 from policy_notes import policy_notes

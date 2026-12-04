@@ -2,8 +2,8 @@
 
 The list of files an upgrade changed does not say that a person is no longer called somewhere. Each
 change of that kind gets one line, with the switch that keeps the person there. apply.py prints them
-for the policy file only, when the upgrade updated or merged it; a policy left between conflict
-markers gets none.
+for the policy file only, when the upgrade updated, merged or marked it. In a marked policy only a line
+that moved outside the conflict markers counts: a line between them is the repository's to settle.
 
 Only the Python standard library is used (Python 3.11+).
 """
@@ -18,6 +18,7 @@ POLICY_DEFAULT = re.compile(rb"(?m)^default:[ \t]*([A-Za-z]+)[ \t]*$")
 TEST_RULE = re.compile(rb"(?m)^[ \t]+test_deletions_raise_to:[ \t]*([A-Za-z]+)[ \t]*$")
 CLAUDE_ALL = re.compile(rb'(?m)^[ \t]*-[ \t]*"\*\*/\.claude/\*\*"[ \t]*(#.*)?$')
 CLAUDE_SETTINGS = re.compile(rb'(?m)^[ \t]*-[ \t]*"\*\*/\.claude/settings\*"[ \t]*(#.*)?$')
+CONFLICT = re.compile(rb"(?ms)^<<<<<<< .*?^>>>>>>> [^\n]*\n?")
 
 
 def _value_moved(pattern: re.Pattern[bytes], before: bytes, after: bytes, old: bytes, new: bytes) -> bool:
@@ -54,5 +55,6 @@ def policy_notes(key: str, before: bytes, after: bytes) -> list[str]:
     """The lines for an upgrade that turned `before` into `after`; [] for any file but the policy."""
     if key != POLICY_FILE:
         return []
-    found = (note(before, after) for note in (_default_note, _test_rule_note, _claude_note))
+    settled = CONFLICT.sub(b"", after)
+    found = (note(before, settled) for note in (_default_note, _test_rule_note, _claude_note))
     return [line for line in found if line]

@@ -22,7 +22,8 @@ What breaks on upgrade:
   prints one line for each: the test rule is now `low`, and `high` no longer names `**/.claude/**`.
   Each line names the switch that keeps the person there.
 - **A policy whose owner changed one of those lines** gets conflict markers at that line, and no line
-  about it.
+  about it. The other line still moves with the template, and the upgrade says so: a repository that
+  narrowed `.claude/` itself is marked there and told that the test rule is now `low`.
 - **A policy without the key `rules.test_deletions_raise_to` also stops raising a changed test, and
   no line says so.** Add the key with `medium` to keep it as it was.
 - **`AGENTS.md` changes its merge sentences** on the upgrade: a held pull request merges on a

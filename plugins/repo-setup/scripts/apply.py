@@ -533,7 +533,7 @@ def main(argv: list[str] | None = None) -> int:
             if key in results["updated"] + results["merged"] and key in LOCK_SOURCES and record:
                 notes.append(f"{key} changed: run the install command again to update the "
                              f"lockfile ({LOCK_SOURCES[key]})")
-            if key in results["updated"] + results["merged"] and write is not None:
+            if key in results["updated"] + results["merged"] + results["marked"] and write is not None:
                 notes.extend(policy_notes.policy_notes(key, current, write))
         else:
             if key in prev_hashes:
