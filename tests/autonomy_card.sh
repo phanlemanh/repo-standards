@@ -189,7 +189,15 @@ acd_save "$acd_b" one
 printf 'def test_a():\n    assert 1\n' > "$acd_b/tests/test_x.py"
 git -C "$acd_b" add tests/test_x.py
 acd_save "$acd_b" two
+# The test rule is off by default (69): a removed test calls nobody, so it has no row; with the
+# rule on, its row says a guard was loosened.
 out=$(acd_tier "$acd_b" "" --base HEAD~1 --head HEAD 2>&1 | python3 -c "
+import json, sys
+assert json.load(sys.stdin)['card'] is None
+" 2>&1) || miss "autonomy card: a removed test has a row while the test rule is off: $out"
+acd_on="$TMP/acd-test-rule.yaml"
+sed 's/^  test_deletions_raise_to: .*$/  test_deletions_raise_to: medium/' "$acd_b/governance/autonomy.yaml" > "$acd_on"
+out=$(acd_tier "$acd_b" "$acd_on" --base HEAD~1 --head HEAD 2>&1 | python3 -c "
 import json, sys
 c = json.load(sys.stdin)['card']
 assert c['why'] == 'a guard was loosened', c

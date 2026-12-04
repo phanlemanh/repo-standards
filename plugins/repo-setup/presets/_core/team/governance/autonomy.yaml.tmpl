@@ -94,8 +94,10 @@ high:
 
 # A loosened guard is found by the machine, on any path; then a person decides.
 rules:
-  # Deleting or rewriting test code is not "low": it can hide a regression.
-  test_deletions_raise_to: medium
+  # A change that removes or rewrites test code merges like any other. To have a person merge it,
+  # set this to medium. The rule reads lines, not meaning: it raises every change that takes a line
+  # out of a test file, or adds a skip.
+  test_deletions_raise_to: low
   # An action in ontology/ that is less guarded than before (`agent: forbidden` or `confirm`
   # loosened or removed) widens what agents may do. Each action is compared with itself.
   agent_guard_removals_raise_to: high

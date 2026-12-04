@@ -38,7 +38,7 @@ from repo_ontology import YamlError, find_repo_root, load_yaml_file, parse_yaml
 TIERS = ["low", "medium", "high"]
 # The tiers the policy's rules fall back to when it does not name one.
 DEFAULT_TIER = "medium"
-TEST_RAISE_TIER = "medium"
+TEST_RAISE_TIER = "low"
 GUARD_RAISE_TIER = "high"
 CI_RAISE_TIER = "high"
 DEPENDENCY_TIER = "high"
