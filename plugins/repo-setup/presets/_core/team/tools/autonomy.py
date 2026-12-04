@@ -3,7 +3,7 @@
 
   low     may merge with no approval once the required checks are green (with the agent
           pipeline, auto-merge does it; without it nothing merges the pull request for you)
-  medium  nothing proves this change yet, or a guard was loosened: a person merges it
+  medium  nothing proves this change yet, or a guard was loosened: it merges on a person's word
   high    changes the rules of the game: a code owner decides
 
 A tier says who decides the merge. It is never a reason to stop and ask before working.

@@ -28,6 +28,17 @@ grep -q '^  test_deletions_raise_to: medium$' "$TMP/pc-on.yaml" || miss "person 
 [ "$(pc_change "$TMP/pc-on.yaml")" = medium ] || miss "person calls off: the switch does not turn the test rule back on"
 sed '/^  test_deletions_raise_to:/d' "$pc/governance/autonomy.yaml" > "$TMP/pc-nokey.yaml"
 [ "$(pc_change "$TMP/pc-nokey.yaml")" = low ] || miss "person calls off: a policy without the key still raises a rewritten test"
+pc_feature() { # <policy or ""> : the tier of a feature change that edits code and rewrites one test line
+  git -C "$pc" checkout -q -B pc-feature main
+  mkdir -p "$pc/src" "$pc/tests"; echo 'A = 1' > "$pc/src/feature.py"; printf 'def test_f():\n    assert 1\n' > "$pc/tests/test_feature.py"
+  git -C "$pc" add -A && git -C "$pc" -c user.name=t -c user.email=t@t commit -qm seed
+  echo 'A = 2' > "$pc/src/feature.py"; printf 'def test_f():\n    assert 2\n' > "$pc/tests/test_feature.py"
+  git -C "$pc" -c user.name=t -c user.email=t@t commit -qam feature
+  ( cd "$pc" && python3 -B tools/autonomy.py ${1:+--policy "$1"} --base HEAD~1 --head HEAD 2>/dev/null | json 'd["tier"]' )
+  git -C "$pc" checkout -q main
+}
+[ "$(pc_feature "")" = low ] || miss "person calls off: a feature change that rewrites a test line calls a person by default"
+[ "$(pc_feature "$TMP/pc-on.yaml")" = medium ] || miss "person calls off: with the test rule on, a feature change that rewrites a test line is not medium"
 
 # 69b. under .claude/ only the settings are a rule of the game; skills, rules, commands and agents
 #      follow the default, also in a folder that happens to be called settings
@@ -62,6 +73,15 @@ import json, sys
 d = json.loads(sys.stdin.read())
 assert not [m for m in d['machine'] if '.claude/' in m['what']], d['machine']
 " 2>&1) || miss "person calls off: the card still says .claude/ merges alone after the owner put it back: $out"
+rm -rf "$TMP/pc-skills"; cp -R "$pc" "$TMP/pc-skills"
+subst 's|^  - "\*\*/\.claude/settings\*"$|  - "**/.claude/settings*"\
+  - ".claude/skills/**"|' "$TMP/pc-skills/governance/autonomy.yaml"
+out=$(python3 "$TMP/pc-skills/tools/autonomy_card.py" --root "$TMP/pc-skills" --json 2>&1 | python3 -c "
+import json, sys
+d = json.loads(sys.stdin.read())
+c = [m for m in d['machine'] if '.claude/' in m['what']]
+assert len(c) == 1 and c[0]['what'].startswith('changes to rules, commands and agents under .claude/'), c
+" 2>&1) || miss "person calls off: with only skills under high, the card does not name what still merges alone under .claude/: $out"
 rm -rf "$TMP/pc-on"; cp -R "$pc" "$TMP/pc-on"; cp "$TMP/pc-on.yaml" "$TMP/pc-on/governance/autonomy.yaml"
 out=$(python3 "$TMP/pc-on/tools/autonomy_card.py" --root "$TMP/pc-on" --json 2>&1 | python3 -c "
 import json, sys
@@ -96,6 +116,18 @@ if "When the person tells you to merge this pull request" not in skill:
     bad.append("the autonomy-change skill does not take the person's word")
 if "the gate raises a deleted or weakened test" in skill:
     bad.append("the autonomy-change skill still says the gate raises a weakened test")
+if "The rules change" not in skill or "after the pull request named that row" not in skill:
+    bad.append("the autonomy-change skill does not have the pull request name its card row before the person's word")
+if "presses merge" in skill:
+    bad.append("the autonomy-change skill still says a person presses merge")
+for path in ("presets/_core/team/governance/autonomy.yaml.tmpl", "presets/_core/team/tools/autonomy.py"):
+    if "a person merges it" in (plugin / path).read_text(encoding="utf-8"):
+        bad.append(f"{path} still says a person merges a medium change")
+setup = " ".join((plugin / "presets/_core/team/tools/github_setup.py").read_text(encoding="utf-8").split())
+if "never merges a medium or high pull request itself" in setup or "only on {who}'s word" not in setup:
+    bad.append("github_setup.py's help for one decider does not say a merge waits for the person's word")
+if "never merges a rule change itself" in " ".join((plugin / "skills/github/SKILL.md").read_text(encoding="utf-8").split()):
+    bad.append("the github skill still says the machine never merges a rule change itself")
 for key in ("rules.test_deletions_raise_to: medium", '"**/.claude/**"'):
     if key not in skill:
         bad.append(f"the autonomy-change skill has no row for {key}")
@@ -229,6 +261,9 @@ raw = open(f"{root}/docs/setup-principles.md", encoding="utf-8").read().splitlin
 row = next((line for line in raw if line.startswith("| 3 |")), "")
 if not re.search(r"\b69\b", row.rstrip(" |").rsplit("|", 1)[-1]):
     bad.append("rule 3 of the code table does not name section 69")
+row = next((line for line in raw if line.startswith("| Pull request đổi luật chơi")), "")
+if "lời gộp" not in row:
+    bad.append("the row of a rule change does not say the one owner's word to merge decides")
 if "Lời gộp" not in flat("docs/seam-contracts.md"):
     bad.append("docs/seam-contracts.md has no section on the merge word")
 log = open(f"{root}/CHANGELOG.md", encoding="utf-8").read()

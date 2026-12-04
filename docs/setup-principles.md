@@ -66,7 +66,7 @@ Danh sách đóng, tính trong phần repo-setup sinh ra. Các cổng của vòn
 
 | Khi nào | Người làm gì | Vai |
 | --- | --- | --- |
-| Pull request đổi luật chơi (hạng high) | Code owner duyệt; kho một chủ: chủ kho gộp | Quyết |
+| Pull request đổi luật chơi (hạng high) | Code owner duyệt; kho một chủ: chủ kho gộp, hay nói lời gộp cho máy | Quyết |
 | Đưa ra production | Người duyệt môi trường `production` | Quyết |
 | Đặt secret, cài GitHub App | Tự làm một lần | Quyết |
 | Máy thấy rào bị nới: `agent:` nới ra, thứ `check` chạy bị bớt | Gộp hoặc từ chối | Quyết |

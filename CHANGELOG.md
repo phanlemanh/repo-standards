@@ -8,7 +8,8 @@
 a change that removes, rewrites or skips test code merges once the required checks pass. Under
 `.claude/`, `high` names only `**/.claude/settings*`: skills, rules, commands and agents follow the
 default tier. CODEOWNERS follows. The autonomy card says, for each, the one line that puts a person
-back (`rules.test_deletions_raise_to: medium`, or `"**/.claude/**"` under `high`).
+back (`rules.test_deletions_raise_to: medium`, or `"**/.claude/**"` under `high`), and names only the
+kinds under `.claude/` that `high` does not cover.
 
 `AGENTS.md` and the `autonomy-change` skill take a person's word as the decision to merge a pull
 request the gate held back: said in the session, or recorded by the workflow that drives the agent,
