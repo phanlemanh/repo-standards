@@ -1762,7 +1762,7 @@ tier_of() { ( cd "$pd" && python3 tools/autonomy.py --files "$@" | json 'd["tier
 for f in governance/autonomy.yaml .github/workflows/autonomy-gate.yml .claude/settings.json tools/autonomy.py tools/github_setup.py AGENTS.md; do
   [ "$(tier_of "$f")" = high ] || miss "people decide: a rule file is not high: $f is $(tier_of "$f")"
 done
-for f in ontology/actions.yaml src/auth/login.py src/author.py db/migrations/001.sql infra/main.tf deploy/app.yaml Dockerfile compose.yaml; do
+for f in ontology/actions.yaml src/auth/login.py src/author.py db/migrations/001.sql infra/main.tf deploy/app.yaml Dockerfile compose.yaml .claude/skills/x/SKILL.md .claude/rules/x.md; do
   [ "$(tier_of "$f")" = low ] || miss "people decide: a product path is judged by its name, not by the default (low): $f is $(tier_of "$f")"
 done
 # 43b. the ruleset asks nobody to approve; a code owner decides only where CODEOWNERS names one

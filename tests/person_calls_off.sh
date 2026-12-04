@@ -29,4 +29,22 @@ grep -q '^  test_deletions_raise_to: medium$' "$TMP/pc-on.yaml" || miss "person 
 sed '/^  test_deletions_raise_to:/d' "$pc/governance/autonomy.yaml" > "$TMP/pc-nokey.yaml"
 [ "$(pc_change "$TMP/pc-nokey.yaml")" = low ] || miss "person calls off: a policy without the key still raises a rewritten test"
 
+# 69b. under .claude/ only the settings are a rule of the game; skills, rules, commands and agents
+#      follow the default, also in a folder that happens to be called settings
+for f in .claude/settings.json .claude/settings.local.json apps/web/.claude/settings.local.json .mcp.json; do
+  [ "$(pc_tier "$f")" = high ] || miss "person calls off: $f is $(pc_tier "$f"), want high"
+done
+for f in .claude/skills/x/SKILL.md .claude/rules/x.md .claude/commands/x.md .claude/agents/x.md .claude/skills/settings/SKILL.md .claude/settings/x.md; do
+  [ "$(pc_tier "$f")" = low ] || miss "person calls off: $f is $(pc_tier "$f") by its path, want low"
+done
+( cd "$pc" && python3 -B tools/autonomy.py --check-codeowners >/dev/null 2>&1 ) || miss "person calls off: CODEOWNERS does not match the born policy"
+# the feature loop's usual change calls nobody
+[ "$(pc_tier src/app.py tests/test_app.py tools/new_tool.py .claude/skills/x/SKILL.md)" = low ] || miss "person calls off: a usual feature change is not low"
+# the owner puts the folder back: it is high again, and CODEOWNERS follows
+rm -rf "$TMP/pc-back"; cp -R "$pc" "$TMP/pc-back"
+subst 's|^  - "\*\*/\.claude/settings\*"$|  - "**/.claude/**"|' "$TMP/pc-back/governance/autonomy.yaml"
+grep -q '^  - "\*\*/\.claude/\*\*"$' "$TMP/pc-back/governance/autonomy.yaml" || miss "person calls off: the policy with .claude/ put back was not written"
+[ "$(cd "$TMP/pc-back" && python3 -B tools/autonomy.py --files .claude/skills/x/SKILL.md 2>/dev/null | json 'd["tier"]')" = high ] || miss "person calls off: putting **/.claude/** back does not make a skill high"
+( cd "$TMP/pc-back" && python3 -B tools/autonomy.py --write-codeowners >/dev/null && python3 -B tools/autonomy.py --check-codeowners >/dev/null 2>&1 ) || miss "person calls off: CODEOWNERS cannot follow the folder put back"
+
 echo "ok  person calls off by default (or misses reported above)"
