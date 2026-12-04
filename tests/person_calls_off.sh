@@ -168,4 +168,31 @@ from policy_notes import policy_notes
 assert policy_notes('README.md', b'', b'') == []
 " "$S" 2>&1) || miss "person calls off: policy_notes speaks of a file that is not the policy: $out"
 
+
+# 69f. the replay of a repository's merges counts the tiers a policy gives them: three merges, one of
+#      them a rule change and one a rewritten test, which only the policy with the test rule on raises
+rp="$TMP/pc-replay"; rm -rf "$rp"; mkdir -p "$rp/src" "$rp/governance" "$rp/tests"; git -C "$rp" init -q -b main
+rp_git() { git -C "$rp" -c user.name=t -c user.email=t@t "$@"; }
+echo a > "$rp/src/a.py"; echo x > "$rp/governance/x.yaml"; printf 'def test_a():\n    assert 1\n    assert 2\n' > "$rp/tests/test_a.py"
+rp_git add -A && rp_git commit -qm init
+rp_merge() { # <branch> <file> <python edit>
+  rp_git checkout -q -b "$1" main && ( cd "$rp" && python3 -c "$3" ) && rp_git commit -qam "$1" \
+    && rp_git checkout -q main && rp_git merge -q --no-ff -m "merge $1" "$1"
+}
+rp_merge product src/a.py "open('src/a.py', 'a').write('b\n')"
+rp_merge rules governance/x.yaml "open('governance/x.yaml', 'a').write('y\n')"
+rp_merge tests tests/test_a.py "open('tests/test_a.py', 'w').write('def test_a():\n    assert 1\n')"
+out=$(python3 "$ROOT/tests/replay_tiers.py" --repo "$rp" --policy "$pc/governance/autonomy.yaml" 2>&1 | python3 -c "
+import json, sys
+d = json.loads(sys.stdin.read())
+assert d['merges'] == 3 and d['unreadable'] == 0, d
+assert d['tiers'] == {'low': 2, 'medium': 0, 'high': 1}, d
+" 2>&1) || miss "person calls off: the replay under the born policy: $out"
+out=$(python3 "$ROOT/tests/replay_tiers.py" --repo "$rp" --policy "$TMP/pc-on.yaml" 2>&1 | python3 -c "
+import json, sys
+d = json.loads(sys.stdin.read())
+assert d['tiers'] == {'low': 1, 'medium': 1, 'high': 1}, d
+assert d['reasons'].get('removes, rewrites or disables test code') == 1, d
+" 2>&1) || miss "person calls off: the replay under the policy with the test rule on: $out"
+
 echo "ok  person calls off by default (or misses reported above)"
