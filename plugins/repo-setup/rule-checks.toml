@@ -44,8 +44,8 @@ present_when = ".github/workflows/pr-title.yml"
 
 [checks.autonomy-gate]
 catches = """
-a deleted or weakened test, a looser `agent:` setting, a change to `.github/workflows/` or
-  `governance/`"""
+a looser `agent:` setting, a change to `governance/` or to a tool that holds the tier, CI or
+  `make check` running less"""
 reaction = "the gate raises the tier, and a person decides"
 # tools/autonomy.py is in every team repository, but only the pull request pipeline runs it.
 kind = "raises-tier"

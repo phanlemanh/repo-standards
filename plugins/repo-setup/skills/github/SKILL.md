@@ -42,8 +42,8 @@ a code owner only where `.github/CODEOWNERS` names one, and no other approval). 
 `owners.high` in `governance/autonomy.yaml` names one decider, the ruleset asks for no code owner
 review: GitHub does not let the author of a pull request approve it, and the machine opens pull
 requests as that owner, so the owner's merge is the decision. The dry run says so; say it in plain
-words, with what it means: that the machine never merges a rule change itself is then kept by word
-only. Checks of the repository's own, a browser suite for example, become required when
+words, with what it means: that the machine merges a rule change only on the owner's word is then kept
+by word only. Checks of the repository's own, a browser suite for example, become required when
 `governance/autonomy.yaml` names them under `required_checks`. The CI job `check` stands for every tier (`quick` and
 `heavy`). When `heavy` or `e2e` is required too, the dry run says so: such a job is skipped when
 the light tier fails or the pull request is a draft, and GitHub counts a skipped check as green.

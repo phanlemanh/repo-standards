@@ -255,7 +255,7 @@ rk_has() { grep -q -- "$2" "$1/AGENTS.md"; }
 # 50o. by install: a starter repository is not told of the commit check or the secret scan; a
 #      team repository is told of both, and of what its layers add
 rk_has "$rk_s" '^- a wiki page that breaks its page format: `make check` goes red$' || miss "rule kinds: starter lacks the line for the wiki format"
-for line in '^- commit format:' '^- a secret in a commit:' '^- a deleted or weakened test'; do
+for line in '^- commit format:' '^- a secret in a commit:' '^- a looser `agent:` setting'; do
   rk_has "$rk_s" "$line" && miss "rule kinds: starter names a machine it does not have: $line"
 done
 for line in '^- commit format: `conventional-title` or `conventional-commits` goes red (GitHub)$' '^- a secret in a commit: `secret-scan` goes red (GitHub)$' \
@@ -264,9 +264,9 @@ for line in '^- commit format: `conventional-title` or `conventional-commits` go
 done
 # the gate: tools/autonomy.py is in every team repository, but only the pull request pipeline of
 # the github-agents capability runs it; without that pipeline nothing raises a tier
-rk_has "$rk_t" 'a deleted or weakened test' && miss "rule kinds: a team repository without the pull request pipeline is told of the gate"
-rk_has "$rk_p" 'a deleted or weakened test' && miss "rule kinds: a plugin repository without the pull request pipeline is told of the gate"
-rk_has "$rk_f" '^- a deleted or weakened test, a looser `agent:` setting,' || miss "rule kinds: a repository with the pull request pipeline lacks the line for the gate"
+rk_has "$rk_t" 'a looser `agent:` setting' && miss "rule kinds: a team repository without the pull request pipeline is told of the gate"
+rk_has "$rk_p" 'a looser `agent:` setting' && miss "rule kinds: a plugin repository without the pull request pipeline is told of the gate"
+rk_has "$rk_f" '^- a looser `agent:` setting, a change to `governance/`' || miss "rule kinds: a repository with the pull request pipeline lacks the line for the gate"
 rk_has "$rk_f" '^- a breaking change to the API contract: `make check` goes red$' || miss "rule kinds: a service API lacks the line for api-compat"
 rk_has "$rk_f" 'a module reaching past' && miss "rule kinds: a repository without modules is told of module boundaries"
 rk_has "$rk_p" '^- a plugin whose source is the repository root: `make check` goes red$' || miss "rule kinds: a plugin repository lacks the line for the manifest lint"

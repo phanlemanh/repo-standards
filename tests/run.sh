@@ -370,25 +370,32 @@ seq 1 30 > "$r/tests/a/app.test.ts"
 commit() { git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@example.com commit -qm "$1"; }
 commit init
 start() { git -C "$r" checkout -q -B "$1" main; }
-expect_tier() {
-  actual=$(python3 "$g/tools/autonomy.py" --root "$r" --policy "$g/governance/autonomy.yaml" --base main --head HEAD | json 'd["tier"]')
-  [ "$actual" = "$2" ] || miss "tier of '$1': got $actual, want $2"
+expect_tier() { # <name> <tier> [policy]
+  actual=$(python3 "$g/tools/autonomy.py" --root "$r" --policy "${3:-$g/governance/autonomy.yaml}" --base main --head HEAD | json 'd["tier"]')
+  [ "$actual" = "$2" ] || miss "tier of '$1': got $actual, want $2${3:+ (test rule on)}"
 }
+# The test rule is off by default (69); with it on, a weakened test calls a person.
+test_rule_on="$TMP/tiers-test-rule.yaml"
+sed 's/^  test_deletions_raise_to: .*$/  test_deletions_raise_to: medium/' "$g/governance/autonomy.yaml" > "$test_rule_on"
 start c1; git -C "$r" mv governance/x.yaml wiki/x.yaml; commit c1
 expect_tier "high-tier file renamed into wiki/" high
 start c2; git -C "$r" mv src/app.ts docs/app.ts; commit c2
 # a rename is judged by the path it leaves too; product code is low by default (65)
 expect_tier "source file renamed into docs/" low
 start c3; mkdir -p "$r/tests/b"; git -C "$r" mv tests/a/test_x.py tests/b/test_x.py; subst '$d' "$r/tests/b/test_x.py"; commit c3
-expect_tier "test moved with a line removed" medium
+expect_tier "test moved with a line removed" low
+expect_tier "test moved with a line removed" medium "$test_rule_on"
 start c4; printf 'describe.skip("off", () => {});\n' >> "$r/tests/a/app.test.ts"; commit c4
-# rule-check: autonomy-gate
-expect_tier "describe.skip added" medium
+expect_tier "describe.skip added" low
+expect_tier "describe.skip added" medium "$test_rule_on"
 start c5; printf '@pytest.mark.skip\ndef test_y(): ...\n' >> "$r/tests/a/test_x.py"; commit c5
-expect_tier "pytest skip marker added" medium
+expect_tier "pytest skip marker added" low
+expect_tier "pytest skip marker added" medium "$test_rule_on"
 start c6; echo 'collect_ignore_glob = ["*"]' > "$r/tests/conftest.py"; commit c6
-# conftest.py follows the default tier now (68); one that turns the tests off is still a loosened guard
-expect_tier "conftest.py added" medium
+# conftest.py follows the default tier (68); one that turns the tests off is a loosened guard once
+# the owner turns the test rule on
+expect_tier "conftest.py added" low
+expect_tier "conftest.py added" medium "$test_rule_on"
 start c7; mkdir -p "$r/docs"; echo x > "$r/docs/CLAUDE.md"; commit c7
 expect_tier "nested CLAUDE.md" high
 start c8; echo '{}' > "$r/tests/.mcp.json"; commit c8
@@ -1755,7 +1762,7 @@ tier_of() { ( cd "$pd" && python3 tools/autonomy.py --files "$@" | json 'd["tier
 for f in governance/autonomy.yaml .github/workflows/autonomy-gate.yml .claude/settings.json tools/autonomy.py tools/github_setup.py AGENTS.md; do
   [ "$(tier_of "$f")" = high ] || miss "people decide: a rule file is not high: $f is $(tier_of "$f")"
 done
-for f in ontology/actions.yaml src/auth/login.py src/author.py db/migrations/001.sql infra/main.tf deploy/app.yaml Dockerfile compose.yaml; do
+for f in ontology/actions.yaml src/auth/login.py src/author.py db/migrations/001.sql infra/main.tf deploy/app.yaml Dockerfile compose.yaml .claude/skills/x/SKILL.md .claude/rules/x.md; do
   [ "$(tier_of "$f")" = low ] || miss "people decide: a product path is judged by its name, not by the default (low): $f is $(tier_of "$f")"
 done
 # 43b. the ruleset asks nobody to approve; a code owner decides only where CODEOWNERS names one
@@ -4011,6 +4018,9 @@ echo "ok  derived (or misses reported above)"
 
 # shellcheck source=tests/narrow_high.sh
 . "$ROOT/tests/narrow_high.sh"
+
+# shellcheck source=tests/person_calls_off.sh
+. "$ROOT/tests/person_calls_off.sh"
 
 [ "$misses" -eq 0 ] || fail "$misses regression check(s) failed"
 echo "All tests passed."

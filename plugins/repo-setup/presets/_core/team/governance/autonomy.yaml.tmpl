@@ -3,7 +3,7 @@
 #
 #   low     needs no approval: auto-merge merges it once the required checks are green (the
 #           session that opens a pull request turns auto-merge on; the gate turns it off above low)
-#   medium  a guard was loosened, or the owner wants a person here: a person merges it
+#   medium  a guard was loosened, or the owner wants a person here: it merges on a person's word
 #   high    changes the rules of the game: a code owner decides
 #
 # A tier says who decides the merge. It is never a reason to stop and ask before working.
@@ -35,7 +35,7 @@ required_checks: []
 
 # Whether a pull request merges by itself once its required checks pass. `true`: the session that
 # opens it turns auto-merge on, and the gate turns it off above low. `false`: nothing turns it on,
-# the gate keeps it off, and a person presses merge, for a low change too.
+# the gate keeps it off, and a merge waits for a person's word, for a low change too.
 auto_merge: true
 
 # With agent workflows (github-agents and its key), a reviewer agent on every pull request:
@@ -72,9 +72,11 @@ low:
 # checker. What is hard to undo is decided where the work is planned, and at the `production`
 # environment. CI, tools/, mk/ and the Makefile follow the default; a change that takes something
 # away from what the checks run is raised by rules.ci_guard_removals_raise_to below.
+# Under .claude/ only the settings are named: skills, rules, commands and agents follow the
+# default. To have a person there, add "**/.claude/**".
 high:
   - "governance/**"
-  - "**/.claude/**"
+  - "**/.claude/settings*"
   - "**/.mcp.json"
   - "**/AGENTS.md"
   - "**/CLAUDE.md"
@@ -94,8 +96,10 @@ high:
 
 # A loosened guard is found by the machine, on any path; then a person decides.
 rules:
-  # Deleting or rewriting test code is not "low": it can hide a regression.
-  test_deletions_raise_to: medium
+  # A change that removes or rewrites test code merges like any other. To have a person merge it,
+  # set this to medium. The rule reads lines, not meaning: it raises every change that takes a line
+  # out of a test file, or adds a skip.
+  test_deletions_raise_to: low
   # An action in ontology/ that is less guarded than before (`agent: forbidden` or `confirm`
   # loosened or removed) widens what agents may do. Each action is compared with itself.
   agent_guard_removals_raise_to: high

@@ -34,10 +34,10 @@ import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 high = re.findall(r'(?m)^  - "([^"]+)"(?: +#.*)?$', text.split("\nhigh:\n", 1)[1].split("\n\n", 1)[0])
 bad = []
-for gone in (".github/**", "tools/**", "mk/**", "Makefile", "**/conftest.py", "eslint.config.*", "tsconfig*.json", "vitest.config.*"):
+for gone in ("**/.claude/**", ".github/**", "tools/**", "mk/**", "Makefile", "**/conftest.py", "eslint.config.*", "tsconfig*.json", "vitest.config.*"):
     if gone in high:
         bad.append(f"{gone} is still high by its path")
-for kept in ("governance/**", "**/.claude/**", "**/.mcp.json", "**/AGENTS.md", "**/CLAUDE.md", ".coveragerc",
+for kept in ("governance/**", "**/.claude/settings*", "**/.mcp.json", "**/AGENTS.md", "**/CLAUDE.md", ".coveragerc",
              ".pre-commit-config.yaml", ".gitleaks*", ".github/CODEOWNERS", ".github/workflows/autonomy-gate.yml",
              ".github/workflows/pr-pipeline.yml", "tools/autonomy.py", "tools/repo_ontology.py", "tools/ci_verdict.py",
              "tools/ci_inputs.py", "tools/github_setup.py", "tools/github_check.py", "tools/outside.py"):

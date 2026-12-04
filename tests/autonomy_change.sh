@@ -41,10 +41,10 @@ if grep -q 'settings_edit_walls' "$ROOT/plugins/repo-setup/presets/_core/starter
   miss "machine drafts: the settings template still has a place for the edit walls"
 fi
 
-# 53b. the rules say what the walls now are: a rule change is a pull request of its own, high, never
-#      merged by the machine; nothing still says the session may not edit those folders
+# 53b. the rules say what the walls now are: a rule change is a pull request of its own, high, merged
+#      only on a person's word; nothing still says the session may not edit those folders
 ac_rules="$ac_t/AGENTS.md"
-for said in 'a pull request of its own' 'never merge it yourself' 'a code owner decides' '.claude/skills/autonomy-change/SKILL.md'; do
+for said in 'a pull request of its own' 'a code owner decides' '.claude/skills/autonomy-change/SKILL.md'; do
   grep -qF "$said" "$ac_rules" || miss "machine drafts: the team AGENTS.md does not say: $said"
 done
 if grep -qiE 'do not edit `\.github/workflows|never\*\* edit `\.github/workflows|blocked in `\.claude/settings\.json`|humans own them' "$ac_rules"; then

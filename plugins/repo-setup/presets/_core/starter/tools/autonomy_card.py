@@ -346,6 +346,35 @@ def _person_switch(key: str) -> str:
     return f"{key}: medium"  # default: medium, rules.dependency_updates.<level>: medium
 
 
+# A file under .claude/ that is not the settings: the policy names only the settings as high.
+# One path of each kind under .claude/ that is not a setting: the card names the kinds high misses.
+CLAUDE_SAMPLES = (
+    ("skills", ".claude/skills/x/SKILL.md"),
+    ("rules", ".claude/rules/x.md"),
+    ("commands", ".claude/commands/x.md"),
+    ("agents", ".claude/agents/x.md"),
+)
+
+
+def _claude_item(
+    policy: dict[str, Any], autonomy: Any, own: tuple[str, ...], merges: bool | str
+) -> dict[str, str] | None:
+    """What the machine does alone under .claude/: the kinds `high` does not name; None when the
+    owner put every kind under high, or when nothing merges alone by default."""
+    high = policy.get("high") if isinstance(policy.get("high"), list) else []
+    if autonomy.default_tier(policy, own) != "low":
+        return None
+    kinds = [kind for kind, sample in CLAUDE_SAMPLES if not autonomy.matches(sample, high)]
+    if not kinds:
+        return None
+    named = kinds[0] if len(kinds) == 1 else ", ".join(kinds[:-1]) + " and " + kinds[-1]
+    return machine_item(
+        f"changes to {named} under .claude/ " + _merge_words(merges),
+        f"{POLICY}: high",
+        'add "**/.claude/**" to high',
+    )
+
+
 def agent_pipeline(root: Path) -> bool | None:
     """Whether the repository has `github-agents` (the pipeline whose auto-merge merges a low pull
     request), from `.repo-setup.json`; None when the record cannot say."""
@@ -392,6 +421,9 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
             elif reason != autonomy.REASON_PROTECTED:
                 words = _machine_words(reason, policy, autonomy, own, merges)
                 machine.append(machine_item(words, f"{POLICY}: {key}", _person_switch(key)))
+        claude = _claude_item(policy, autonomy, own, merges)
+        if claude is not None:
+            machine.append(claude)
         low = policy.get("low")
         if isinstance(low, list) and low:
             machine.insert(

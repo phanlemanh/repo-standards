@@ -419,3 +419,15 @@ khoá «có» sai thì đỏ, kể cả `scope` nêu vai lạ, `status` lạ, tr
 enum và thao tác nêu một trạng thái lạ; mô hình có `states` sinh ra `STATES` và `runsIn`). Câu trả lời
 dưới `lifecycle` và dạng `scope` của «của tôi» đã ghim ở mục 39 và 40 của `tests/run.sh`; `status` và
 `scope` ở mục 60; trạng thái của bản ghi ở mục 61.
+
+## 10. Lời gộp của vòng làm việc
+
+**Bên định nghĩa:** kho này (câu của `AGENTS.md` sinh ra). **Bên dùng:** delivery-loop.
+
+Lệnh gộp của vòng làm việc chạy theo lời người đã ghi cho đúng pull request ấy (kit: `gop --theo-loi`).
+Lời ấy là quyết định của người theo nghĩa của `AGENTS.md` sinh ra: «A pull request the gate held back is
+a person's decision», và câu ấy nói tiếp rằng lời của người, nói trong phiên hay do vòng làm việc ghi
+lại, là quyết định đó. Phía này hứa câu ấy nhận lời đã ghi; lời ấy phải đến sau khi pull request đã nêu
+hàng của thẻ tự chủ đang giữ nó. Không bài nào chạy lệnh của bên kia.
+
+Bài kiểm: 69d.

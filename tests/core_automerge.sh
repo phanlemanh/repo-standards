@@ -138,12 +138,13 @@ printf 'name: PR pipeline\njobs:\n  tier:\n    runs-on: x\n  gate:\n    runs-on:
   || miss "core auto-merge: an older agent pipeline with a gate job no longer counts gate as the setup's"
 
 # 64d. the session turns auto-merge on for the pull requests it opens, with the repository's method;
-#      the gate check turns it off for a change that is not low, and the session never merges
+#      the gate check turns it off for a change that is not low, and the session merges a held one
+#      only on a person's word
 out=$(python3 - "$ca_t/AGENTS.md" <<'PY' 2>&1
 import sys
 text = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
 bad = []
-for said in ("gh pr merge", "--auto", "merge_method", "`autonomy` turns it off", "Do not merge a pull request yourself"):
+for said in ("gh pr merge", "--auto", "merge_method", "`autonomy` turns it off", "A pull request the gate held back is a person's decision"):
     if said not in text:
         bad.append(f"AGENTS.md does not say {said}")
 if "where the agent pipeline is installed, auto-merge merges it" in text:
@@ -158,7 +159,7 @@ ca_card=$(python3 "$ca_t/tools/autonomy_card.py" --root "$ca_t" --json 2>&1 || t
 out=$(python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
-low = [m['what'] for m in d['machine'] if m['what'].startswith('changes to ')]
+low = [m['what'] for m in d['machine'] if m['keys'] == 'governance/autonomy.yaml: low']
 assert len(low) == 1, d['machine']
 assert 'merge once the checks are green' in low[0] and 'the pull requests it opens' in low[0], low[0]
 assert 'nothing merges it for you' not in low[0], low[0]
