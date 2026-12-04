@@ -1,6 +1,7 @@
 # Mặc định không gọi người ở lớp hạng gộp
 
-Ngày 2026-12-04. Trạng thái: chủ kho đã duyệt, chốt cả tám điều ở mục 10 theo khuyến nghị. Chưa dựng gì.
+Ngày 2026-12-04. Trạng thái: chủ kho đã duyệt, chốt cả tám điều ở mục 10 theo khuyến nghị. Nhịp 1 đã
+dựng và gộp (#129). Nhịp 2 đã chốt cùng ngày: giữ nguyên, không đổi mã (mục 5.1). Nhịp 3 chưa dựng.
 Một người đọc độc lập đã soát bản này ở vai người dựng; các chỗ phiên tự chốt sau lượt soát ấy ghi
 «phiên chốt».
 
@@ -83,7 +84,8 @@ Ba điều đọc được:
   `Makefile` khỏi `high`; việc ấy làm lộ ra luật test, vốn bị `high` che.
 - **Trong 27 pull request còn lại ở Q2:** luật bớt check gọi người ở 15 (mục 2.7), `.claude/settings.json`
   ở 11, phần còn lại là `AGENTS.md`, `governance/`, `.github/CODEOWNERS` và bảy công cụ giữ hạng.
-- **5 pull request là `high` chỉ vì `.claude/settings.json`**: đó là khoảng cách giữa Q2 và Q3.
+- **5 pull request là `high` chỉ vì `.claude/settings.json`**: đó là khoảng cách giữa Q2 và Q3. Chủ kho
+  chốt giữ ở nhịp 2 (mục 5.1), nên Q3 không dựng và con số dừng ở 27.
 
 Bản chủ kho duyệt ghi 112 pull request cần người cho «mẫu hiện tại». Đó là mẫu trước #116; số của mẫu
 hôm nay là 95.
@@ -182,7 +184,7 @@ quyết.
 | 2. Bộ phát hiện báo sai | `test_deletions_raise_to: medium`; và một phần của luật bớt check (2.7) | Một dòng bị xoá trong tệp test; một dòng của job bị đổi | Luật test: tắt mặc định, thu hẹp bộ phát hiện cho ai bật. Luật bớt check: điều 9, chưa quyết |
 | 3. Ai quyết việc gộp, và thứ chấm hạng | `governance/**`; `.github/CODEOWNERS`; `.github/workflows/autonomy-gate.yml`, `.github/workflows/pr-pipeline.yml`; `tools/autonomy.py`, `tools/repo_ontology.py`, `tools/ci_verdict.py`, `tools/ci_inputs.py`, `tools/github_setup.py`, `tools/github_check.py`, `tools/outside.py` | Tệp chính là luật | Giữ `high`, như #116 đã dựng |
 | 4. Máy thấy một rào bị bớt | `agent:` nới ra; thứ `check` chạy bị bớt (#116) | So từng thứ với chính nó ở nhánh gốc | Giữ |
-| 5. Quyền của máy trong Claude Code | `**/.claude/settings*`, `**/.mcp.json` | Không gì | Chờ phép kiểm ở 5.1; rời `high` nếu Claude Code đã hỏi người |
+| 5. Quyền của máy trong Claude Code | `**/.claude/settings*`, `**/.mcp.json` | Không gì | Giữ `high` (chủ kho chốt ngày 2026-12-04, mục 5.1): ở phần lớn thay đổi Claude Code không hỏi người |
 
 Loại 3 phải ở lại vì một lý do của chính hướng «người vào bằng cấu hình»: chủ kho siết bằng cách sửa
 `governance/autonomy.yaml`. Nếu tệp ấy không phải `high`, máy tự gỡ được chỗ siết. #116 giữ bảy công cụ,
@@ -246,15 +248,37 @@ trả lời lại câu ấy. Lý do ấy chỉ đứng được ở những ch�
 này chưa kiểm điều đó trên bản Claude Code hiện tại. Người dựng kiểm trên một kho thử **mà máy đã tin
 thư mục từ trước**, đổi tệp qua một lần gộp rồi mở phiên mới, và ghi kết quả vào bảng này:
 
-| Thay đổi đến qua một lần gộp | Claude Code có hỏi người trước khi nó có hiệu lực không |
-| --- | --- |
-| Thêm một máy chủ vào `.mcp.json` | chưa kiểm |
-| Đổi lệnh của một máy chủ MCP đã được chấp nhận | chưa kiểm |
-| Bật một plugin, khai một marketplace mới | chưa kiểm |
-| Đổi `ref` của một plugin đã cài | chưa kiểm |
-| Thêm hay đổi một hook | chưa kiểm |
-| Thêm một mục vào `permissions.allow` | chưa kiểm |
-| Gỡ một mục khỏi `permissions.deny` | chưa kiểm |
+| Thay đổi đến qua một lần gộp | Claude Code có hỏi người trước khi nó có hiệu lực không | Căn cứ |
+| --- | --- | --- |
+| Thêm một máy chủ vào `.mcp.json` | Có | Trang `mcp`: phiên tương tác hỏi trước khi dùng máy chủ của `.mcp.json` |
+| Đổi lệnh của một máy chủ MCP đã được chấp nhận | Không rõ | Từ 2.1.323 việc chấp nhận gắn theo đúng tên máy chủ; tài liệu không nói có hỏi lại khi lệnh đổi |
+| Bật một plugin, khai một marketplace mới | Không | Trang `plugins/loading`: marketplace mới khai được tải về ngầm rồi plugin được nạp lại; plugin khai bằng đường dẫn tương đối trong một marketplace git nạp được mà không cần cài (`/reload-plugins`). Chỉ plugin có nguồn ngoài mới chờ người cài |
+| Đổi `ref` của một plugin đã cài | Không | Trang `plugins/loading`: marketplace được tải lại từ nguồn mới. Plugin đã cài chỉ tự cập nhật khi auto-update bật (mặc định tắt với marketplace bên ngoài), nhưng chính tệp này đặt được `autoUpdate` |
+| Thêm hay đổi một hook | Không | Trang `hooks`: có hiệu lực ngay; `/hooks` chỉ để xem |
+| Thêm một mục vào `permissions.allow` | Không | Trang `permissions`: chỉ hỏi ở hộp tin thư mục lần đầu |
+| Gỡ một mục khỏi `permissions.deny` | Không | Trang `permissions` và `settings`: có hiệu lực ngay |
+
+**Bảng điền ngày 2026-12-04 từ tài liệu, không từ kho thử.** Nguồn là tài liệu chính thức của Claude Code
+(`code.claude.com/docs/en/`: `mcp`, `plugins/loading`, `plugins/install`, `hooks`, `permissions`,
+`settings`) và nhật ký thay đổi của nó, đọc ở bản 2.1.332. Phép kiểm trên kho thử mà đoạn trên đòi chưa
+chạy: nó cần người mở phiên và bấm hộp tin thư mục. Chủ kho chốt giữ, là chiều không cần phép kiểm ấy;
+muốn cho một phần rời `high` thì phải chạy nó trước.
+
+Ba điều thấy thêm khi kiểm, ngoài bảy hàng:
+
+- **Một khoá trong chính tệp này gỡ được hàng duy nhất trả lời «có».** `enableAllProjectMcpServers` hay
+  `enabledMcpjsonServers` trong `.claude/settings.json` chấp nhận máy chủ của `.mcp.json` mà không hỏi.
+- **Tắt một plugin không phải lúc nào cũng làm máy yếu đi.** Cổng bằng chứng của kit là một hook
+  `PreToolUse` của plugin `acceptance-gate`, và plugin `dispatch` có hook chặn của nó. Một pull request
+  đặt `"acceptance-gate@delivery-loop": false` gỡ cổng ấy.
+- **Trên máy của chủ kho, một plugin chỉ được bật ở cấu hình của kho đã về bộ đệm mà không có dòng cài
+  nào.** `design-assembly` (bật ở `onehub-inventory` #163) có ở `~/.claude/plugins/cache/`, không có trong
+  `installed_plugins.json`, và không cấu hình riêng nào của người bật nó. Cả ba marketplace của kho ấy
+  (`delivery-loop`, `design-assembly`, `knowledge-work-plugins`) khai plugin bằng đường dẫn tương đối.
+  Chưa chứng minh được hook của nó đã chạy.
+
+Năm pull request của khoảng cách Q2 và Q3 (`onehub-inventory`): #109 đổi `ref` của kit; #163 và #168 khai
+một marketplace mới và bật plugin của nó; #91 tắt sáu plugin của marketplace cũ; #7 sửa danh sách `ask`.
 
 Chủ kho quyết điều 2 của mục 10 khi bảng đã điền. Luật đề nghị để đọc bảng:
 
@@ -264,6 +288,20 @@ Chủ kho quyết điều 2 của mục 10 khi bảng đã điền. Luật đề
   phải đọc gần hết tệp, giữ nguyên mẫu đường dẫn ở `high` (bản Q2, 27 pull request);
 - hàng «gỡ một mục `permissions.deny`» nâng lên `high` dù kết quả thế nào: các dòng chặn đọc khoá nằm ở
   đó.
+
+**Chủ kho chốt ngày 2026-12-04: giữ `**/.claude/settings*` và `**/.mcp.json` ở `high`** (lời chủ kho:
+«Giữ ở high»). Đọc theo luật trên: năm trên bảy hàng là «không», và tín hiệu muốn bắt riêng từng loại sẽ
+phải đọc gần hết tệp (hook, `permissions`, plugin, marketplace, các khoá chấp nhận MCP), nên mẫu đường dẫn
+ở lại. Mẫu, `CODEOWNERS.tmpl` và thẻ tự chủ không đổi; nhịp 2 không có mã.
+
+Một hướng hẹp đã cân rồi bỏ: giữ mẫu ở `high` nhưng hạ pull request chỉ tắt plugin, hay chỉ khai một
+marketplace mới và bật plugin của nó (27 xuống 24). Hai điều thấy thêm ở trên bác nó: tắt plugin gỡ được
+cổng của kit, và plugin bật ở cấu hình của kho về máy mà không qua bước người cài.
+
+Đứng từ North Star của kit: người ra quyết định ở ít khoảnh khắc thật, và thứ còn lại phải có đường đảo
+rẻ. Thay đổi ở hai tệp này đổi quyền của máy mà Claude Code không hỏi ai, và một khoá đã lộ hay một cổng
+đã tắt không có đường đảo rẻ. Hạng `high` ở đây vì thế là lần hỏi duy nhất, không phải lần thứ hai. Cái
+giá: 5 trên 150 pull request, mỗi lần một lời gộp trong phiên (5.3).
 
 ### 5.2. Luật test
 
@@ -386,7 +424,8 @@ bản chủ kho duyệt, đã có ở #116 và không còn là một nhịp.
    nguyên tắc (5.5); lượt nâng (mục 6). Dự kiến trên lịch sử của mục 2.1: từ 95 xuống 27 pull request
    cần người.
 2. **Nhịp 2: loại 5.** Điền bảng ở 5.1, chủ kho quyết điều 2, rồi dựng theo luật đọc bảng. Dự kiến: 22
-   nếu cả hai mẫu rời `high`.
+   nếu cả hai mẫu rời `high`. **Kết quả (2026-12-04):** bảng đã điền từ tài liệu, chủ kho chốt giữ cả
+   hai mẫu ở `high`. Không có gì để dựng; con số ở lại 27.
 3. **Nhịp 3: bộ phát hiện test hẹp** (5.2), cho kho bật luật. Làm sau cùng; không nhịp nào cần nó.
 
 Sau mỗi nhịp, chạy lại phép đo của mục 2.1 và ghi số vào trang này. Kế hoạch dựng nhịp 1:
@@ -421,13 +460,13 @@ chạy 150 pull request của mục 2.1 qua mẫu của nhánh này (hai chỗ g
 ## 10. Điều chủ kho quyết
 
 Chủ kho chốt cả tám điều theo khuyến nghị ngày 2026-12-04 (lời chủ kho: «Chốt theo khuyến nghị»). Điều 2
-vì thế còn mở: `**/.claude/settings*` và `**/.mcp.json` ở lại `high` tới khi bảng ở 5.1 điền xong và
-chủ kho quyết theo kết quả.
+khi ấy còn mở, chờ bảng ở 5.1. Bảng điền xong cùng ngày, và chủ kho chốt điều 2: `**/.claude/settings*`
+và `**/.mcp.json` ở lại `high` (lời chủ kho: «Giữ ở high»; lý do ở 5.1).
 
 | # | Câu hỏi | Khuyến nghị | Lý do |
 | --- | --- | --- | --- |
 | 1 | Bỏ «test bị bỏ» khỏi hàng «Máy thấy rào bị nới» của bảng người, tức luật test tắt mặc định | Có | 65 lần báo, 0 lần đúng (2.3). Bật lại bằng một dòng |
-| 2 | `**/.claude/settings*` và `**/.mcp.json` rời `high` (đổi nhóm G1 của bản 01/12) | Quyết sau khi bảng ở 5.1 đã điền; khuyến nghị theo luật đọc bảng ở đó | Luật 7 chỉ đứng được ở chỗ Claude Code thật sự hỏi người. 11 pull request, đều do chủ kho ra lệnh (2.6) |
+| 2 | `**/.claude/settings*` và `**/.mcp.json` rời `high` (đổi nhóm G1 của bản 01/12) | Quyết sau khi bảng ở 5.1 đã điền; khuyến nghị theo luật đọc bảng ở đó. **Đã chốt 2026-12-04: không, giữ `high`** | Luật 7 chỉ đứng được ở chỗ Claude Code thật sự hỏi người. 11 pull request, đều do chủ kho ra lệnh (2.6) |
 | 3 | `tools/**` (trừ các tệp cổng), nhóm G3a, và `.claude/` ngoài phần cấu hình rời `high` ngay ở nhịp 1. #116 đã làm hai phần đầu, và giữ bảy công cụ thay vì bốn; còn lại phần `.claude/` | Có | Bản 01/12 đã chốt `tools/**` và G3a theo hạng mặc định; bộ phát hiện của nhịp 3 không xét nội dung công cụ, nên chờ nó không thêm gì. `tools/` gọi người ở 56 pull request |
 | 4 | Câu gộp nhận lời người mà vòng làm việc đã ghi (5.3, luật chung) | Có | Hết hai lời dặn trái nhau (2.5); người quyết một lần |
 | 5 | `**/AGENTS.md`, `**/CLAUDE.md` và G3b | Giữ `high`, như đã chốt ngày 01/12 | Lượt đo đầu: 3 trên 151 pull request là `high` chỉ vì các tệp này |
