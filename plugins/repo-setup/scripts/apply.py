@@ -79,6 +79,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blueprint  # noqa: E402
 import make_wiring  # noqa: E402
 import merge_choice  # noqa: E402
+import policy_notes  # noqa: E402
 import rule_kinds  # noqa: E402
 import upgrade_base  # noqa: E402
 import upgrade_merge  # noqa: E402
@@ -203,23 +204,6 @@ def _keep(args: argparse.Namespace) -> list[str]:
         if getattr(args, name):
             kept.append("--" + name.replace("_", "-"))
     return kept
-
-
-POLICY_FILE = "governance/autonomy.yaml"
-POLICY_DEFAULT = re.compile(rb"(?m)^default:[ \t]*([A-Za-z]+)[ \t]*$")
-
-
-def policy_default_note(key: str, before: bytes, after: bytes) -> str | None:
-    """A line of its own when an upgrade moves the merge policy from medium to low (0.11.1): product
-    code then merges with no person, which the list of files would not say."""
-    if key != POLICY_FILE:
-        return None
-    old, new = (POLICY_DEFAULT.search(b) for b in (before, after))
-    if not (old and new and old.group(1) == b"medium" and new.group(1) == b"low"):
-        return None
-    return (f"{POLICY_FILE}: default is now low: product code merges once the required checks pass, "
-            "with no person. To keep a person there, set default: medium, in a pull request of its "
-            "own (.claude/skills/autonomy-change/SKILL.md)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -550,9 +534,7 @@ def main(argv: list[str] | None = None) -> int:
                 notes.append(f"{key} changed: run the install command again to update the "
                              f"lockfile ({LOCK_SOURCES[key]})")
             if key in results["updated"] + results["merged"] and write is not None:
-                note = policy_default_note(key, current, write)
-                if note:
-                    notes.append(note)
+                notes.extend(policy_notes.policy_notes(key, current, write))
         else:
             if key in prev_hashes:
                 # The repository deleted a file the plugin wrote: that is its choice.

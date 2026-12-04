@@ -112,4 +112,60 @@ print("\n".join(bad)); sys.exit(1 if bad else 0)
 PY
 ) || miss "person calls off: the merge sentences: $out"
 
+# 69e. the upgrade says which person calls it switched off, one line each; a policy that set the
+#      test rule itself is marked, with no line. 0.0.1 stands for a release whose template raised a
+#      weakened test and held all of .claude/, 0.0.2 for this one.
+pc_rel() { # <dir> <version> [old]
+  mkdir -p "$(dirname "$1")"; rm -rf "$1"; cp -R "$ROOT/plugins/repo-setup" "$1"
+  find "$1" -name __pycache__ -prune -exec rm -rf {} +
+  subst "s/\"version\": \"[^\"]*\"/\"version\": \"$2\"/" "$1/.claude-plugin/plugin.json"
+  [ -z "${3:-}" ] || {
+    subst 's/^  test_deletions_raise_to: low$/  test_deletions_raise_to: medium/' "$1/presets/_core/team/governance/autonomy.yaml.tmpl"
+    subst 's|^  - "\*\*/\.claude/settings\*"$|  - "**/.claude/**"|' "$1/presets/_core/team/governance/autonomy.yaml.tmpl"
+    subst 's|^\*\*/\.claude/settings\*  @|**/.claude/**  @|' "$1/presets/_core/team/dot.github/CODEOWNERS.tmpl"
+  }
+}
+pc_old="$TMP/pc-arch/repo-setup-v0.0.1"; pc_rel "$pc_old" 0.0.1 old
+pc_new="$TMP/pc-arch/repo-setup-v0.0.2"; pc_rel "$pc_new" 0.0.2
+grep -q '^  test_deletions_raise_to: medium$' "$pc_old/presets/_core/team/governance/autonomy.yaml.tmpl" \
+  && grep -q '^  - "\*\*/\.claude/\*\*"$' "$pc_old/presets/_core/team/governance/autonomy.yaml.tmpl" \
+  || miss "person calls off: the stand-in for the old release does not have the old policy"
+pc_up() { # <repo> [sed of the policy] [python run in the repo]: <repo>.json and <repo>.rc
+  local r="$1" rc=0; rm -rf "$r"; mkdir -p "$r"; git -C "$r" init -q -b main
+  python3 "$pc_old/scripts/apply.py" --target "$r" --preset python --level team --var project_name=U --var description=x --var owner=acme >/dev/null
+  [ -z "${2:-}" ] || subst "$2" "$r/governance/autonomy.yaml"
+  [ -z "${3:-}" ] || ( cd "$r" && python3 -c "$3" )
+  python3 "$pc_new/scripts/apply.py" --target "$r" --json --base-from "$TMP/pc-arch" > "$r.json" 2> "$r.err" || rc=$?
+  echo "$rc" > "$r.rc"
+}
+pc_notes() { python3 -c "
+import json, sys
+d = json.load(open(sys.argv[1]))
+print('\n'.join(n for n in d.get('notes', []) if 'autonomy.yaml' in n))" "$1.json" 2>/dev/null; }
+pc_moved() { # <repo>: the policy has both new lines
+  grep -q '^  test_deletions_raise_to: low$' "$1/governance/autonomy.yaml" && grep -q '^  - "\*\*/\.claude/settings\*"$' "$1/governance/autonomy.yaml"
+}
+pc_up "$TMP/pc-up"
+pc_moved "$TMP/pc-up" || miss "person calls off: an untouched policy did not move on upgrade ($(head -c 300 "$TMP/pc-up.err"))"
+pc_n=$(pc_notes "$TMP/pc-up")
+case "$pc_n" in *"rules.test_deletions_raise_to is now low"*"rules.test_deletions_raise_to: medium"*) ;; *) miss "person calls off: the upgrade does not say the test rule is off, and how to keep it: '$pc_n'" ;; esac
+case "$pc_n" in *'high no longer names **/.claude/**'*'put "**/.claude/**" back under high'*) ;; *) miss "person calls off: the upgrade does not say .claude/ left high, and how to keep it: '$pc_n'" ;; esac
+( cd "$TMP/pc-up" && python3 -B tools/autonomy.py --check-codeowners >/dev/null 2>&1 ) || miss "person calls off: after the upgrade CODEOWNERS does not match the policy"
+pc_up "$TMP/pc-up-edited" 's/^required_checks: \[\]$/required_checks: [browser]/' \
+  "import pathlib; p = pathlib.Path('governance/autonomy.yaml'); t = p.read_text(); assert t.count('  - \".gitleaks*\"\n') == 1; p.write_text(t.replace('  - \".gitleaks*\"\n', '  - \".gitleaks*\"\n  - \"infra/**\"\n'))"
+pc_moved "$TMP/pc-up-edited" || miss "person calls off: a policy edited elsewhere did not move on upgrade"
+grep -q '^required_checks: \[browser\]$' "$TMP/pc-up-edited/governance/autonomy.yaml" && grep -q '^  - "infra/\*\*"$' "$TMP/pc-up-edited/governance/autonomy.yaml" \
+  || miss "person calls off: the upgrade lost the repository's own lines"
+[ "$(pc_notes "$TMP/pc-up-edited" | grep -c 'is now low\|no longer names')" = 2 ] || miss "person calls off: a policy merged on upgrade does not get both lines: '$(pc_notes "$TMP/pc-up-edited")'"
+pc_up "$TMP/pc-up-own" 's/^  test_deletions_raise_to: medium$/  test_deletions_raise_to: high/'
+grep -q '^  test_deletions_raise_to: high$' "$TMP/pc-up-own/governance/autonomy.yaml" && grep -q '^<<<<<<<' "$TMP/pc-up-own/governance/autonomy.yaml" \
+  || miss "person calls off: the upgrade did not keep, between conflict markers, a test rule the repository set itself"
+[ "$(cat "$TMP/pc-up-own.rc")" = 1 ] || miss "person calls off: a policy whose test rule the repository set is not marked ($(cat "$TMP/pc-up-own.rc"))"
+case "$(pc_notes "$TMP/pc-up-own")" in *"is now low"*) miss "person calls off: a marked policy is told the test rule is now low" ;; esac
+out=$(python3 -c "
+import sys; sys.path.insert(0, sys.argv[1])
+from policy_notes import policy_notes
+assert policy_notes('README.md', b'', b'') == []
+" "$S" 2>&1) || miss "person calls off: policy_notes speaks of a file that is not the policy: $out"
+
 echo "ok  person calls off by default (or misses reported above)"
