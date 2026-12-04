@@ -392,6 +392,12 @@ bản chủ kho duyệt, đã có ở #116 và không còn là một nhịp.
 Sau mỗi nhịp, chạy lại phép đo của mục 2.1 và ghi số vào trang này. Kế hoạch dựng nhịp 1:
 [2026-12-04-person-calls-off-step-1.md](../plans/2026-12-04-person-calls-off-step-1.md).
 
+**Số đo sau nhịp 1** (ngày 2026-12-04, nhánh `feat/person-calls-off-step-1`): `tests/replay_tiers.py`
+chạy 150 pull request của mục 2.1 qua mẫu của nhánh này (hai chỗ giữ chỗ thay bằng giá trị bất kỳ, không
+đổi hạng). Kết quả: 27 pull request cần người, cả 27 ở hạng `high`; 123 `low`; 0 `medium`; 0 không đọc
+được. Đúng con số dự kiến (27 trên 150). Lý do nâng: 19 pull request vì đường dẫn được giữ, 15 vì CI hay
+`make check` chạy bị bớt (một pull request có thể có cả hai).
+
 ## 9. Chỗ còn hở và cái giá
 
 - **Một test bị nới thật không dừng ở đâu lúc gộp.** Thứ bắt nó là bằng chứng của vòng làm việc (ở

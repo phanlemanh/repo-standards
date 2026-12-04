@@ -195,4 +195,39 @@ assert d['tiers'] == {'low': 1, 'medium': 1, 'high': 1}, d
 assert d['reasons'].get('removes, rewrites or disables test code') == 1, d
 " 2>&1) || miss "person calls off: the replay under the policy with the test rule on: $out"
 
+# 69g. the principles, the seam and the changelog say it: a changed test calls no one, the owner can
+#      put a person back, and a person's word merges a held pull request
+out=$(python3 - "$ROOT" <<'PY' 2>&1
+import re, sys
+root = sys.argv[1]
+def flat(path):
+    return " ".join(open(f"{root}/{path}", encoding="utf-8").read().split())
+page = flat("docs/setup-principles.md")
+bad = []
+if "test bị bỏ" in page:
+    bad.append("the page still says a dropped test calls a person")
+row = re.search(r"\| Máy thấy rào bị nới:[^|]*\|", page)
+if not row or "thứ `check` chạy bị bớt" not in row.group(0):
+    bad.append("the row of a loosened guard does not name CI or make check running less")
+row = re.search(r"\| Chủ kho đã cấu hình thêm[^|]*\|", page)
+if not row or "`rules.test_deletions_raise_to`" not in row.group(0):
+    bad.append("the row of what the owner configured does not name the test rule")
+gaps = page.split("## Chỗ còn hở", 1)[-1].split("## Nguồn", 1)[0]
+if "Một test bị nới không gọi ai lúc gộp" not in gaps:
+    bad.append("the gaps do not say a loosened test calls no one")
+raw = open(f"{root}/docs/setup-principles.md", encoding="utf-8").read().splitlines()
+row = next((line for line in raw if line.startswith("| 3 |")), "")
+if not re.search(r"\b69\b", row.rstrip(" |").rsplit("|", 1)[-1]):
+    bad.append("rule 3 of the code table does not name section 69")
+if "Lời gộp" not in flat("docs/seam-contracts.md"):
+    bad.append("docs/seam-contracts.md has no section on the merge word")
+log = open(f"{root}/CHANGELOG.md", encoding="utf-8").read()
+unreleased = log.split("## Unreleased", 1)[-1].split("\n## ", 1)[0]
+entry = next((e for e in unreleased.split("\n### ") if "test_deletions_raise_to" in e), "")
+if "What breaks on upgrade" not in entry:
+    bad.append("CHANGELOG.md has no Unreleased entry on the test rule with what breaks on upgrade")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+) || miss "person calls off: the docs: $out"
+
 echo "ok  person calls off by default (or misses reported above)"

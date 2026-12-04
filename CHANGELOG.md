@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### No person is called for a changed test or a Claude skill, and a person's word merges a held pull request
+
+`governance/autonomy.yaml` of a `team` repository is born with `rules.test_deletions_raise_to: low`:
+a change that removes, rewrites or skips test code merges once the required checks pass. Under
+`.claude/`, `high` names only `**/.claude/settings*`: skills, rules, commands and agents follow the
+default tier. CODEOWNERS follows. The autonomy card says, for each, the one line that puts a person
+back (`rules.test_deletions_raise_to: medium`, or `"**/.claude/**"` under `high`).
+
+`AGENTS.md` and the `autonomy-change` skill take a person's word as the decision to merge a pull
+request the gate held back: said in the session, or recorded by the workflow that drives the agent,
+after the pull request named the row of the card that holds it. On its own the agent still does not
+merge it. "Never delete or weaken a test" stays, held by word. `tests/replay_tiers.py` replays a
+repository's merges through a policy and counts the tiers.
+
+What breaks on upgrade:
+
+- **A policy that left both lines as they were born changes with the template**, and the upgrade
+  prints one line for each: the test rule is now `low`, and `high` no longer names `**/.claude/**`.
+  Each line names the switch that keeps the person there.
+- **A policy whose owner changed one of those lines** gets conflict markers at that line, and no line
+  about it.
+- **A policy without the key `rules.test_deletions_raise_to` also stops raising a changed test, and
+  no line says so.** Add the key with `medium` to keep it as it was.
+- **`AGENTS.md` changes its merge sentences** on the upgrade: a held pull request merges on a
+  person's word.
+
 ### A proof that a repository holds a decision its own way stays inside the repository
 
 The path of a `tool:`, `test:` or `e2e:` check is resolved before it is compared: one that leaves
