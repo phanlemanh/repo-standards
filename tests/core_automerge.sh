@@ -158,7 +158,7 @@ ca_card=$(python3 "$ca_t/tools/autonomy_card.py" --root "$ca_t" --json 2>&1 || t
 out=$(python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
-low = [m['what'] for m in d['machine'] if m['what'].startswith('changes to ')]
+low = [m['what'] for m in d['machine'] if m['keys'] == 'governance/autonomy.yaml: low']
 assert len(low) == 1, d['machine']
 assert 'merge once the checks are green' in low[0] and 'the pull requests it opens' in low[0], low[0]
 assert 'nothing merges it for you' not in low[0], low[0]

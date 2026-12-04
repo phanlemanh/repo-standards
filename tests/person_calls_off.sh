@@ -47,4 +47,29 @@ grep -q '^  - "\*\*/\.claude/\*\*"$' "$TMP/pc-back/governance/autonomy.yaml" || 
 [ "$(cd "$TMP/pc-back" && python3 -B tools/autonomy.py --files .claude/skills/x/SKILL.md 2>/dev/null | json 'd["tier"]')" = high ] || miss "person calls off: putting **/.claude/** back does not make a skill high"
 ( cd "$TMP/pc-back" && python3 -B tools/autonomy.py --write-codeowners >/dev/null && python3 -B tools/autonomy.py --check-codeowners >/dev/null 2>&1 ) || miss "person calls off: CODEOWNERS cannot follow the folder put back"
 
+# 69c. the card gives both switches, and drops a line once the owner used its switch
+out=$(pc_card | python3 -c "
+import json, sys
+d = json.loads(sys.stdin.read())
+t = [m for m in d['machine'] if 'test code' in m['what']]
+assert len(t) == 1 and t[0]['switch'] == 'rules.test_deletions_raise_to: medium', t
+c = [m for m in d['machine'] if m['what'].startswith('changes to skills, rules, commands and agents under .claude/')]
+assert len(c) == 1 and c[0]['switch'] == 'add \"**/.claude/**\" to high' and c[0]['keys'] == 'governance/autonomy.yaml: high', c
+assert not [r for r in d['called'] if 'test code' in r['when']], d['called']
+" 2>&1) || miss "person calls off: the card's two switches: $out"
+out=$(python3 "$TMP/pc-back/tools/autonomy_card.py" --root "$TMP/pc-back" --json 2>&1 | python3 -c "
+import json, sys
+d = json.loads(sys.stdin.read())
+assert not [m for m in d['machine'] if '.claude/' in m['what']], d['machine']
+" 2>&1) || miss "person calls off: the card still says .claude/ merges alone after the owner put it back: $out"
+rm -rf "$TMP/pc-on"; cp -R "$pc" "$TMP/pc-on"; cp "$TMP/pc-on.yaml" "$TMP/pc-on/governance/autonomy.yaml"
+out=$(python3 "$TMP/pc-on/tools/autonomy_card.py" --root "$TMP/pc-on" --json 2>&1 | python3 -c "
+import json, sys
+d = json.loads(sys.stdin.read())
+assert not [m for m in d['machine'] if 'test code' in m['what']], d['machine']
+r = [r for r in d['called'] if r['when'] == 'A change removes, rewrites or disables test code']
+assert len(r) == 1 and 'rules.test_deletions_raise_to' in r[0]['keys'], d['called']
+" 2>&1) || miss "person calls off: the card of a policy with the test rule on: $out"
+case "$(python3 "$pc/tools/autonomy_card.py" --root "$pc")" in *'To have a person here: add "**/.claude/**" to high'*) ;; *) miss "person calls off: the printed card does not show the switch for .claude/" ;; esac
+
 echo "ok  person calls off by default (or misses reported above)"

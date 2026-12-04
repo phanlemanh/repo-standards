@@ -346,6 +346,25 @@ def _person_switch(key: str) -> str:
     return f"{key}: medium"  # default: medium, rules.dependency_updates.<level>: medium
 
 
+# A file under .claude/ that is not the settings: the policy names only the settings as high.
+CLAUDE_SAMPLE = ".claude/skills/x/SKILL.md"
+
+
+def _claude_item(
+    policy: dict[str, Any], autonomy: Any, own: tuple[str, ...], merges: bool | str
+) -> dict[str, str] | None:
+    """What the machine does alone under .claude/ when the policy names only the settings there;
+    None when the owner put the folder back under high, or when nothing merges alone by default."""
+    high = policy.get("high") if isinstance(policy.get("high"), list) else []
+    if autonomy.matches(CLAUDE_SAMPLE, high) or autonomy.default_tier(policy, own) != "low":
+        return None
+    return machine_item(
+        "changes to skills, rules, commands and agents under .claude/ " + _merge_words(merges),
+        f"{POLICY}: high",
+        'add "**/.claude/**" to high',
+    )
+
+
 def agent_pipeline(root: Path) -> bool | None:
     """Whether the repository has `github-agents` (the pipeline whose auto-merge merges a low pull
     request), from `.repo-setup.json`; None when the record cannot say."""
@@ -392,6 +411,9 @@ def team_policy(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]
             elif reason != autonomy.REASON_PROTECTED:
                 words = _machine_words(reason, policy, autonomy, own, merges)
                 machine.append(machine_item(words, f"{POLICY}: {key}", _person_switch(key)))
+        claude = _claude_item(policy, autonomy, own, merges)
+        if claude is not None:
+            machine.append(claude)
         low = policy.get("low")
         if isinstance(low, list) and low:
             machine.insert(
