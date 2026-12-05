@@ -387,7 +387,7 @@ def _time_limits_kept(old: list[str], new: list[str]) -> bool:
         return True
     if {d: len(v) for d, v in before.items()} != {d: len(v) for d, v in after.items()}:
         return False
-    pairs = [(b, a) for d, values in before.items() for b, a in zip(values, after[d])]
+    pairs = [(b, a) for d, values in before.items() for b, a in zip(values, after[d], strict=True)]
     return all(b.isdecimal() and a.isdecimal() and int(b) <= int(a) for b, a in pairs)
 
 
