@@ -69,6 +69,7 @@ nh_want() { # <want tier> <name> <edit>
   || miss "narrow high: the workflow of main could not take a pin and a time limit"
 git -C "$nh" -c user.name=t -c user.email=t@t commit -qam "a pin and a time limit"
 nh_want low "a kit pin bumped in the workflow's env" "$(nh_sub "$ci" 'KIT_TAG: v3.0.0' 'KIT_TAG: v3.1.0')"
+nh_want low "a time limit raised in the workflow" "$(nh_sub "$ci" 'timeout-minutes: 30' 'timeout-minutes: 45')"
 nh_want low "a new workflow" "import pathlib; pathlib.Path('.github/workflows/extra.yml').write_text('name: Extra\non: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n')"
 nh_want low "a step added to quick" "$(nh_sub "$ci" '      - run: make check-quick' $'      - run: make check-quick\n      - run: echo more')"
 nh_want low "an action bumped" "$(nh_sub "$ci" 'actions/checkout@v7' 'actions/checkout@v8')"
@@ -82,6 +83,7 @@ nh_want high "continue-on-error added" "$(nh_sub "$ci" $'  quick:\n    runs-on: 
 nh_want high "an if added to a job" "$(nh_sub "$ci" $'  quick:\n    runs-on: ubuntu-latest' $'  quick:\n    if: false\n    runs-on: ubuntu-latest')"
 nh_want high "a trigger narrowed" "$(nh_sub "$ci" '  pull_request:' $'  pull_request:\n    paths: [\"src/**\"]')"
 nh_want high "the heavy tier told to skip more" "$(nh_sub "$ci" 'HEAVY_NOT_INPUTS: "docs/**' 'HEAVY_NOT_INPUTS: "src/** docs/**')"
+nh_want high "a time limit cut" "$(nh_sub "$ci" 'timeout-minutes: 30' 'timeout-minutes: 1')"
 nh_want high "a workflow deleted" "import pathlib; pathlib.Path('.github/workflows/security.yml').unlink()"
 nh_want high "a target dropped from make check" "$(nh_sub Makefile 'CHECK_TARGETS := lint typecheck test ontology' 'CHECK_TARGETS := lint test ontology')"
 nh_want high "check no longer runs a tier" "$(nh_sub Makefile 'check: check-quick check-heavy' 'check: check-quick')"
@@ -130,9 +132,28 @@ CASES = [  # (name, old, new, loosens)
     ("a pin bumped and a step dropped",
      wf("    env:\n      KIT_TAG: v3.0.0\n", steps="      - run: make check\n      - run: make e2e\n"),
      wf("    env:\n      KIT_TAG: v3.1.0\n"), True),
+    ("a time limit raised", wf("    timeout-minutes: 40\n"), wf("    timeout-minutes: 60\n"), False),
+    ("a time limit removed", wf("    timeout-minutes: 40\n"), wf(), False),
+    ("a job and a step limit both raised",
+     wf("    timeout-minutes: 40\n", steps="      - run: make e2e\n        timeout-minutes: 10\n"),
+     wf("    timeout-minutes: 60\n", steps="      - run: make e2e\n        timeout-minutes: 20\n"), False),
+    ("a step's first key, its time limit, raised", wf(steps="      - timeout-minutes: 5\n        run: make e2e\n"),
+     wf(steps="      - timeout-minutes: 9\n        run: make e2e\n"), False),
+    ("a time limit lowered", wf("    timeout-minutes: 60\n"), wf("    timeout-minutes: 1\n"), True),
+    ("a time limit made an expression", wf("    timeout-minutes: 60\n"), wf("    timeout-minutes: ${{ inputs.t }}\n"), True),
+    ("a time limit quoted", wf("    timeout-minutes: 60\n"), wf('    timeout-minutes: "90"\n'), True),
+    ("one limit raised and one lowered",
+     wf("    timeout-minutes: 40\n", steps="      - run: make e2e\n        timeout-minutes: 20\n"),
+     wf("    timeout-minutes: 60\n", steps="      - run: make e2e\n        timeout-minutes: 10\n"), True),
+    ("one of two limits removed",
+     wf("    timeout-minutes: 40\n", steps="      - run: make e2e\n        timeout-minutes: 20\n"),
+     wf("    timeout-minutes: 40\n", steps="      - run: make e2e\n"), True),
+    ("a time limit raised and a step dropped",
+     wf("    timeout-minutes: 40\n", steps="      - run: make check\n      - run: make e2e\n"),
+     wf("    timeout-minutes: 60\n"), True),
 ]
 
-bad = [f"{name}: got {got}, want {want}" for name, old, new, want in CASES
+bad =[f"{name}: got {got}, want {want}" for name, old, new, want in CASES
        if (got := loosens_workflow(old, new)) != want]
 print("\n".join(bad))
 sys.exit(1 if bad else 0)

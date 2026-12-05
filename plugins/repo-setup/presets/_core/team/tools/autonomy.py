@@ -334,6 +334,7 @@ ACTION_VERSION = re.compile(r"^(\s*(?:-\s+)?uses:\s*[^@\s]+)@\S+")
 PINNED_VERSION = re.compile(
     r"""^(\s*[A-Za-z_][A-Za-z0-9_-]*:\s*)(["']?)v?\d+\.\d+\.\d+[A-Za-z0-9.+-]*\2\s*$"""
 )
+TIME_LIMIT = re.compile(r"^\s*(?:-\s+)?timeout-minutes\s*:")
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 SKIP_LINE = re.compile(r"^\s+(?:-\s+)?(?:if|continue-on-error)\s*:")
 FILTER_LINE = re.compile(r"^\s+(?:-\s+)?(?:branches|paths|tags)(?:-ignore)?\s*:|^\s+types\s*:")
@@ -366,10 +367,26 @@ def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
     return header, jobs
 
 
+def _time_limits_kept(old: list[str], new: list[str]) -> bool:
+    """True when a job's `timeout-minutes` lines are not tightened: all removed, or as many as
+    before, each a whole number no smaller than the one at its place before."""
+    before = [line.split(":", 1)[1].strip() for line in old if TIME_LIMIT.match(line)]
+    after = [line.split(":", 1)[1].strip() for line in new if TIME_LIMIT.match(line)]
+    if not after:
+        return True
+    if len(after) != len(before):
+        return False
+    try:
+        return all(int(b) <= int(a) for b, a in zip(before, after, strict=True))
+    except ValueError:
+        return False
+
+
 def loosens_workflow(old: str, new: str) -> bool:
     """True when a workflow runs less than before: deleted, a job gone, a line of a job or of the
     workflow's settings taken away or changed, a filter added to a trigger, or a way added for a
-    job or a step to pass without running (`if:`, `continue-on-error`)."""
+    job or a step to pass without running (`if:`, `continue-on-error`). A longer or removed
+    `timeout-minutes` takes nothing away; a shorter one does."""
     if not new.strip():
         return bool(old.strip())
     head0, jobs0 = _workflow_parts(old)
@@ -379,9 +396,15 @@ def loosens_workflow(old: str, new: str) -> bool:
     if any(FILTER_LINE.match(line) for line in Counter(head1) - Counter(head0)):
         return True
     for name, lines in jobs0.items():
-        if name not in jobs1 or Counter(lines) - Counter(jobs1[name]):
+        if name not in jobs1:
             return True
-        if any(SKIP_LINE.match(line) for line in Counter(jobs1[name]) - Counter(lines)):
+        lines1 = jobs1[name]
+        if _time_limits_kept(lines, lines1):
+            lines = [line for line in lines if not TIME_LIMIT.match(line)]
+            lines1 = [line for line in lines1 if not TIME_LIMIT.match(line)]
+        if Counter(lines) - Counter(lines1):
+            return True
+        if any(SKIP_LINE.match(line) for line in Counter(lines1) - Counter(lines)):
             return True
     return False
 
