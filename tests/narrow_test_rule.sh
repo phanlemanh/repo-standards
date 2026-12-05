@@ -56,3 +56,80 @@ print("; ".join(bad))
 sys.exit(1 if bad else 0)
 PY
 out=$(python3 "$TMP/nt-cases.py" "$nt/tools" 2>&1) || miss "narrow test rule: weakens_tests is wrong for: $out"
+
+# 70b. on git history: the gate reads each test file against itself where the branch started, and a
+#      file git sees moved to another test path is read against the path it left
+nt_on="$TMP/nt-on.yaml"; nt_high="$TMP/nt-high.yaml"
+sed 's/^  test_deletions_raise_to: low$/  test_deletions_raise_to: medium/' "$nt/governance/autonomy.yaml" > "$nt_on"
+sed 's/^  test_deletions_raise_to: low$/  test_deletions_raise_to: high/' "$nt/governance/autonomy.yaml" > "$nt_high"
+grep -q '^  test_deletions_raise_to: medium$' "$nt_on" && grep -q '^  test_deletions_raise_to: high$' "$nt_high" \
+  || miss "narrow test rule: the policies with the test rule on were not written"
+python3 - "$nt" <<'PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+cases = [
+    ("counts the items that arrived today", 'count("in")).toBe(3)'),
+    ("counts the items that left today", 'count("out")).toBe(1)'),
+    ("keeps the count of yesterday", 'count("yesterday")).toBe(7)'),
+    ("rounds nothing", "count(0.5)).toBe(0.5)"),
+    ("refuses a negative count", "() => count(-1)).toThrow()"),
+    ("names the warehouse", 'name()).toBe("Kho 1")'),
+]
+body = "".join(f'  it("{n}", () => {{ expect({e}; }});\n' for n, e in cases)
+files = {
+    "tests/a.test.ts": f'describe("the stock of one warehouse", () => {{\n{body}}});\ndescribe.skip("old", f);\n',
+    "tests/b.test.ts": 'it("lists one warehouse", () => { expect(list()).toHaveLength(1); });\n',
+    "tests/test_a.py": "def test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n",
+    "tests/snap.txt": "one\ntwo\nthree\n",
+    "tests/thử nghiệm/test_x.py": "def test_x():\n    assert 1\n\n\ndef test_y():\n    assert 2\n",
+}
+for name, text in files.items():
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_text(text, encoding="utf-8")
+(root / "tests/bytes.test.ts").write_bytes(b'it("reads bytes", () => {});\n// \xff\xfe\n')
+PY
+nt_git() { git -C "$nt" -c user.name=t -c user.email=t@t "$@"; }
+nt_git add -A && nt_git commit -qm fixtures
+nt_case() { # <branch> <shell run in the repository>
+  nt_git checkout -q -B "$1" main && ( cd "$nt" && eval "$2" ) && nt_git add -A && nt_git commit -qm "$1"
+}
+nt_tier() { ( cd "$nt" && python3 -B tools/autonomy.py ${1:+--policy "$1"} --base main --head HEAD 2>/dev/null | json 'd["tier"]' ); }
+nt_expect() { # <what changed> <tier by default> <tier with the rule on>
+  local off on
+  off=$(nt_tier ""); on=$(nt_tier "$nt_on")
+  [ "$off" = "$2" ] || miss "narrow test rule: $1: by default got '$off', want $2"
+  [ "$on" = "$3" ] || miss "narrow test rule: $1: with the rule on got '$on', want $3"
+}
+nt_case nt-assert "subst 's/assert 2/assert 3/' tests/test_a.py"
+nt_expect "an assertion rewritten" low low
+nt_case nt-delete "rm tests/test_a.py"
+nt_expect "a test file deleted" low medium
+[ "$(nt_tier "$nt_high")" = high ] || miss "narrow test rule: a deleted test file is not high under a policy that says high"
+nt_case nt-move "mkdir -p tests/unit && mv tests/a.test.ts tests/unit/a.test.ts"
+nt_expect "a test file moved" low low
+nt_case nt-move-drop "mkdir -p tests/unit && mv tests/a.test.ts tests/unit/a.test.ts && subst '/rounds nothing/d' tests/unit/a.test.ts"
+nt_expect "a test file moved and a case dropped" low medium
+out=$( cd "$nt" && python3 -B tools/autonomy.py --policy "$nt_on" --base main --head HEAD 2>&1 | python3 -c "
+import json, sys
+f = {e['path']: e for e in json.load(sys.stdin)['files']}
+assert f['tests/a.test.ts']['status'] == 'D' and f['tests/a.test.ts']['weakens_tests'] is False, f
+assert f['tests/unit/a.test.ts']['weakens_tests'] is True, f
+" 2>&1) || miss "narrow test rule: a moved file is not read against the path it left: $out"
+nt_case nt-move-names "mkdir -p 'tests/kiểm thử' && mv 'tests/thử nghiệm/test_x.py' 'tests/kiểm thử/test_x.py'"
+nt_expect "a test file with spaces and marks in its path moved" low low
+nt_case nt-move-out "mkdir -p docs && mv tests/test_a.py docs/old.txt"
+nt_expect "a test file moved out of the tests" low medium
+nt_case nt-case-moved "subst '/names the warehouse/d' tests/a.test.ts && printf '%s\n' 'it(\"names the warehouse\", () => { expect(name()).toBe(\"Kho 1\"); });' >> tests/b.test.ts"
+nt_expect "a case moved to another test file" low medium
+nt_case nt-conditional "printf '%s\n' 'test.skip(test.info().project.name !== \"360\", \"the phone width of the record\");' >> tests/a.test.ts"
+nt_expect "a skip with a condition added" low low
+nt_case nt-bytes "printf '%s\n' 'it(\"reads more bytes\", () => {});' >> tests/bytes.test.ts"
+nt_expect "a case added to a file that is not UTF-8" low low
+nt_case nt-snap-line "subst '/two/d' tests/snap.txt"
+nt_expect "a line removed from a file with no test cases" low low
+nt_case nt-snap-gone "rm tests/snap.txt"
+nt_expect "a file with no test cases deleted" low medium
+nt_git checkout -q main
+[ "$( cd "$nt" && python3 -B tools/autonomy.py --policy "$nt_on" --files tests/test_a.py 2>/dev/null | json 'd["tier"]' )" = low ] \
+  || miss "narrow test rule: --files raised a test file it cannot read"
+echo "ok  narrow test rule (or misses reported above)"

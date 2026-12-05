@@ -383,8 +383,9 @@ start c2; git -C "$r" mv src/app.ts docs/app.ts; commit c2
 # a rename is judged by the path it leaves too; product code is low by default (65)
 expect_tier "source file renamed into docs/" low
 start c3; mkdir -p "$r/tests/b"; git -C "$r" mv tests/a/test_x.py tests/b/test_x.py; subst '$d' "$r/tests/b/test_x.py"; commit c3
-expect_tier "test moved with a line removed" low
-expect_tier "test moved with a line removed" medium "$test_rule_on"
+# the file has no test case to lose: with the rule on, only its deletion would call a person (70)
+expect_tier "test moved with a line removed, no case lost" low
+expect_tier "test moved with a line removed, no case lost" low "$test_rule_on"
 start c4; printf 'describe.skip("off", () => {});\n' >> "$r/tests/a/app.test.ts"; commit c4
 expect_tier "describe.skip added" low
 expect_tier "describe.skip added" medium "$test_rule_on"

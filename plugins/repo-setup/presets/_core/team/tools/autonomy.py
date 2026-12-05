@@ -29,6 +29,8 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -55,11 +57,6 @@ CODEOWNERS_END = "# END generated"
 LOCKFILES = {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock"}
 MANIFESTS = {"package.json", "pyproject.toml", "requirements.txt"}
 TEST_PATH = re.compile(r"(^|/)tests?/|\.test\.|\.spec\.|(^|/)test_")
-# Added lines that switch tests off without deleting anything.
-TEST_DISABLED = re.compile(
-    r"\.(?:skip|skipIf|only|runIf|todo)\b|\bx(?:it|describe|test)\b"
-    r"|\bpytest\.(?:mark\.)?(?:skip|xfail)|\bunittest\.skip|\bcollect_ignore"
-)
 # With the test rule on, a test file is weakened when it has fewer live test cases than before, or
 # more switches-off with no condition. A case is counted where its line starts: a case written
 # `it.skip(`, `it.todo(` or commented out is not live.
@@ -398,6 +395,27 @@ def weakens_tests(path: str, old: str, new: str) -> bool:
     return fewer or len(off.findall(new)) > len(off.findall(old))
 
 
+def _moved_tests(git: Callable[..., str], span: str) -> dict[str, str]:
+    """The test files git sees moved in `span`: each new path, and the path it left."""
+    tokens = git("diff", "-M", "-z", "--name-status", "--diff-filter=R", span).split("\0")
+    triples = zip(tokens[0::3], tokens[1::3], tokens[2::3], strict=False)
+    return {new: old for status, old, new in triples if status[:1] == "R" and TEST_PATH.search(new)}
+
+
+def _test_weakened(
+    path: str,
+    status: str,
+    moved: dict[str, str],
+    before: Callable[[str], str],
+    after: Callable[[str], str],
+) -> bool:
+    """A deleted test file that moved to no test path, or a test file weaker than its source."""
+    if status == "D":
+        return path not in moved.values()
+    source = moved.get(path) or ("" if status == "A" else path)
+    return weakens_tests(path, before(source) if source else "", after(path))
+
+
 def matches(path: str, patterns: list[str]) -> bool:
     return any(glob_to_regex(str(p)).match(path) for p in patterns)
 
@@ -421,6 +439,7 @@ def changed_files(root: Path, base: str, head: str) -> list[dict[str, Any]]:
     def content(rev: str, path: str) -> str:
         return git("--literal-pathspecs", "show", f"{rev}:{path}")
 
+    moved = _moved_tests(git, span)
     stats: dict[str, tuple[int, int]] = {}
     for record in git("diff", "--no-renames", "-z", "--numstat", span).split("\0"):
         if record:
@@ -435,11 +454,9 @@ def changed_files(root: Path, base: str, head: str) -> list[dict[str, Any]]:
     for status, path in zip(tokens[0::2], tokens[1::2], strict=False):
         n_added, n_deleted = stats.get(path, (0, 0))
         entry = {"path": path, "status": status[0], "added": n_added, "deleted": n_deleted}
-        if TEST_PATH.search(path) and status[0] != "D":
-            patch = git("--literal-pathspecs", "diff", "--no-renames", "-U0", span, "--", path)
-            entry["disables_tests"] = any(
-                line.startswith("+") and not line.startswith("+++") and TEST_DISABLED.search(line)
-                for line in patch.splitlines()
+        if TEST_PATH.search(path):
+            entry["weakens_tests"] = _test_weakened(
+                path, status[0], moved, partial(content, fork), partial(content, head)
             )
         ci = (
             loosens_workflow
@@ -536,8 +553,7 @@ def classify(
             tier, reason = "high", REASON_PROTECTED
         elif matches(path, policy.get("low") or []):
             tier, reason = "low", REASON_LOW
-            weakened = f.get("deleted", 0) > 0 or f.get("status") == "D" or f.get("disables_tests")
-            if TEST_PATH.search(path) and weakened:
+            if TEST_PATH.search(path) and f.get("weakens_tests"):
                 tier = str(rules.get("test_deletions_raise_to", TEST_RAISE_TIER))
                 reason = REASON_TESTS
         else:

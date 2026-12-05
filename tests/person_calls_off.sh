@@ -13,21 +13,21 @@ pc_card() { python3 "$pc/tools/autonomy_card.py" --root "$pc" --json 2>&1; }
 # 69a. the policy a team repository is born with switches the test rule off, and a policy that
 #      does not name the key is read the same way
 grep -q '^  test_deletions_raise_to: low$' "$pc/governance/autonomy.yaml" || miss "person calls off: the born policy does not say test_deletions_raise_to: low"
-pc_change() { # <policy or ""> : the tier of "one line of a test rewritten" against its parent
+pc_change() { # <policy or ""> : the tier of "one test case removed" against its parent
   git -C "$pc" checkout -q -B pc-test main
-  mkdir -p "$pc/tests"; printf 'def test_a():\n    assert 1\n' > "$pc/tests/test_pc.py"
+  mkdir -p "$pc/tests"; printf 'def test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n' > "$pc/tests/test_pc.py"
   git -C "$pc" add -A && git -C "$pc" -c user.name=t -c user.email=t@t commit -qm seed
-  printf 'def test_a():\n    pass\n' > "$pc/tests/test_pc.py"
+  printf 'def test_a():\n    assert 1\n' > "$pc/tests/test_pc.py"
   git -C "$pc" -c user.name=t -c user.email=t@t commit -qam edit
   ( cd "$pc" && python3 -B tools/autonomy.py ${1:+--policy "$1"} --base HEAD~1 --head HEAD 2>/dev/null | json 'd["tier"]' )
   git -C "$pc" checkout -q main
 }
-[ "$(pc_change "")" = low ] || miss "person calls off: a rewritten test line calls a person by default"
+[ "$(pc_change "")" = low ] || miss "person calls off: a removed test case calls a person by default"
 sed 's/^  test_deletions_raise_to: low$/  test_deletions_raise_to: medium/' "$pc/governance/autonomy.yaml" > "$TMP/pc-on.yaml"
 grep -q '^  test_deletions_raise_to: medium$' "$TMP/pc-on.yaml" || miss "person calls off: the policy with the test rule on was not written"
 [ "$(pc_change "$TMP/pc-on.yaml")" = medium ] || miss "person calls off: the switch does not turn the test rule back on"
 sed '/^  test_deletions_raise_to:/d' "$pc/governance/autonomy.yaml" > "$TMP/pc-nokey.yaml"
-[ "$(pc_change "$TMP/pc-nokey.yaml")" = low ] || miss "person calls off: a policy without the key still raises a rewritten test"
+[ "$(pc_change "$TMP/pc-nokey.yaml")" = low ] || miss "person calls off: a policy without the key still raises a removed test case"
 pc_feature() { # <policy or ""> : the tier of a feature change that edits code and rewrites one test line
   git -C "$pc" checkout -q -B pc-feature main
   mkdir -p "$pc/src" "$pc/tests"; echo 'A = 1' > "$pc/src/feature.py"; printf 'def test_f():\n    assert 1\n' > "$pc/tests/test_feature.py"
@@ -38,7 +38,8 @@ pc_feature() { # <policy or ""> : the tier of a feature change that edits code a
   git -C "$pc" checkout -q main
 }
 [ "$(pc_feature "")" = low ] || miss "person calls off: a feature change that rewrites a test line calls a person by default"
-[ "$(pc_feature "$TMP/pc-on.yaml")" = medium ] || miss "person calls off: with the test rule on, a feature change that rewrites a test line is not medium"
+# with the rule on, the gate counts test cases, not lines (70): a rewritten line still calls no one
+[ "$(pc_feature "$TMP/pc-on.yaml")" = low ] || miss "person calls off: with the test rule on, a feature change that rewrites a test line calls a person"
 
 # 69b. under .claude/ only the settings are a rule of the game; skills, rules, commands and agents
 #      follow the default, also in a folder that happens to be called settings
@@ -212,10 +213,10 @@ assert policy_notes('README.md', b'', b'') == []
 
 
 # 69f. the replay of a repository's merges counts the tiers a policy gives them: three merges, one of
-#      them a rule change and one a rewritten test, which only the policy with the test rule on raises
+#      them a rule change and one a removed test case, which only the policy with the test rule on raises
 rp="$TMP/pc-replay"; rm -rf "$rp"; mkdir -p "$rp/src" "$rp/governance" "$rp/tests"; git -C "$rp" init -q -b main
 rp_git() { git -C "$rp" -c user.name=t -c user.email=t@t "$@"; }
-echo a > "$rp/src/a.py"; echo x > "$rp/governance/x.yaml"; printf 'def test_a():\n    assert 1\n    assert 2\n' > "$rp/tests/test_a.py"
+echo a > "$rp/src/a.py"; echo x > "$rp/governance/x.yaml"; printf 'def test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n' > "$rp/tests/test_a.py"
 rp_git add -A && rp_git commit -qm init
 rp_merge() { # <branch> <file> <python edit>
   rp_git checkout -q -b "$1" main && ( cd "$rp" && python3 -c "$3" ) && rp_git commit -qam "$1" \
