@@ -60,6 +60,22 @@ TEST_DISABLED = re.compile(
     r"\.(?:skip|skipIf|only|runIf|todo)\b|\bx(?:it|describe|test)\b"
     r"|\bpytest\.(?:mark\.)?(?:skip|xfail)|\bunittest\.skip|\bcollect_ignore"
 )
+# With the test rule on, a test file is weakened when it has fewer live test cases than before, or
+# more switches-off with no condition. A case is counted where its line starts: a case written
+# `it.skip(`, `it.todo(` or commented out is not live.
+JS_TEST = re.compile(r"\.[cm]?[jt]sx?$")
+PY_TEST = re.compile(r"\.py$")
+JS_CASE = re.compile(
+    r"(?m)^[ \t]*(?:it|test|describe)"
+    r"(?:\.(?:describe|each|for|concurrent|sequential|serial|parallel|skipIf|runIf))*[ \t]*[(`]"
+)
+PY_CASE = re.compile(r"(?m)^[ \t]*(?:async[ \t]+)?def[ \t]+test\w*[ \t]*\(")
+# A skip whose first argument is an expression is a condition (Playwright's `test.skip(cond, why)`).
+JS_OFF = re.compile(
+    r"\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme)\s*\(\s*[\"'`)]"
+    r"|(?<![.\w])x(?:it|describe|test)\s*\("
+)
+PY_OFF = re.compile(r"\bpytest\.mark\.(?:skip|xfail)\b|\bunittest\.skip\b|\bcollect_ignore")
 # What agents may do in the product is written next to each action in ontology/.
 ONTOLOGY_PATH = re.compile(r"(^|/)ontology/.*\.ya?ml$")
 # What the checks run: the workflows, and the targets of `make check`.
@@ -364,6 +380,22 @@ def _make_checks(text: str) -> set[str]:
 def loosens_make(old: str, new: str) -> bool:
     """True when `make check` runs less: a target gone from a tier, or a tier from check."""
     return bool(_make_checks(old) - _make_checks(new))
+
+
+def weakens_tests(path: str, old: str, new: str) -> bool:
+    """Whether `new` runs fewer test cases than `old`, or switches more off with no condition.
+
+    `old` is the file where the branch started ("" for a new file). Only Python and JavaScript or
+    TypeScript files are read; of any other file the gate sees only that it is gone.
+    """
+    if PY_TEST.search(path):
+        case, off = PY_CASE, PY_OFF
+    elif JS_TEST.search(path):
+        case, off = JS_CASE, JS_OFF
+    else:
+        return False
+    fewer = len(case.findall(new)) < len(case.findall(old))
+    return fewer or len(off.findall(new)) > len(off.findall(old))
 
 
 def matches(path: str, patterns: list[str]) -> bool:
