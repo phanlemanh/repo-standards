@@ -1,7 +1,8 @@
 # Mặc định không gọi người ở lớp hạng gộp
 
 Ngày 2026-12-04. Trạng thái: chủ kho đã duyệt, chốt cả tám điều ở mục 10 theo khuyến nghị. Nhịp 1 đã
-dựng và gộp (#129). Nhịp 2 đã chốt cùng ngày: giữ nguyên, không đổi mã (mục 5.1). Nhịp 3 chưa dựng.
+dựng và gộp (#129). Nhịp 2 đã chốt cùng ngày: giữ nguyên, không đổi mã (mục 5.1). Nhịp 3 đã dựng
+ngày 2026-12-05 (mục 8).
 Một người đọc độc lập đã soát bản này ở vai người dựng; các chỗ phiên tự chốt sau lượt soát ấy ghi
 «phiên chốt».
 
@@ -427,6 +428,7 @@ bản chủ kho duyệt, đã có ở #116 và không còn là một nhịp.
    nếu cả hai mẫu rời `high`. **Kết quả (2026-12-04):** bảng đã điền từ tài liệu, chủ kho chốt giữ cả
    hai mẫu ở `high`. Không có gì để dựng; con số ở lại 27.
 3. **Nhịp 3: bộ phát hiện test hẹp** (5.2), cho kho bật luật. Làm sau cùng; không nhịp nào cần nó.
+   Kế hoạch: [2026-12-05-person-calls-off-step-3.md](../plans/2026-12-05-person-calls-off-step-3.md).
 
 Sau mỗi nhịp, chạy lại phép đo của mục 2.1 và ghi số vào trang này. Kế hoạch dựng nhịp 1:
 [2026-12-04-person-calls-off-step-1.md](../plans/2026-12-04-person-calls-off-step-1.md).
@@ -436,6 +438,26 @@ chạy 150 pull request của mục 2.1 qua mẫu của nhánh này (hai chỗ g
 đổi hạng). Kết quả: 27 pull request cần người, cả 27 ở hạng `high`; 123 `low`; 0 `medium`; 0 không đọc
 được. Đúng con số dự kiến (27 trên 150). Lý do nâng: 19 pull request vì đường dẫn được giữ, 15 vì CI hay
 `make check` chạy bị bớt (một pull request có thể có cả hai).
+
+**Số đo sau nhịp 3** (ngày 2026-12-05, nhánh `feat/person-calls-off-step-3`): cùng 150 pull request
+của mục 2.1, ba lượt `tests/replay_tiers.py`.
+
+| Lượt | Chính sách | Bộ phát hiện | Cần người | Vì luật test |
+| --- | --- | --- | --- | --- |
+| A | mẫu của nhánh, luật tắt | nhánh này | 27 (27 `high`) | 0 |
+| B | luật bật `medium` | `origin/main` (đọc dòng) | 90 (27 `high`, 63 `medium`) | 63 |
+| C | luật bật `medium` | nhánh này (đếm ca) | 28 (27 `high`, 1 `medium`) | 1 |
+
+Lượt A đúng con số sau nhịp 1: kho chưa bật luật không thấy gì khác. Ở lượt C, bộ phát hiện nâng tệp
+test ở hai pull request:
+
+- #40 (`medium`) tách `tests/e2e/screens/screens.spec.ts` (10 dòng khai báo) sang hai tệp mới (7 và 1
+  dòng). Git không ghép một lần tách thành đổi tên, nên tệp nguồn tính là mất ca. Đếm theo dòng, tổng
+  giảm từ 10 xuống 8; máy không biết đó là bớt test hay gộp hai khối `describe`. Đây là chỗ hở «ca
+  chuyển sang tệp khác» của 5.2.
+- #1 (đã `high` vì đường dẫn được giữ) xoá `tests/greet.test.ts` cùng `src/greet.ts`: xoá thật.
+
+Lượt B ra 63, không phải 60 như mục 2.2: mục ấy đo bằng chính sách của chính kho, lượt này bằng mẫu.
 
 ## 9. Chỗ còn hở và cái giá
 
@@ -470,7 +492,7 @@ và `**/.mcp.json` ở lại `high` (lời chủ kho: «Giữ ở high»; lý do
 | 3 | `tools/**` (trừ các tệp cổng), nhóm G3a, và `.claude/` ngoài phần cấu hình rời `high` ngay ở nhịp 1. #116 đã làm hai phần đầu, và giữ bảy công cụ thay vì bốn; còn lại phần `.claude/` | Có | Bản 01/12 đã chốt `tools/**` và G3a theo hạng mặc định; bộ phát hiện của nhịp 3 không xét nội dung công cụ, nên chờ nó không thêm gì. `tools/` gọi người ở 56 pull request |
 | 4 | Câu gộp nhận lời người mà vòng làm việc đã ghi (5.3, luật chung) | Có | Hết hai lời dặn trái nhau (2.5); người quyết một lần |
 | 5 | `**/AGENTS.md`, `**/CLAUDE.md` và G3b | Giữ `high`, như đã chốt ngày 01/12 | Lượt đo đầu: 3 trên 151 pull request là `high` chỉ vì các tệp này |
-| 6 | Dựng bộ phát hiện test hẹp (nhịp 3) | Có, sau cùng | Không có nó, công tắc trên thẻ tự chủ là một công tắc báo sai. Bỏ nhịp này thì phải ghi điều ấy cạnh công tắc |
+| 6 | Dựng bộ phát hiện test hẹp (nhịp 3) | Có, sau cùng. **Đã dựng 2026-12-05** (mục 8) | Không có nó, công tắc trên thẻ tự chủ là một công tắc báo sai. Bỏ nhịp này thì phải ghi điều ấy cạnh công tắc |
 | 7 | Kho đang có đổi theo khi nâng bản | Có, kèm dòng báo riêng (mục 6) | Như điều 2 của bản 01/12 |
 | 8 | Lời người trong phiên cũng đủ để máy gộp một pull request đổi luật chơi (`governance/`, workflow) | Có, cho phiên ở máy; agent trên GitHub giữ «never merge» | Sau trang này gần như mọi pull request bị giữ là loại ấy; không đổi thì mâu thuẫn ở 2.5 còn nguyên. Ở kho nhiều người quyết, luật nhánh vẫn đòi code owner |
 | 9 | **Mới, chưa quyết.** Luật bớt check coi một dòng của job bị đổi là bị bớt: đổi `KIT_TAG`, tăng `timeout-minutes` (2.7) | Quyết sau nhịp 1, bằng một thiết kế riêng. Phiên chưa có đề nghị chắc: `HEAVY_NOT_INPUTS` cho thấy đổi giá trị của một biến cũng có thể là bớt thật | 10 trên 15 lần báo không phải là bớt; 6 lần là nâng bản kit |

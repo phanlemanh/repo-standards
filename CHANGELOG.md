@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### With the test rule on, a person is called for a removed test, not for a rewritten line
+
+With `rules.test_deletions_raise_to` set to `medium` or `high`, `tools/autonomy.py` compares each
+test file with itself where the branch started and counts test cases, not lines. It raises a test
+file deleted and moved to no test path, a file with fewer test cases, or a skip with no condition
+(`describe.skip("…"`, `test.only(`, `xit(`, `@pytest.mark.skip`, `@pytest.mark.xfail`,
+`unittest.skip`, `collect_ignore`). It reads Python and JavaScript or TypeScript files; of any other
+file it sees only that the file is gone. A rewritten assertion, a moved file and a skip with a
+condition (Playwright's `test.skip(<expression>, "why")`, `skipIf`) merge once the required checks
+pass. Replayed on 150 merges of one repository with the rule on: 63 pull requests waited for a
+person under the old reading, 1 under this one.
+
+What breaks on upgrade:
+
+- **A repository that switched the test rule on is called less**: a rewritten test line, a skip with a
+  condition, `pytest.skip()` inside a test and a new `.todo` no longer wait for a person. There is no
+  switch back to the old reading.
+- **A test file that is not Python, JavaScript or TypeScript** (a shell test, a snapshot) waits for a
+  person only when it is deleted.
+- **The reason changes** in the gate's JSON output and on the autonomy card: "removes or disables a
+  test" replaces "removes, rewrites or disables test code". A script that matched the old words
+  must follow.
+- **The comment above the key in `governance/autonomy.yaml` changes.** A policy that set the key
+  itself merges without conflict markers.
+
 ### No person is called for a changed test or a Claude skill, and a person's word merges a held pull request
 
 `governance/autonomy.yaml` of a `team` repository is born with `rules.test_deletions_raise_to: low`:

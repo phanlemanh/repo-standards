@@ -202,3 +202,32 @@ nu_rc=0; python3 "$nt_arch/repo-setup-v0.0.4/scripts/apply.py" --target "$nu" --
 grep -q '^  test_deletions_raise_to: medium$' "$nu/governance/autonomy.yaml" || miss "narrow test rule: the upgrade lost the repository's test rule"
 grep -q 'counts test cases, not lines' "$nu/governance/autonomy.yaml" || miss "narrow test rule: the upgrade did not bring the new comment"
 echo "ok  narrow test rule: words and upgrade (or misses reported above)"
+
+# 70e. the principles, the design and the changelog say what the rule reads once it is on
+cat > "$TMP/nt-docs.py" <<'PY'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+bad = []
+principles = (root / "docs/setup-principles.md").read_text(encoding="utf-8")
+item = re.search(r"(?ms)^- \*\*Một test bị nới không gọi ai lúc gộp\*\*.*?(?=^- \*\*)", principles)
+text = " ".join(item.group(0).split()) if item else ""
+if not text:
+    bad.append("the principles lost the item on a loosened test")
+for words in ("đếm ca test", "Python", "TypeScript"):
+    if words not in text:
+        bad.append(f"the principles item does not say {words!r}")
+if "đọc dòng, không đọc nghĩa" in text:
+    bad.append("the principles item still says the rule reads lines")
+changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+unreleased = changelog.split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
+entry = next((e for e in unreleased.split("\n### ") if "fewer test cases" in e), "")
+if "test_deletions_raise_to" not in entry or "What breaks on upgrade" not in entry:
+    bad.append("CHANGELOG.md has no Unreleased entry on fewer test cases with what breaks on upgrade")
+design = (root / "docs/superpowers/specs/2026-12-04-person-calls-off-by-default-design.md").read_text(encoding="utf-8")
+if "Nhịp 3 đã dựng" not in design or "Số đo sau nhịp 3" not in design:
+    bad.append("the design does not record step 3 and its measure")
+print("; ".join(bad))
+sys.exit(1 if bad else 0)
+PY
+out=$(python3 "$TMP/nt-docs.py" "$ROOT" 2>&1) || miss "narrow test rule: the docs: $out"
+echo "ok  narrow test rule: docs (or misses reported above)"

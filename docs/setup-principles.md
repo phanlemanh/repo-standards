@@ -153,7 +153,11 @@ Thêm một hàng vào bảng «Người xuất hiện ở đâu» là đổi ng
 - **Một test bị nới không gọi ai lúc gộp** (từ nhịp 1 của
   [thiết kế mặc định không gọi người](superpowers/specs/2026-12-04-person-calls-off-by-default-design.md)).
   Thứ bắt nó là bằng chứng của vòng làm việc và hai số đối trọng. Chủ kho bật lại bằng
-  `rules.test_deletions_raise_to: medium`; luật ấy đọc dòng, không đọc nghĩa.
+  `rules.test_deletions_raise_to: medium`. Khi bật, luật đếm ca test, không đếm dòng (từ nhịp 3): nó
+  đếm ca test đang chạy và lệnh tắt không điều kiện trong tệp Python, JavaScript và TypeScript; ở
+  tệp khác nó chỉ thấy tệp bị xoá. Ba chỗ hở: một assertion bị làm rỗng không được thấy; ca chuyển
+  sang tệp khác bị báo ở tệp nó rời đi, trừ khi git ghép hai tệp thành một lần đổi tên; một tệp bị
+  xoá mà git ghép với một tệp test mới giống nó quá nửa thì không tính là xoá.
 - **Luật phát hiện CI bị bớt chỉ đọc chữ, không đọc nghĩa** (từ ngày 2026-12-02). Nó thấy một job,
   một lệnh, một `needs`, một trigger, một target của `make check` bị bỏ hay đổi, và một `if:` hay
   `continue-on-error` được thêm. Nó không thấy công thức của một target bị làm rỗng tại chỗ, hay
