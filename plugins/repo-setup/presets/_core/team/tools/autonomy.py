@@ -23,6 +23,7 @@ change the rules that judge it (changes to tools/ and governance/ are "high" any
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -67,12 +68,24 @@ JS_CASE = re.compile(
     r"(?:\.(?:describe|each|for|concurrent|sequential|serial|parallel|skipIf|runIf))*[ \t]*[(`]"
 )
 PY_CASE = re.compile(r"(?m)^[ \t]*(?:async[ \t]+)?def[ \t]+test\w*[ \t]*\(")
-# A skip whose first argument is an expression is a condition (Playwright's `test.skip(cond, why)`).
+# A skip whose first argument is an expression is a condition (Playwright's `test.skip(cond, why)`),
+# and so is `test.skip(true, why)`: Playwright code writes it under an `if`.
 JS_OFF = re.compile(
     r"\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme)\s*\(\s*[\"'`)]"
     r"|(?<![.\w])x(?:it|describe|test)\s*\("
 )
-PY_OFF = re.compile(r"\bpytest\.mark\.(?:skip|xfail)\b|\bunittest\.skip\b|\bcollect_ignore")
+# `skipif` and `skipIf` take a condition; `\b` keeps them out.
+PY_OFF = re.compile(
+    r"\b(?:pytest\.)?mark\.(?:skip|xfail)\b|\bunittest\.skip\b|(?m:^[ \t]*@skip\b)"
+    r"|\bpytest\.skip\([^)]*\ballow_module_level\s*=\s*True"
+)
+# What a conftest's module-level collect_ignore names. An indented `append` sits under a condition.
+PY_IGNORE = re.compile(
+    r"(?ms)^collect_ignore(?:_glob)?[ \t]*"
+    r"(?:\+?=[ \t]*(\[.*?\])|\.(?:append|extend)\((.*?)\)[ \t]*$)"
+)
+# A file the runner collects: a move that drops this from the name switches the file off.
+TEST_NAME = re.compile(r"(^|/)test_[^/]*\.py$|_test\.py$|\.(?:test|spec)\.[cm]?[jt]sx?$")
 # What agents may do in the product is written next to each action in ontology/.
 ONTOLOGY_PATH = re.compile(r"(^|/)ontology/.*\.ya?ml$")
 # What the checks run: the workflows, and the targets of `make check`.
@@ -385,21 +398,49 @@ def weakens_tests(path: str, old: str, new: str) -> bool:
     `old` is the file where the branch started ("" for a new file). Only Python and JavaScript or
     TypeScript files are read; of any other file the gate sees only that it is gone.
     """
-    if PY_TEST.search(path):
-        case, off = PY_CASE, PY_OFF
-    elif JS_TEST.search(path):
-        case, off = JS_CASE, JS_OFF
-    else:
+    kind = test_kind(path)
+    if kind is None:
         return False
+    case, off = (PY_CASE, PY_OFF) if kind == "py" else (JS_CASE, JS_OFF)
     fewer = len(case.findall(new)) < len(case.findall(old))
-    return fewer or len(off.findall(new)) > len(off.findall(old))
+    ignored = kind == "py" and bool(_ignored(new) - _ignored(old))
+    return fewer or ignored or len(off.findall(new)) > len(off.findall(old))
+
+
+def test_kind(path: str) -> str | None:
+    """The kind of a file whose test cases the gate reads ("py" or "js"), else None."""
+    if PY_TEST.search(path):
+        return "py"
+    return "js" if JS_TEST.search(path) else None
+
+
+def _ignored(text: str) -> set[str]:
+    """The paths and globs the module-level collect_ignore lists of a conftest name."""
+
+    def named(literal: str) -> set[str]:
+        try:
+            value = ast.literal_eval(literal)
+        except (ValueError, SyntaxError):
+            return {literal}
+        return {str(v) for v in value} if isinstance(value, list | tuple | set) else {str(value)}
+
+    return set().union(*(named(listed or called) for listed, called in PY_IGNORE.findall(text)))
+
+
+def _carries_tests(old: str, new: str) -> bool:
+    """A move keeps the tests running: to a test path, the same kind of file, and a name the runner
+    still collects."""
+    kept_name = not TEST_NAME.search(old) or bool(TEST_NAME.search(new))
+    return bool(TEST_PATH.search(new)) and test_kind(old) == test_kind(new) and kept_name
 
 
 def _moved_tests(git: Callable[..., str], span: str) -> dict[str, str]:
     """The test files git sees moved in `span`: each new path, and the path it left."""
     tokens = git("diff", "-M", "-z", "--name-status", "--diff-filter=R", span).split("\0")
     triples = zip(tokens[0::3], tokens[1::3], tokens[2::3], strict=False)
-    return {new: old for status, old, new in triples if status[:1] == "R" and TEST_PATH.search(new)}
+    return {
+        new: old for status, old, new in triples if status[:1] == "R" and _carries_tests(old, new)
+    }
 
 
 def _test_weakened(
@@ -412,6 +453,9 @@ def _test_weakened(
     """A deleted test file that moved to no test path, or a test file weaker than its source."""
     if status == "D":
         return path not in moved.values()
+    if test_kind(path) is None:
+        # Nothing to count: a snapshot, a shell test, or a submodule, which `git show` cannot read.
+        return False
     source = moved.get(path) or ("" if status == "A" else path)
     return weakens_tests(path, before(source) if source else "", after(path))
 

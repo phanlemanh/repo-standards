@@ -49,6 +49,15 @@ CASES = [
     ("py: pytest.skip() in a body added", PY, PY2, PY2 + '\ndef test_c():\n    if not DB:\n        pytest.skip("no db")\n', False),
     ("py: collect_ignore_glob in a new conftest", "tests/conftest.py", "", 'collect_ignore_glob = ["*"]\n', True),
     ("other: a line removed from a shell test", "tests/run.sh", "a\nb\n", "a\n", False),
+    ("py: collect_ignore extended", "tests/conftest.py", 'collect_ignore = ["a.py"]\n', 'collect_ignore = ["a.py", "test_b.py"]\n', True),
+    ("py: collect_ignore narrowed", "tests/conftest.py", 'collect_ignore = ["a.py", "b.py"]\n', 'collect_ignore = ["a.py"]\n', False),
+    ("py: an empty collect_ignore in a new conftest", "tests/conftest.py", "", "collect_ignore = []\n", False),
+    ("py: a conditional collect_ignore.append", "tests/conftest.py", "", 'import sys\ncollect_ignore = []\nif sys.version_info < (3, 12):\n    collect_ignore.append("test_new.py")\n', False),
+    ("py: @mark.skip after from pytest import mark", PY, PY2, PY2.replace("def test_b", "@mark.skip\ndef test_b"), True),
+    ("py: @skip after from unittest import skip", PY, PY2, PY2.replace("def test_b", '@skip("x")\ndef test_b'), True),
+    ("py: @skipIf after from unittest import skipIf", PY, PY2, PY2.replace("def test_b", '@skipIf(WIN, "x")\ndef test_b'), False),
+    ("py: a module-level pytest.skip", PY, PY2, 'import pytest\npytest.skip("x", allow_module_level=True)\n' + PY2, True),
+    ("js: test.skip(true) under an if added", JS, TWO, TWO + 'if (verdict && !verdict.run) test.skip(true, verdict.skip);\n', False),
     ("other: a doc that names describe.skip(", "tests/README.md", "", 'describe.skip("x"\n', False),
 ]
 bad = [name for name, path, old, new, want in CASES if autonomy.weakens_tests(path, old, new) is not want]
@@ -129,6 +138,25 @@ nt_case nt-snap-line "subst '/two/d' tests/snap.txt"
 nt_expect "a line removed from a file with no test cases" low low
 nt_case nt-snap-gone "rm tests/snap.txt"
 nt_expect "a file with no test cases deleted" low medium
+nt_case nt-bak "mv tests/test_a.py tests/test_a.py.bak"
+nt_expect "a test file renamed to a name pytest does not collect" low medium
+nt_case nt-unnamed "mv tests/b.test.ts tests/b.ts"
+nt_expect "a test file renamed to a name the runner does not collect" low medium
+# a submodule (a gitlink) under tests/ is no file the gate can read: added or bumped, it is judged as before
+nt_git checkout -q -B nt-sub-base main
+# the commits of a submodule are in its own repository, not in this one
+nt_git update-index --add --cacheinfo "160000,0123456789abcdef0123456789abcdef01234567,tests/vendored"
+nt_git commit -qm "nt-sub-base"
+nt_git checkout -q -B nt-sub nt-sub-base
+nt_git update-index --cacheinfo "160000,89abcdef0123456789abcdef0123456789abcdef,tests/vendored"
+nt_git commit -qm "nt-sub"
+for nt_pol in "" "$nt_on"; do
+  for nt_span in "main:nt-sub-base" "nt-sub-base:nt-sub"; do
+    nt_b=${nt_span%%:*}; nt_h=${nt_span#*:}
+    nt_out=$( cd "$nt" && python3 -B tools/autonomy.py ${nt_pol:+--policy "$nt_pol"} --base "$nt_b" --head "$nt_h" 2>&1 | json 'd["tier"]' 2>&1 ) || nt_out="crashed: $nt_out"
+    [ "$nt_out" = low ] || miss "narrow test rule: a submodule under tests/ ($nt_b..$nt_h${nt_pol:+, rule on}): $nt_out"
+  done
+done
 nt_git checkout -q main
 [ "$( cd "$nt" && python3 -B tools/autonomy.py --policy "$nt_on" --files tests/test_a.py 2>/dev/null | json 'd["tier"]' )" = low ] \
   || miss "narrow test rule: --files raised a test file it cannot read"
