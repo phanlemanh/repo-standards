@@ -330,6 +330,10 @@ def loosens_agents(old: str, new: str) -> bool:
 
 QUIET_LINE = re.compile(r"^\s*(#.*)?$")
 ACTION_VERSION = re.compile(r"^(\s*(?:-\s+)?uses:\s*[^@\s]+)@\S+")
+# `key: v1.2.3`: a value with three numbers is a pinned version; a threshold (80, 0.8) never is.
+PINNED_VERSION = re.compile(
+    r"""^(\s*[A-Za-z_][A-Za-z0-9_-]*:\s*)(["']?)v?\d+\.\d+\.\d+[A-Za-z0-9.+-]*\2\s*$"""
+)
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 SKIP_LINE = re.compile(r"^\s+(?:-\s+)?(?:if|continue-on-error)\s*:")
 FILTER_LINE = re.compile(r"^\s+(?:-\s+)?(?:branches|paths|tags)(?:-ignore)?\s*:|^\s+types\s*:")
@@ -338,15 +342,15 @@ MAKE_CHECK = re.compile(r"(?m)^(check|check-quick|check-heavy)\s*:(?!=)([^#\n]*)
 
 
 def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    """(lines outside the jobs, lines of each job), without comments, blank lines or the version
-    of an action: a new action version takes nothing away."""
+    """(lines outside the jobs, lines of each job), without comments, blank lines, the version of
+    an action or a pinned version: a new version takes nothing away."""
     header: list[str] = []
     jobs: dict[str, list[str]] = {}
     job, in_jobs = None, False
     for raw in text.splitlines():
         if QUIET_LINE.match(raw):
             continue
-        line = ACTION_VERSION.sub(r"\1", raw.rstrip())
+        line = PINNED_VERSION.sub(r"\1", ACTION_VERSION.sub(r"\1", raw.rstrip()))
         if line == "jobs:":
             in_jobs, job = True, None
             continue

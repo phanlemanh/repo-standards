@@ -62,6 +62,13 @@ nh_want() { # <want tier> <name> <edit>
   local got; got=$(nh_case "$2" "$3")
   [ "${got%% *}" = "$1" ] || miss "narrow high: $2 is '$got', want $1"
 }
+# main pins a kit version for the whole workflow and gives the quick job a time limit, so a case
+# can change them
+( cd "$nh" && python3 -c "$(nh_sub "$ci" 'env:' $'env:\n  KIT_TAG: v3.0.0')" \
+  && python3 -c "$(nh_sub "$ci" $'  quick:\n    runs-on: ubuntu-latest' $'  quick:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30')" ) \
+  || miss "narrow high: the workflow of main could not take a pin and a time limit"
+git -C "$nh" -c user.name=t -c user.email=t@t commit -qam "a pin and a time limit"
+nh_want low "a kit pin bumped in the workflow's env" "$(nh_sub "$ci" 'KIT_TAG: v3.0.0' 'KIT_TAG: v3.1.0')"
 nh_want low "a new workflow" "import pathlib; pathlib.Path('.github/workflows/extra.yml').write_text('name: Extra\non: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n')"
 nh_want low "a step added to quick" "$(nh_sub "$ci" '      - run: make check-quick' $'      - run: make check-quick\n      - run: echo more')"
 nh_want low "an action bumped" "$(nh_sub "$ci" 'actions/checkout@v7' 'actions/checkout@v8')"
@@ -90,5 +97,47 @@ assert c['when'] == 'A change weakens what CI or make check runs', c
 assert c['why'] == 'a guard was loosened' and 'ci_guard_removals_raise_to' in c['keys'], c
 " 2>&1) || miss "narrow high: the card row of a loosened CI: $out"
 git -C "$nh" checkout -q main
+
+# 68e. the workflow rule as a pure function: a new pinned version takes nothing away, a lowered
+#      threshold does
+cat > "$TMP/nh-cases.py" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from autonomy import loosens_workflow
+
+
+def wf(job="", head="", steps="      - run: make check\n"):
+    return f"on: push\n{head}jobs:\n  a:\n    runs-on: ubuntu-latest\n{job}    steps:\n{steps}"
+
+
+CASES = [  # (name, old, new, loosens)
+    ("a pin bumped in a job's env", wf("    env:\n      KIT_TAG: v3.0.0\n"), wf("    env:\n      KIT_TAG: v3.1.0\n"), False),
+    ("a quoted pin bumped", wf('    env:\n      V: "1.2.3"\n'), wf('    env:\n      V: "1.2.4"\n'), False),
+    ("a single-quoted pin bumped", wf("    env:\n      V: 'v2.0.0'\n"), wf("    env:\n      V: 'v2.1.0'\n"), False),
+    ("a pin with a suffix", wf("    env:\n      V: 1.2.3-rc.1\n"), wf("    env:\n      V: 1.2.3\n"), False),
+    ("a pin outside the jobs", wf(head="env:\n  KIT_TAG: v1.0.0\n"), wf(head="env:\n  KIT_TAG: v1.1.0\n"), False),
+    ("a pinned version in a step's with", wf(steps="      - uses: x/y\n        with:\n          version: 1.2.3\n"),
+     wf(steps="      - uses: x/y\n        with:\n          version: 1.3.0\n"), False),
+    ("a version-like line inside a run block", wf(steps="      - run: |\n          echo x: 1.2.3\n"),
+     wf(steps="      - run: |\n          echo x: 1.2.4\n"), True),
+    ("a threshold lowered", wf("    env:\n      MIN_COVERAGE: 80\n"), wf("    env:\n      MIN_COVERAGE: 70\n"), True),
+    ("a fraction lowered", wf("    env:\n      MIN: 0.8\n"), wf("    env:\n      MIN: 0.5\n"), True),
+    ("a two-part version changed", wf("    env:\n      NODE: 20\n"), wf("    env:\n      NODE: 22\n"), True),
+    ("a pin turned into a branch", wf("    env:\n      KIT_TAG: v3.0.0\n"), wf("    env:\n      KIT_TAG: main\n"), True),
+    ("a branch turned into a pin", wf("    env:\n      KIT_TAG: main\n"), wf("    env:\n      KIT_TAG: v3.0.0\n"), True),
+    ("an image tag changed", wf("    container:\n      image: postgres:16.2.0\n"),
+     wf("    container:\n      image: postgres:16.1.0\n"), True),
+    ("a pin bumped and a step dropped",
+     wf("    env:\n      KIT_TAG: v3.0.0\n", steps="      - run: make check\n      - run: make e2e\n"),
+     wf("    env:\n      KIT_TAG: v3.1.0\n"), True),
+]
+
+bad = [f"{name}: got {got}, want {want}" for name, old, new, want in CASES
+       if (got := loosens_workflow(old, new)) != want]
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+out=$(python3 -B "$TMP/nh-cases.py" "$nh/tools" 2>&1) || miss "narrow high: 68e:
+$out"
 
 echo "ok  high is the rules of the game; a loosened CI is found (or misses reported above)"
