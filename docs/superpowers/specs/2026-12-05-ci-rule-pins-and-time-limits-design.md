@@ -1,6 +1,6 @@
 # Luật bớt check thôi báo một phiên bản ghim và một giới hạn giờ được nới
 
-**Trạng thái:** chờ chủ kho duyệt (viết ngày 2026-12-05).
+**Trạng thái:** chủ kho duyệt ngày 2026-12-05.
 **Thuộc về:** điều 9, mục 10 của
 [2026-12-04-person-calls-off-by-default-design.md](2026-12-04-person-calls-off-by-default-design.md).
 **Cỡ:** một thay đổi nhỏ: hai ngoại lệ trong một hàm, bài kiểm, và chữ ở vài chỗ.
