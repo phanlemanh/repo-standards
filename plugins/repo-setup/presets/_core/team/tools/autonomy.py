@@ -335,6 +335,7 @@ PINNED_VERSION = re.compile(
     r"""^(\s*[A-Za-z_][A-Za-z0-9_-]*:\s*)(["']?)v?\d+\.\d+\.\d+[A-Za-z0-9.+-]*\2\s*$"""
 )
 TIME_LIMIT = re.compile(r"^\s*(?:-\s+)?timeout-minutes\s*:")
+MATRIX_LINE = re.compile(r"^\s*matrix:\s*$")
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 SKIP_LINE = re.compile(r"^\s+(?:-\s+)?(?:if|continue-on-error)\s*:")
 FILTER_LINE = re.compile(r"^\s+(?:-\s+)?(?:branches|paths|tags)(?:-ignore)?\s*:|^\s+types\s*:")
@@ -344,14 +345,23 @@ MAKE_CHECK = re.compile(r"(?m)^(check|check-quick|check-heavy)\s*:(?!=)([^#\n]*)
 
 def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
     """(lines outside the jobs, lines of each job), without comments, blank lines, the version of
-    an action or a pinned version: a new version takes nothing away."""
+    an action or a pinned version: a new version takes nothing away. A version inside a `matrix:`
+    block is kept: there it names a leg the job runs."""
     header: list[str] = []
     jobs: dict[str, list[str]] = {}
     job, in_jobs = None, False
+    matrix = None  # the indent of the open `matrix:` block
     for raw in text.splitlines():
         if QUIET_LINE.match(raw):
             continue
-        line = PINNED_VERSION.sub(r"\1", ACTION_VERSION.sub(r"\1", raw.rstrip()))
+        indent = len(raw) - len(raw.lstrip())
+        if matrix is not None and indent <= matrix:
+            matrix = None
+        line = ACTION_VERSION.sub(r"\1", raw.rstrip())
+        if matrix is None:
+            line = PINNED_VERSION.sub(r"\1", line)
+        if MATRIX_LINE.match(line):
+            matrix = indent
         if line == "jobs:":
             in_jobs, job = True, None
             continue
@@ -367,17 +377,31 @@ def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
     return header, jobs
 
 
+def _time_limits(lines: list[str]) -> dict[int, list[str]]:
+    """The `timeout-minutes` values of a job, by depth (the job's own, or a step's), in order."""
+    found: dict[int, list[str]] = {}
+    for line in lines:
+        if TIME_LIMIT.match(line):
+            depth = len(line) - len(line.lstrip(" -"))
+            found.setdefault(depth, []).append(line.split(":", 1)[1].strip())
+    return found
+
+
 def _time_limits_kept(old: list[str], new: list[str]) -> bool:
     """True when a job's `timeout-minutes` lines are not tightened: all removed, or as many as
-    before, each a whole number no smaller than the one at its place before."""
-    before = [line.split(":", 1)[1].strip() for line in old if TIME_LIMIT.match(line)]
-    after = [line.split(":", 1)[1].strip() for line in new if TIME_LIMIT.match(line)]
+    before at each depth, each a whole number no smaller than the one at its place before. Depth
+    keeps the job's limit apart from a step's, whichever comes first."""
+    before, after = _time_limits(old), _time_limits(new)
     if not after:
         return True
-    if len(after) != len(before):
+    if {d: len(v) for d, v in before.items()} != {d: len(v) for d, v in after.items()}:
         return False
     try:
-        return all(int(b) <= int(a) for b, a in zip(before, after, strict=True))
+        return all(
+            int(b) <= int(a)
+            for depth, values in before.items()
+            for b, a in zip(values, after[depth], strict=True)
+        )
     except ValueError:
         return False
 

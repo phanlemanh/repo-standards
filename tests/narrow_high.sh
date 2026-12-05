@@ -157,12 +157,25 @@ CASES = [  # (name, old, new, loosens)
     ("one of two limits removed",
      wf("    timeout-minutes: 40\n", steps="      - run: make e2e\n        timeout-minutes: 20\n"),
      wf("    timeout-minutes: 40\n", steps="      - run: make e2e\n"), True),
+    ("a job limit lowered while it moves around the steps",
+     wf(steps="      - run: make e2e\n        timeout-minutes: 10\n") + "    timeout-minutes: 60\n",
+     wf("    timeout-minutes: 15\n", steps="      - run: make e2e\n        timeout-minutes: 60\n"), True),
+    ("a version in a matrix exclude changed",
+     wf("    strategy:\n      matrix:\n        python: [\"3.11.9\", \"3.12.4\"]\n        exclude:\n"
+        "          - os: windows-latest\n            python: \"3.10.0\"\n"),
+     wf("    strategy:\n      matrix:\n        python: [\"3.11.9\", \"3.12.4\"]\n        exclude:\n"
+        "          - os: windows-latest\n            python: \"3.12.4\"\n"), True),
+    ("a version in a matrix include changed",
+     wf("    strategy:\n      matrix:\n        include:\n          - os: ubuntu-latest\n            python: 3.13.0\n"),
+     wf("    strategy:\n      matrix:\n        include:\n          - os: ubuntu-latest\n            python: 3.12.4\n"), True),
+    ("a pin after a matrix, in the job's env", wf("    strategy:\n      matrix:\n        os: [a, b]\n    env:\n      KIT_TAG: v3.0.0\n"),
+     wf("    strategy:\n      matrix:\n        os: [a, b]\n    env:\n      KIT_TAG: v3.1.0\n"), False),
     ("a time limit raised and a step dropped",
      wf("    timeout-minutes: 40\n", steps="      - run: make check\n      - run: make e2e\n"),
      wf("    timeout-minutes: 60\n"), True),
 ]
 
-bad =[f"{name}: got {got}, want {want}" for name, old, new, want in CASES
+bad = [f"{name}: got {got}, want {want}" for name, old, new, want in CASES
        if (got := loosens_workflow(old, new)) != want]
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
