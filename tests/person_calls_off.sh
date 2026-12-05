@@ -268,10 +268,11 @@ if "lời gộp" not in row:
 if "Lời gộp" not in flat("docs/seam-contracts.md"):
     bad.append("docs/seam-contracts.md has no section on the merge word")
 log = open(f"{root}/CHANGELOG.md", encoding="utf-8").read()
-unreleased = log.split("## Unreleased", 1)[-1].split("\n## ", 1)[0]
-entry = next((e for e in unreleased.split("\n### ") if "test_deletions_raise_to" in e), "")
+# from Unreleased down to 0.11.0: the entry stays found once its release is dated
+since = log.split("## Unreleased", 1)[-1].split("\n## 0.11.0 ", 1)[0]
+entry = next((e for e in since.split("\n### ") if "test_deletions_raise_to" in e), "")
 if "What breaks on upgrade" not in entry:
-    bad.append("CHANGELOG.md has no Unreleased entry on the test rule with what breaks on upgrade")
+    bad.append("CHANGELOG.md has no entry since 0.11.0 on the test rule with what breaks on upgrade")
 print("\n".join(bad)); sys.exit(1 if bad else 0)
 PY
 ) || miss "person calls off: the docs: $out"

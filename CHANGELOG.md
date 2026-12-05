@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.11.1 — 2026-12-05
+
+A team repository calls a person less. Product code starts at `low` and merges once the required
+checks pass. The gate is a workflow of its own, `autonomy-gate.yml`, and `tools/github_setup.py
+--apply` turns auto-merge on. `high` holds the rules of the game, and the machine finds a change
+that takes something away from CI or from the tests. A changed test and a Claude skill call no
+person, and a person's word merges a held pull request, said in the session or recorded as a
+sign-off. Each place a person was taken out is one line in `governance/autonomy.yaml` that puts
+them back, and `make autonomy` prints it. On the design side, design-assembly declares itself: the
+setup calls its init in every repository with screens and no longer writes its entry, and `doctor`
+asks for its gate.
+
+This release changes what merges without a person. Read "What breaks on upgrade" under each entry
+before upgrading. A repository that edited its policy gets conflict markers in
+`governance/autonomy.yaml`, and `make check` stays red until they are gone;
+`plugins/repo-setup/README.md` says how to upgrade.
+
 ### The CI rule no longer raises a new pinned version or a longer time limit
 
 `rules.ci_guard_removals_raise_to` reads a workflow line whose value is a version with three
@@ -466,6 +483,48 @@ What breaks on upgrade:
   two: a line you keep is yours from then on.
 - **A starter repository that wants the two lines:** add them back to `.claude/settings.json` after
   the upgrade. They are then lines of your own: a later upgrade merges around them.
+
+### Verified
+
+- Offline suite and every end-to-end combination: `tests/run.sh` green on `main` at `f8f703b` and on
+  the release branch; `tests/e2e.sh` green on `a5ebd95`, the same tree as `f8f703b`. CI "Test
+  plugin" green on `f8f703b`.
+- The four goals of `docs/superpowers/specs/2026-12-04-person-calls-off-by-default-design.md`, on a
+  team repository set up from `main`, with 21 one-change branches judged by `tools/autonomy.py`:
+  paths that decide nothing are `low`, the files that hold the rules are `high`, a changed test is
+  `low` with the test rule off, and `make autonomy` prints the line that puts each person back.
+- `tests/replay_tiers.py` on 150 merges of `onehub-inventory` (2026-11-10 to 2026-12-04), reading
+  only its local history: with the policy a new repository gets, 24 pull requests wait for a person,
+  from 95 with the policy `main` gave a new repository on 2026-12-04, before this release's last
+  three entries.
+- An upgrade on scratch clones, nothing pushed. `design-ci-probe`, from 0.10.3: exit code 0,
+  nothing marked, `governance/autonomy.yaml` and `AGENTS.md` merged, the three lines saying where a
+  person is no longer called, and `make check` green right after. `onehub-inventory`, from 0.11.0:
+  exit code 1, three files marked (`governance/autonomy.yaml`, `AGENTS.md`, `.github/CODEOWNERS`),
+  no such line; with its own three files kept whole, `make check` is green.
+- Not yet run: anything against a real GitHub repository (auto-merge turned on by
+  `tools/github_setup.py --apply`, `autonomy` as a required check, a held pull request merged on a
+  person's word); an upgrade of a real repository to this version, merged.
+
+The full account is `docs/reports/2026-12-05-release-readiness-0.11.1.md`.
+
+### Known gaps
+
+- A person's word merges a held pull request by what `AGENTS.md` and the skill say: no test runs a
+  session that merges, and delivery-loop's `gop --theo-loi` does not check that the word came after
+  the pull request.
+- The replay counts pull requests held, not calls to a person. How many of the 24 were real calls is
+  not measured.
+- A repository with a policy of its own keeps its own numbers. `onehub-inventory`, with its policy
+  and the new tools: 28 of the 150 wait for a person. Its `high` list holds `.github/workflows/**`,
+  so a bumped pin or a longer time limit still waits there; without that line, 21.
+- An upgrade prints where a person is no longer called only for policy lines outside conflict
+  markers. A repository whose policy is marked, like `onehub-inventory`, is told nothing.
+- `tools/autonomy.py` has 800 lines, the limit the model checks allow. The next change to that file
+  has to come with a split.
+- Left from the review of the CI rule: a trigger filter whose value looks like a version
+  (`tags: v1.2.3`) is not raised when it changes; `timeout-minutes` in non-ASCII digits reads as a
+  number; a pin with a trailing comment is still raised.
 
 ## 0.11.0 — 2026-12-01
 

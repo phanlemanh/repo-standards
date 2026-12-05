@@ -247,10 +247,11 @@ for words in ("đếm ca test", "Python", "TypeScript"):
 if "đọc dòng, không đọc nghĩa" in text:
     bad.append("the principles item still says the rule reads lines")
 changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-unreleased = changelog.split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
-entry = next((e for e in unreleased.split("\n### ") if "fewer test cases" in e), "")
+# from Unreleased down to 0.11.0: the entry stays found once its release is dated
+since = changelog.split("\n## Unreleased\n", 1)[1].split("\n## 0.11.0 ", 1)[0]
+entry = next((e for e in since.split("\n### ") if "fewer test cases" in e), "")
 if "test_deletions_raise_to" not in entry or "What breaks on upgrade" not in entry:
-    bad.append("CHANGELOG.md has no Unreleased entry on fewer test cases with what breaks on upgrade")
+    bad.append("CHANGELOG.md has no entry since 0.11.0 on fewer test cases with what breaks on upgrade")
 design = (root / "docs/superpowers/specs/2026-12-04-person-calls-off-by-default-design.md").read_text(encoding="utf-8")
 if "Nhịp 3 đã dựng" not in design or "Số đo sau nhịp 3" not in design:
     bad.append("the design does not record step 3 and its measure")
