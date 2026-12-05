@@ -355,13 +355,10 @@ def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
         if QUIET_LINE.match(raw):
             continue
         indent = len(raw) - len(raw.lstrip())
-        if matrix is not None and indent <= matrix:
-            matrix = None
+        matrix = matrix if matrix is not None and indent > matrix else None
         line = ACTION_VERSION.sub(r"\1", raw.rstrip())
-        if matrix is None:
-            line = PINNED_VERSION.sub(r"\1", line)
-        if MATRIX_LINE.match(line):
-            matrix = indent
+        line = line if matrix is not None else PINNED_VERSION.sub(r"\1", line)
+        matrix = indent if MATRIX_LINE.match(line) else matrix
         if line == "jobs:":
             in_jobs, job = True, None
             continue
@@ -377,33 +374,21 @@ def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
     return header, jobs
 
 
-def _time_limits(lines: list[str]) -> dict[int, list[str]]:
-    """The `timeout-minutes` values of a job, by depth (the job's own, or a step's), in order."""
-    found: dict[int, list[str]] = {}
-    for line in lines:
-        if TIME_LIMIT.match(line):
+def _time_limits_kept(old: list[str], new: list[str]) -> bool:
+    """True when a job's `timeout-minutes` are not tightened: all removed, or at each depth (the
+    job's own, a step's) as many as before, each a whole number no smaller than before."""
+    before: dict[int, list[str]] = {}
+    after: dict[int, list[str]] = {}
+    for lines, found in ((old, before), (new, after)):
+        for line in filter(TIME_LIMIT.match, lines):
             depth = len(line) - len(line.lstrip(" -"))
             found.setdefault(depth, []).append(line.split(":", 1)[1].strip())
-    return found
-
-
-def _time_limits_kept(old: list[str], new: list[str]) -> bool:
-    """True when a job's `timeout-minutes` lines are not tightened: all removed, or as many as
-    before at each depth, each a whole number no smaller than the one at its place before. Depth
-    keeps the job's limit apart from a step's, whichever comes first."""
-    before, after = _time_limits(old), _time_limits(new)
     if not after:
         return True
     if {d: len(v) for d, v in before.items()} != {d: len(v) for d, v in after.items()}:
         return False
-    try:
-        return all(
-            int(b) <= int(a)
-            for depth, values in before.items()
-            for b, a in zip(values, after[depth], strict=True)
-        )
-    except ValueError:
-        return False
+    pairs = [(b, a) for d, values in before.items() for b, a in zip(values, after[d])]
+    return all(b.isdecimal() and a.isdecimal() and int(b) <= int(a) for b, a in pairs)
 
 
 def loosens_workflow(old: str, new: str) -> bool:
