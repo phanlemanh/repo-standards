@@ -334,7 +334,7 @@ def _machine_words(
         return "product code " + _merge_words(merges, checks)
     tail = _merge_words(merges)
     if reason == autonomy.REASON_TESTS:
-        return f"a change that removes, rewrites or disables test code {tail}"
+        return f"a change that removes or disables a test {tail}"
     if reason == autonomy.REASON_AGENTS:
         return f"a change that lets agents do more in the product {tail}"
     level = autonomy.DEPENDENCY_REASON.match(reason).group(1)

@@ -39,7 +39,7 @@ def _test_rule_note(before: bytes, after: bytes) -> str | None:
     if not _value_moved(TEST_RULE, before, after, b"medium", b"low"):
         return None
     return (f"{POLICY_FILE}: rules.test_deletions_raise_to is now low: a change that removes or "
-            "rewrites test code merges once the required checks pass, with no person. To keep a person "
+            "disables a test merges once the required checks pass, with no person. To keep a person "
             f"there, set rules.test_deletions_raise_to: medium, in a pull request of its own ({SKILL})")
 
 

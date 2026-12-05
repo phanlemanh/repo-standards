@@ -24,7 +24,7 @@ A change to `governance/autonomy.yaml` changes the rules of the game: it is `hig
 | one commit per pull request, or the branch's commits | `merge_method`                                                                                    |
 | nothing merges on its own; a person's word merges it | `auto_merge: false`                                                                               |
 | an agent reviews every pull request                  | `review: agent` (needs github-agents; not next to `proof.check`)                                  |
-| a changed test waits for a person                    | `rules.test_deletions_raise_to: medium`                                                           |
+| a removed or disabled test waits for a person        | `rules.test_deletions_raise_to: medium`                                                           |
 | a Claude skill or rule waits for a person            | add `"**/.claude/**"` to `high`                                                                   |
 
 - One request is one change: one key, or both lists of `owners` for a new decider. When the words
@@ -35,7 +35,7 @@ A change to `governance/autonomy.yaml` changes the rules of the game: it is `hig
   a product path in `high` because its name sounds risky: a product path that should wait for
   a person is `medium`.
 - `tests/**` and the test patterns in `low` stay. A changed test merges like any other change; to
-  have it wait for a person, set `rules.test_deletions_raise_to: medium`.
+  have a removed or disabled test wait for a person, set `rules.test_deletions_raise_to: medium`.
 
 ## 2. Draft it on a branch of its own, in a worktree of its own
 

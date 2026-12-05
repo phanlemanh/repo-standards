@@ -23,12 +23,15 @@ change the rules that judge it (changes to tools/ and governance/ are "high" any
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +49,7 @@ DEPENDENCY_TIER = "high"
 REASON_PROTECTED = "protected path"
 REASON_LOW = "low-risk path"
 REASON_DEFAULT = "default"
-REASON_TESTS = "removes, rewrites or disables test code"
+REASON_TESTS = "removes or disables a test"
 REASON_AGENTS = "loosens what agents may do"
 REASON_CI = "weakens what CI or make check runs"
 REASON_DEPENDENCY = "dependency update ({})"
@@ -55,11 +58,34 @@ CODEOWNERS_END = "# END generated"
 LOCKFILES = {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock"}
 MANIFESTS = {"package.json", "pyproject.toml", "requirements.txt"}
 TEST_PATH = re.compile(r"(^|/)tests?/|\.test\.|\.spec\.|(^|/)test_")
-# Added lines that switch tests off without deleting anything.
-TEST_DISABLED = re.compile(
-    r"\.(?:skip|skipIf|only|runIf|todo)\b|\bx(?:it|describe|test)\b"
-    r"|\bpytest\.(?:mark\.)?(?:skip|xfail)|\bunittest\.skip|\bcollect_ignore"
+# With the test rule on, a test file is weakened when it has fewer live test cases than before, or
+# more switches-off with no condition. A case is counted where its line starts: a case written
+# `it.skip(`, `it.todo(` or commented out is not live.
+JS_TEST = re.compile(r"\.[cm]?[jt]sx?$")
+PY_TEST = re.compile(r"\.py$")
+JS_CASE = re.compile(
+    r"(?m)^[ \t]*(?:it|test|describe)"
+    r"(?:\.(?:describe|each|for|concurrent|sequential|serial|parallel|skipIf|runIf))*[ \t]*[(`]"
 )
+PY_CASE = re.compile(r"(?m)^[ \t]*(?:async[ \t]+)?def[ \t]+test\w*[ \t]*\(")
+# A skip whose first argument is an expression is a condition (Playwright's `test.skip(cond, why)`),
+# and so is `test.skip(true, why)`: Playwright code writes it under an `if`.
+JS_OFF = re.compile(
+    r"\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme)\s*\(\s*[\"'`)]"
+    r"|(?<![.\w])x(?:it|describe|test)\s*\("
+)
+# `skipif` and `skipIf` take a condition; `\b` keeps them out.
+PY_OFF = re.compile(
+    r"\b(?:pytest\.)?mark\.(?:skip|xfail)\b|\bunittest\.skip\b|(?m:^[ \t]*@skip\b)"
+    r"|\bpytest\.skip\([^)]*\ballow_module_level\s*=\s*True"
+)
+# What a conftest's module-level collect_ignore names. An indented `append` sits under a condition.
+PY_IGNORE = re.compile(
+    r"(?ms)^collect_ignore(?:_glob)?[ \t]*"
+    r"(?:\+?=[ \t]*(\[.*?\])|\.(?:append|extend)\((.*?)\)[ \t]*$)"
+)
+# A file the runner collects: a move that drops this from the name switches the file off.
+TEST_NAME = re.compile(r"(^|/)test_[^/]*\.py$|_test\.py$|\.(?:test|spec)\.[cm]?[jt]sx?$")
 # What agents may do in the product is written next to each action in ontology/.
 ONTOLOGY_PATH = re.compile(r"(^|/)ontology/.*\.ya?ml$")
 # What the checks run: the workflows, and the targets of `make check`.
@@ -366,6 +392,74 @@ def loosens_make(old: str, new: str) -> bool:
     return bool(_make_checks(old) - _make_checks(new))
 
 
+def weakens_tests(path: str, old: str, new: str) -> bool:
+    """Whether `new` runs fewer test cases than `old`, or switches more off with no condition.
+
+    `old` is the file where the branch started ("" for a new file). Only Python and JavaScript or
+    TypeScript files are read; of any other file the gate sees only that it is gone.
+    """
+    kind = test_kind(path)
+    if kind is None:
+        return False
+    case, off = (PY_CASE, PY_OFF) if kind == "py" else (JS_CASE, JS_OFF)
+    fewer = len(case.findall(new)) < len(case.findall(old))
+    ignored = kind == "py" and bool(_ignored(new) - _ignored(old))
+    return fewer or ignored or len(off.findall(new)) > len(off.findall(old))
+
+
+def test_kind(path: str) -> str | None:
+    """The kind of a file whose test cases the gate reads ("py" or "js"), else None."""
+    if PY_TEST.search(path):
+        return "py"
+    return "js" if JS_TEST.search(path) else None
+
+
+def _ignored(text: str) -> set[str]:
+    """The paths and globs the module-level collect_ignore lists of a conftest name."""
+
+    def named(literal: str) -> set[str]:
+        try:
+            value = ast.literal_eval(literal)
+        except (ValueError, SyntaxError):
+            return {literal}
+        return {str(v) for v in value} if isinstance(value, list | tuple | set) else {str(value)}
+
+    return set().union(*(named(listed or called) for listed, called in PY_IGNORE.findall(text)))
+
+
+def _carries_tests(old: str, new: str) -> bool:
+    """A move keeps the tests running: to a test path, the same kind of file, and a name the runner
+    still collects."""
+    kept_name = not TEST_NAME.search(old) or bool(TEST_NAME.search(new))
+    return bool(TEST_PATH.search(new)) and test_kind(old) == test_kind(new) and kept_name
+
+
+def _moved_tests(git: Callable[..., str], span: str) -> dict[str, str]:
+    """The test files git sees moved in `span`: each new path, and the path it left."""
+    tokens = git("diff", "-M", "-z", "--name-status", "--diff-filter=R", span).split("\0")
+    triples = zip(tokens[0::3], tokens[1::3], tokens[2::3], strict=False)
+    return {
+        new: old for status, old, new in triples if status[:1] == "R" and _carries_tests(old, new)
+    }
+
+
+def _test_weakened(
+    path: str,
+    status: str,
+    moved: dict[str, str],
+    before: Callable[[str], str],
+    after: Callable[[str], str],
+) -> bool:
+    """A deleted test file that moved to no test path, or a test file weaker than its source."""
+    if status == "D":
+        return path not in moved.values()
+    if test_kind(path) is None:
+        # Nothing to count: a snapshot, a shell test, or a submodule, which `git show` cannot read.
+        return False
+    source = moved.get(path) or ("" if status == "A" else path)
+    return weakens_tests(path, before(source) if source else "", after(path))
+
+
 def matches(path: str, patterns: list[str]) -> bool:
     return any(glob_to_regex(str(p)).match(path) for p in patterns)
 
@@ -389,6 +483,7 @@ def changed_files(root: Path, base: str, head: str) -> list[dict[str, Any]]:
     def content(rev: str, path: str) -> str:
         return git("--literal-pathspecs", "show", f"{rev}:{path}")
 
+    moved = _moved_tests(git, span)
     stats: dict[str, tuple[int, int]] = {}
     for record in git("diff", "--no-renames", "-z", "--numstat", span).split("\0"):
         if record:
@@ -403,11 +498,9 @@ def changed_files(root: Path, base: str, head: str) -> list[dict[str, Any]]:
     for status, path in zip(tokens[0::2], tokens[1::2], strict=False):
         n_added, n_deleted = stats.get(path, (0, 0))
         entry = {"path": path, "status": status[0], "added": n_added, "deleted": n_deleted}
-        if TEST_PATH.search(path) and status[0] != "D":
-            patch = git("--literal-pathspecs", "diff", "--no-renames", "-U0", span, "--", path)
-            entry["disables_tests"] = any(
-                line.startswith("+") and not line.startswith("+++") and TEST_DISABLED.search(line)
-                for line in patch.splitlines()
+        if TEST_PATH.search(path):
+            entry["weakens_tests"] = _test_weakened(
+                path, status[0], moved, partial(content, fork), partial(content, head)
             )
         ci = (
             loosens_workflow
@@ -461,7 +554,7 @@ def card_row(
             why, switch = f"default: {tier}", "default: low"
         keys += " default"
     elif reason == REASON_TESTS:
-        when, why = "A change removes, rewrites or disables test code", "a guard was loosened"
+        when, why = "A change removes or disables a test", "a guard was loosened"
         keys += " rules.test_deletions_raise_to"
     elif reason == REASON_CI:
         when, why = "A change weakens what CI or make check runs", "a guard was loosened"
@@ -504,8 +597,7 @@ def classify(
             tier, reason = "high", REASON_PROTECTED
         elif matches(path, policy.get("low") or []):
             tier, reason = "low", REASON_LOW
-            weakened = f.get("deleted", 0) > 0 or f.get("status") == "D" or f.get("disables_tests")
-            if TEST_PATH.search(path) and weakened:
+            if TEST_PATH.search(path) and f.get("weakens_tests"):
                 tier = str(rules.get("test_deletions_raise_to", TEST_RAISE_TIER))
                 reason = REASON_TESTS
         else:
