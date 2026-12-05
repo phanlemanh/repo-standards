@@ -109,7 +109,8 @@ rules:
   # A change to CI or to `make check` that takes something away from what the checks run: a
   # workflow, a job, a command, a need, a trigger, a line of a workflow's settings, a target of
   # check, check-quick, check-heavy, CHECK_TARGETS or HEAVY_TARGETS; or that adds `if:` or
-  # `continue-on-error` to a job. Adding a job, a step or a target, or a new action version, is
+  # `continue-on-error` to a job. Adding a job, a step or a target, a new action version or
+  # pinned version (v1.2.3), or a longer or removed `timeout-minutes`, is
   # not. The rule reads text: a recipe emptied in place is not seen.
   ci_guard_removals_raise_to: high
   # Dependabot updates by semver level.

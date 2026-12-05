@@ -4,8 +4,11 @@
 #     the files that are only gates. CI, `tools/`, `mk/` and `Makefile` follow the default tier, and
 #     rise to `high` (`rules.ci_guard_removals_raise_to`) when a change takes something away from
 #     what the checks run: a job, a command, a need, a trigger, a target of `make check`, or adds a
-#     way for a job to pass without running. Adding is never a reason. The rule reads text, not
-#     meaning: a recipe emptied in place is not seen, and that stays kept by word.
+#     way for a job to pass without running. Adding is never a reason, nor is a new pinned version
+#     (`KIT_TAG: v3.1.0`) or a longer or removed `timeout-minutes`; a lowered threshold or time
+#     limit is (docs/superpowers/specs/2026-12-05-ci-rule-pins-and-time-limits-design.md). 68e
+#     calls the rule as a pure function. The rule reads text, not meaning: a recipe emptied in
+#     place is not seen, and that stays kept by word.
 #     Sourced by tests/run.sh; uses its ROOT, S, TMP, json, subst and miss.
 
 nh="$TMP/narrow-high"; rm -rf "$nh"; mkdir -p "$nh"; git -C "$nh" init -q -b main
@@ -45,6 +48,12 @@ for kept in ("governance/**", "**/.claude/settings*", "**/.mcp.json", "**/AGENTS
         bad.append(f"{kept} is not high")
 if not re.search(r"(?m)^  ci_guard_removals_raise_to: high$", text):
     bad.append("rules.ci_guard_removals_raise_to: high is missing")
+if "  # not. The rule reads text: a recipe emptied in place is not seen.\n  ci_guard_removals_raise_to: high\n" not in text:
+    bad.append("the line above ci_guard_removals_raise_to changed: a policy that set the key would not merge cleanly")
+above = text.split("  agent_guard_removals_raise_to: high\n", 1)[1].split("  ci_guard_removals_raise_to: high", 1)[0]
+for said in ("pinned version", "timeout-minutes"):
+    if said not in above:
+        bad.append(f"the comment on ci_guard_removals_raise_to does not name {said}")
 print("\n".join(bad)); sys.exit(1 if bad else 0)
 PY
 ) || miss "narrow high: the policy: $out"

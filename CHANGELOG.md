@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### The CI rule no longer raises a new pinned version or a longer time limit
+
+`rules.ci_guard_removals_raise_to` reads a workflow line whose value is a version with three
+numbers (`KIT_TAG: v3.0.0` to `v3.1.0`, `version: "1.2.3"`) as taking nothing away, as it already
+read a new action version. A job's `timeout-minutes` raised or removed takes nothing away either.
+A threshold (`MIN_COVERAGE: 80` to `70`, `0.8` to `0.5`), a pinned version turned into a branch
+name, and a shorter or computed time limit are still raised. Replayed on 150 merges of one
+repository: 27 pull requests waited for a person before, 24 now.
+
+What breaks on upgrade:
+
+- **A repository is called less**: a bumped pin or a longer time limit in a workflow no longer
+  waits for a person. A pin moved back to an older version, with fewer checks, is not raised
+  either, as an action version moved back never was.
+- **The pull request that upgrades is still judged by the old reading**: the CI job runs the
+  `tools/autonomy.py` of the base branch.
+- **The comment above the key in `governance/autonomy.yaml` changes.** A policy that set the key
+  itself merges without conflict markers: the line right above the key is unchanged.
+
 ### With the test rule on, a person is called for a removed test, not for a rewritten line
 
 With `rules.test_deletions_raise_to` set to `medium` or `high`, `tools/autonomy.py` compares each
