@@ -2,7 +2,8 @@
 
 Ngày 2026-12-04. Trạng thái: chủ kho đã duyệt, chốt cả tám điều ở mục 10 theo khuyến nghị. Nhịp 1 đã
 dựng và gộp (#129). Nhịp 2 đã chốt cùng ngày: giữ nguyên, không đổi mã (mục 5.1). Nhịp 3 đã dựng
-ngày 2026-12-05 (mục 8).
+ngày 2026-12-05 (mục 8). Điều 9 của mục 10 đã dựng cùng ngày theo
+[2026-12-05-ci-rule-pins-and-time-limits-design.md](2026-12-05-ci-rule-pins-and-time-limits-design.md).
 Một người đọc độc lập đã soát bản này ở vai người dựng; các chỗ phiên tự chốt sau lượt soát ấy ghi
 «phiên chốt».
 
@@ -174,8 +175,10 @@ cả 15 lần:
 | Thu hẹp thật: thêm `if:` cho một job, bỏ một `needs`, cho tầng nặng bỏ qua thêm đường dẫn | 5 | Có |
 
 8 trong 15 là `high` chỉ vì luật này. Cả 15 đều do chủ kho ra lệnh. Luật bắt được đủ 5 lần thu hẹp
-thật, và báo thêm 10 lần không phải là bớt. Trang này không sửa luật ấy: đó là điều 9 của mục 10, chưa
-quyết.
+thật, và báo thêm 10 lần không phải là bớt. Trang này không sửa luật ấy. Điều 9 của mục 10 đã sửa
+ngày 2026-12-05 (trang 2026-12-05-ci-rule-pins-and-time-limits-design.md): một giá trị ghim mới và
+một `timeout-minutes` dài hơn thôi bị báo. Đo lại trên cùng 150 lần gộp: 27 lần bị giữ còn 24, lý do
+«bớt check» từ 15 lần còn 9; năm lần thu hẹp thật vẫn bị báo.
 
 ## 3. Năm loại chỗ gọi người
 
@@ -471,7 +474,7 @@ Lượt B ra 63, không phải 60 như mục 2.2: mục ấy đo bằng chính s
 - **Loại 5 chưa có kết quả kiểm** (5.1). Tới khi có, hai mẫu ấy ở lại `high`.
 - **Luật bớt check báo 10 lần không phải là bớt, trên 15** (2.7). Sau nhịp 1 nó là lý do gọi người lớn
   nhất còn lại. Mỗi lần nâng bản kit gọi chủ kho vì dòng `KIT_TAG`. Trang này không sửa; điều 9 của mục
-  10.
+  10, đã dựng ngày 2026-12-05: hai loại báo sai ấy (giá trị ghim, giới hạn giờ được nới) thôi gọi người.
 - **Lời trong phiên là lời.** Các câu gộp mới (5.3) giữ bằng lời, như câu cũ. Chúng không yếu hơn: ở
   kho một chủ câu cũ cũng không có tường (2.4).
 - **Nội dung lạ chen lệnh.** Kho bật `github-agents` và cho agent đọc issue hay bình luận của người
@@ -495,7 +498,7 @@ và `**/.mcp.json` ở lại `high` (lời chủ kho: «Giữ ở high»; lý do
 | 6 | Dựng bộ phát hiện test hẹp (nhịp 3) | Có, sau cùng. **Đã dựng 2026-12-05** (mục 8) | Không có nó, công tắc trên thẻ tự chủ là một công tắc báo sai. Bỏ nhịp này thì phải ghi điều ấy cạnh công tắc |
 | 7 | Kho đang có đổi theo khi nâng bản | Có, kèm dòng báo riêng (mục 6) | Như điều 2 của bản 01/12 |
 | 8 | Lời người trong phiên cũng đủ để máy gộp một pull request đổi luật chơi (`governance/`, workflow) | Có, cho phiên ở máy; agent trên GitHub giữ «never merge» | Sau trang này gần như mọi pull request bị giữ là loại ấy; không đổi thì mâu thuẫn ở 2.5 còn nguyên. Ở kho nhiều người quyết, luật nhánh vẫn đòi code owner |
-| 9 | **Mới, chưa quyết.** Luật bớt check coi một dòng của job bị đổi là bị bớt: đổi `KIT_TAG`, tăng `timeout-minutes` (2.7) | Quyết sau nhịp 1, bằng một thiết kế riêng. Phiên chưa có đề nghị chắc: `HEAVY_NOT_INPUTS` cho thấy đổi giá trị của một biến cũng có thể là bớt thật | 10 trên 15 lần báo không phải là bớt; 6 lần là nâng bản kit |
+| 9 | **Đã dựng.** Luật bớt check coi một dòng của job bị đổi là bị bớt: đổi `KIT_TAG`, tăng `timeout-minutes` (2.7) | Chủ kho chọn ngày 2026-12-05 cách «máy đọc đúng hơn»: một giá trị ghim đủ ba phần số và một `timeout-minutes` tăng hay bị gỡ không còn tính là bớt; một ngưỡng hạ xuống vẫn tính. Thiết kế: [2026-12-05-ci-rule-pins-and-time-limits-design.md](2026-12-05-ci-rule-pins-and-time-limits-design.md) | 10 trên 15 lần báo không phải là bớt; 6 lần là nâng bản kit |
 
 ## 11. Không làm
 

@@ -330,6 +330,12 @@ def loosens_agents(old: str, new: str) -> bool:
 
 QUIET_LINE = re.compile(r"^\s*(#.*)?$")
 ACTION_VERSION = re.compile(r"^(\s*(?:-\s+)?uses:\s*[^@\s]+)@\S+")
+# `key: v1.2.3`: a value with three numbers is a pinned version; a threshold (80, 0.8) never is.
+PINNED_VERSION = re.compile(
+    r"""^(\s*[A-Za-z_][A-Za-z0-9_-]*:\s*)(["']?)v?\d+\.\d+\.\d+[A-Za-z0-9.+-]*\2\s*$"""
+)
+TIME_LIMIT = re.compile(r"^\s*(?:-\s+)?timeout-minutes\s*:")
+MATRIX_LINE = re.compile(r"^\s*matrix:\s*$")
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 SKIP_LINE = re.compile(r"^\s+(?:-\s+)?(?:if|continue-on-error)\s*:")
 FILTER_LINE = re.compile(r"^\s+(?:-\s+)?(?:branches|paths|tags)(?:-ignore)?\s*:|^\s+types\s*:")
@@ -338,15 +344,21 @@ MAKE_CHECK = re.compile(r"(?m)^(check|check-quick|check-heavy)\s*:(?!=)([^#\n]*)
 
 
 def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    """(lines outside the jobs, lines of each job), without comments, blank lines or the version
-    of an action: a new action version takes nothing away."""
+    """(lines outside the jobs, lines of each job), without comments, blank lines, the version of
+    an action or a pinned version: a new version takes nothing away. A version inside a `matrix:`
+    block is kept: there it names a leg the job runs."""
     header: list[str] = []
     jobs: dict[str, list[str]] = {}
     job, in_jobs = None, False
+    matrix = None  # the indent of the open `matrix:` block
     for raw in text.splitlines():
         if QUIET_LINE.match(raw):
             continue
+        indent = len(raw) - len(raw.lstrip())
+        matrix = matrix if matrix is not None and indent > matrix else None
         line = ACTION_VERSION.sub(r"\1", raw.rstrip())
+        line = line if matrix is not None else PINNED_VERSION.sub(r"\1", line)
+        matrix = indent if MATRIX_LINE.match(line) else matrix
         if line == "jobs:":
             in_jobs, job = True, None
             continue
@@ -362,10 +374,28 @@ def _workflow_parts(text: str) -> tuple[list[str], dict[str, list[str]]]:
     return header, jobs
 
 
+def _time_limits_kept(old: list[str], new: list[str]) -> bool:
+    """True when a job's `timeout-minutes` are not tightened: all removed, or at each depth (the
+    job's own, a step's) as many as before, each a whole number no smaller than before."""
+    before: dict[int, list[str]] = {}
+    after: dict[int, list[str]] = {}
+    for lines, found in ((old, before), (new, after)):
+        for line in filter(TIME_LIMIT.match, lines):
+            depth = len(line) - len(line.lstrip(" -"))
+            found.setdefault(depth, []).append(line.split(":", 1)[1].strip())
+    if not after:
+        return True
+    if {d: len(v) for d, v in before.items()} != {d: len(v) for d, v in after.items()}:
+        return False
+    pairs = [(b, a) for d, values in before.items() for b, a in zip(values, after[d], strict=True)]
+    return all(b.isdecimal() and a.isdecimal() and int(b) <= int(a) for b, a in pairs)
+
+
 def loosens_workflow(old: str, new: str) -> bool:
     """True when a workflow runs less than before: deleted, a job gone, a line of a job or of the
     workflow's settings taken away or changed, a filter added to a trigger, or a way added for a
-    job or a step to pass without running (`if:`, `continue-on-error`)."""
+    job or a step to pass without running (`if:`, `continue-on-error`). A longer or removed
+    `timeout-minutes` takes nothing away; a shorter one does."""
     if not new.strip():
         return bool(old.strip())
     head0, jobs0 = _workflow_parts(old)
@@ -375,9 +405,15 @@ def loosens_workflow(old: str, new: str) -> bool:
     if any(FILTER_LINE.match(line) for line in Counter(head1) - Counter(head0)):
         return True
     for name, lines in jobs0.items():
-        if name not in jobs1 or Counter(lines) - Counter(jobs1[name]):
+        if name not in jobs1:
             return True
-        if any(SKIP_LINE.match(line) for line in Counter(jobs1[name]) - Counter(lines)):
+        lines1 = jobs1[name]
+        if _time_limits_kept(lines, lines1):
+            lines = [line for line in lines if not TIME_LIMIT.match(line)]
+            lines1 = [line for line in lines1 if not TIME_LIMIT.match(line)]
+        if Counter(lines) - Counter(lines1):
+            return True
+        if any(SKIP_LINE.match(line) for line in Counter(lines1) - Counter(lines)):
             return True
     return False
 
