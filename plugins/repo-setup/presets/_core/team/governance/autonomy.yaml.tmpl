@@ -97,7 +97,10 @@ high:
 # A loosened guard is found by the machine, on any path; then a person decides.
 rules:
   # A change that removes or rewrites test code merges like any other. To have a person merge it,
-  # set this to medium. The rule reads lines, not meaning: it raises every change that takes a line
+  # set this to medium. The rule then counts test cases, not lines: a rewritten line calls no one,
+  # and neither does a skip that has a condition. It reads the test cases of Python and
+  # JavaScript or TypeScript files; of any other file it sees only that the file is gone. It
+  # raises a change that removes a test file and moves it nowhere, or takes a test case
   # out of a test file, or adds a skip.
   test_deletions_raise_to: low
   # An action in ontology/ that is less guarded than before (`agent: forbidden` or `confirm`

@@ -48,7 +48,7 @@ DEPENDENCY_TIER = "high"
 REASON_PROTECTED = "protected path"
 REASON_LOW = "low-risk path"
 REASON_DEFAULT = "default"
-REASON_TESTS = "removes, rewrites or disables test code"
+REASON_TESTS = "removes or disables a test"
 REASON_AGENTS = "loosens what agents may do"
 REASON_CI = "weakens what CI or make check runs"
 REASON_DEPENDENCY = "dependency update ({})"
@@ -510,7 +510,7 @@ def card_row(
             why, switch = f"default: {tier}", "default: low"
         keys += " default"
     elif reason == REASON_TESTS:
-        when, why = "A change removes, rewrites or disables test code", "a guard was loosened"
+        when, why = "A change removes or disables a test", "a guard was loosened"
         keys += " rules.test_deletions_raise_to"
     elif reason == REASON_CI:
         when, why = "A change weakens what CI or make check runs", "a guard was loosened"

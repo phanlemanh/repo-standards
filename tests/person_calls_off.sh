@@ -63,11 +63,11 @@ grep -q '^  - "\*\*/\.claude/\*\*"$' "$TMP/pc-back/governance/autonomy.yaml" || 
 out=$(pc_card | python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
-t = [m for m in d['machine'] if 'test code' in m['what']]
+t = [m for m in d['machine'] if 'removes or disables a test' in m['what']]
 assert len(t) == 1 and t[0]['switch'] == 'rules.test_deletions_raise_to: medium', t
 c = [m for m in d['machine'] if m['what'].startswith('changes to skills, rules, commands and agents under .claude/')]
 assert len(c) == 1 and c[0]['switch'] == 'add \"**/.claude/**\" to high' and c[0]['keys'] == 'governance/autonomy.yaml: high', c
-assert not [r for r in d['called'] if 'test code' in r['when']], d['called']
+assert not [r for r in d['called'] if 'removes or disables a test' in r['when']], d['called']
 " 2>&1) || miss "person calls off: the card's two switches: $out"
 out=$(python3 "$TMP/pc-back/tools/autonomy_card.py" --root "$TMP/pc-back" --json 2>&1 | python3 -c "
 import json, sys
@@ -87,8 +87,8 @@ rm -rf "$TMP/pc-on"; cp -R "$pc" "$TMP/pc-on"; cp "$TMP/pc-on.yaml" "$TMP/pc-on/
 out=$(python3 "$TMP/pc-on/tools/autonomy_card.py" --root "$TMP/pc-on" --json 2>&1 | python3 -c "
 import json, sys
 d = json.loads(sys.stdin.read())
-assert not [m for m in d['machine'] if 'test code' in m['what']], d['machine']
-r = [r for r in d['called'] if r['when'] == 'A change removes, rewrites or disables test code']
+assert not [m for m in d['machine'] if 'removes or disables a test' in m['what']], d['machine']
+r = [r for r in d['called'] if r['when'] == 'A change removes or disables a test']
 assert len(r) == 1 and 'rules.test_deletions_raise_to' in r[0]['keys'], d['called']
 " 2>&1) || miss "person calls off: the card of a policy with the test rule on: $out"
 case "$(python3 "$pc/tools/autonomy_card.py" --root "$pc")" in *'To have a person here: add "**/.claude/**" to high'*) ;; *) miss "person calls off: the printed card does not show the switch for .claude/" ;; esac
@@ -235,7 +235,7 @@ out=$(python3 "$ROOT/tests/replay_tiers.py" --repo "$rp" --policy "$TMP/pc-on.ya
 import json, sys
 d = json.loads(sys.stdin.read())
 assert d['tiers'] == {'low': 1, 'medium': 1, 'high': 1}, d
-assert d['reasons'].get('removes, rewrites or disables test code') == 1, d
+assert d['reasons'].get('removes or disables a test') == 1, d
 " 2>&1) || miss "person calls off: the replay under the policy with the test rule on: $out"
 
 # 69g. the principles, the seam and the changelog say it: a changed test calls no one, the owner can

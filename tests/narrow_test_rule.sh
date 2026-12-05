@@ -132,4 +132,73 @@ nt_expect "a file with no test cases deleted" low medium
 nt_git checkout -q main
 [ "$( cd "$nt" && python3 -B tools/autonomy.py --policy "$nt_on" --files tests/test_a.py 2>/dev/null | json 'd["tier"]' )" = low ] \
   || miss "narrow test rule: --files raised a test file it cannot read"
-echo "ok  narrow test rule (or misses reported above)"
+
+# 70c. the gate, the card, the policy and the skill say what the rule reads: a removed or disabled
+#      test, never "rewrites"; the comment line next to the key is the one of step 1, so an upgrade
+#      of a policy that switched the rule on merges without markers (70d)
+cat > "$TMP/nt-words.py" <<'PY'
+import json, pathlib, subprocess, sys
+nt, plugin = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+sys.path.insert(0, str(nt / "tools"))
+import autonomy
+bad = []
+if autonomy.REASON_TESTS != "removes or disables a test":
+    bad.append(f"REASON_TESTS is {autonomy.REASON_TESTS!r}")
+run = subprocess.run(
+    [sys.executable, "-B", "tools/autonomy.py", "--policy", sys.argv[3], "--base", "main", "--head", "nt-delete"],
+    cwd=nt, capture_output=True, text=True, check=False,
+)
+out = json.loads(run.stdout)
+reasons = {f["reason"] for f in out["files"] if f["tier"] != "low"}
+if reasons != {"removes or disables a test"}:
+    bad.append(f"the reason of a deleted test is {reasons}")
+if (out.get("card") or {}).get("when") != "A change removes or disables a test":
+    bad.append(f"the card row of a deleted test is {out.get('card')}")
+old = [str(p) for p in plugin.rglob("*") if p.is_file() and p.suffix in {".py", ".md", ".tmpl", ".yaml", ".yml"}
+       and "rewrites or disables" in p.read_text(encoding="utf-8", errors="replace")]
+if old:
+    bad.append(f"files still say 'rewrites or disables': {old}")
+tmpl = (plugin / "presets/_core/team/governance/autonomy.yaml.tmpl").read_text(encoding="utf-8")
+for words in ("counts test cases, not lines", "Python", "TypeScript"):
+    if words not in tmpl:
+        bad.append(f"the policy template does not say {words!r}")
+lines = tmpl.splitlines()
+key = lines.index("  test_deletions_raise_to: low")
+if lines[key - 1] != "  # out of a test file, or adds a skip.":
+    bad.append(f"the line above the key changed: {lines[key - 1]!r}")
+skill = (plugin / "presets/_core/team/dot.claude/skills/autonomy-change/SKILL.md").read_text(encoding="utf-8")
+if "| a removed or disabled test waits for a person" not in skill or "a changed test waits for a person" in skill:
+    bad.append("the autonomy-change skill does not name a removed or disabled test")
+print("; ".join(bad))
+sys.exit(1 if bad else 0)
+PY
+out=$(python3 "$TMP/nt-words.py" "$nt" "$ROOT/plugins/repo-setup" "$nt_on" 2>&1) || miss "narrow test rule: the words: $out"
+
+# 70d. a repository that switched the test rule on upgrades to this template with no conflict: the
+#      template's comment changes two lines above the key, the repository's own line is the key.
+#      0.0.3 stands for a release with the comment of step 1, 0.0.4 for this one.
+nt_rel() { # <dir> <version> [old]
+  pc_rel "$1" "$2"
+  [ -z "${3:-}" ] || python3 - "$1/presets/_core/team/governance/autonomy.yaml.tmpl" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+new = re.compile(r"  # set this to medium\. The rule then counts test cases.*?or takes a test case\n", re.S)
+assert len(new.findall(t)) == 1, "the comment of step 3 is not in the template"
+t = new.sub("  # set this to medium. The rule reads lines, not meaning: it raises every change that takes a line\n", t)
+p.write_text(t, encoding="utf-8")
+PY
+}
+nt_arch="$TMP/nt-arch"
+nt_rel "$nt_arch/repo-setup-v0.0.3" 0.0.3 old || miss "narrow test rule: the stand-in for the old release was not written"
+nt_rel "$nt_arch/repo-setup-v0.0.4" 0.0.4
+nu="$TMP/nt-up"; rm -rf "$nu"; mkdir -p "$nu"; git -C "$nu" init -q -b main
+python3 "$nt_arch/repo-setup-v0.0.3/scripts/apply.py" --target "$nu" --preset python --level team --var project_name=U --var description=x --var owner=acme >/dev/null
+grep -q 'The rule reads lines, not meaning' "$nu/governance/autonomy.yaml" || miss "narrow test rule: the old release did not write the old comment"
+subst 's/^  test_deletions_raise_to: low$/  test_deletions_raise_to: medium/' "$nu/governance/autonomy.yaml"
+nu_rc=0; python3 "$nt_arch/repo-setup-v0.0.4/scripts/apply.py" --target "$nu" --json --base-from "$nt_arch" > "$nu.json" 2> "$nu.err" || nu_rc=$?
+[ "$nu_rc" = 0 ] || miss "narrow test rule: the upgrade of a policy with the test rule on exited $nu_rc ($(head -c 300 "$nu.err"))"
+[ "$(json 'd.get("marked")' < "$nu.json")" = "[]" ] || miss "narrow test rule: the upgrade marked $(json 'd.get("marked")' < "$nu.json")"
+! grep -q '^<<<<<<<' "$nu/governance/autonomy.yaml" || miss "narrow test rule: the upgraded policy has conflict markers"
+grep -q '^  test_deletions_raise_to: medium$' "$nu/governance/autonomy.yaml" || miss "narrow test rule: the upgrade lost the repository's test rule"
+grep -q 'counts test cases, not lines' "$nu/governance/autonomy.yaml" || miss "narrow test rule: the upgrade did not bring the new comment"
+echo "ok  narrow test rule: words and upgrade (or misses reported above)"
